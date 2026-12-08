@@ -1,0 +1,102 @@
+<title>Cascade Tropicals CRM</title>
+<script>
+/* ===== GitHub Pages version (2026-12-08): Google sign-in + server calls =====
+   The normal CRM link is served by Apps Script, which provides google.script.run and stamps
+   window.__CTCRM_PARAMS__ into the page. This hosted copy has neither, so this script:
+   1) builds window.__CTCRM_PARAMS__ from the page address (?report=, ?lead=) and the signed-in email;
+   2) replaces google.script.run with POST calls to the CRM API deployment (runs as goldplants4u);
+   sign-in itself goes to the small "CT CRM Sign-in" project;
+   3) shows a "Sign in with Google" card when there is no valid session (7 days).
+   Who may sign in: ticked in the CRM column of APP ACCESS + on the DD tab (checked by the server). */
+(function () {
+  var API = '__CRM_API_URL__';        // CT CRM project, deployment "CRM API (GitHub)"
+  var LOGIN = '__CRM_SIGNIN_URL__';   // small project "CT CRM Sign-in" (checks the Google sign-in)
+  var CLIENT_ID = '796335216653-im30hq9jmqe028l7fsjapeqnu5ptrqt6.apps.googleusercontent.com';
+  var KEY = 'ctCrmSession', waiting = [], gsiStarted = false;
+
+  function stored() { try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.session && s.exp > Date.now()) return s; } catch (e) {} return null; }
+  function store(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  function clearSession() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function post(body, url) {
+    return fetch(url || API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+
+  var q = new URLSearchParams(location.search), s0 = stored();
+  window.__CTCRM_PARAMS__ = { report: q.get('report') || '', lead: q.get('lead') || '', user: s0 ? String(s0.email || '').toLowerCase() : '' };
+  window.__CTCRM_HOSTED__ = true;
+  window.ctcrmSignOut = function () { clearSession(); location.reload(); };
+
+  // ---- sign-in card ----
+  function box() {
+    var el = document.getElementById('ctcrmSignin');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'ctcrmSignin';
+    el.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#F5F6F1;padding:16px;font-family:"IBM Plex Sans",-apple-system,"Helvetica Neue",Arial,sans-serif';
+    el.innerHTML = '<div style="background:#fff;color:#1F2A22;border:1px solid #DDE2D8;border-radius:14px;padding:28px 24px;max-width:380px;width:100%;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.10)">' +
+      '<div style="font-family:Fraunces,Georgia,serif;font-size:24px;font-weight:600;margin-bottom:6px">Cascade Tropicals CRM</div>' +
+      '<div style="font-size:14px;color:#5B655C;margin-bottom:18px">Sign in with your Google account</div>' +
+      '<div id="ctcrmGbtn" style="display:flex;justify-content:center;color-scheme:light;min-height:44px"></div>' +
+      '<div id="ctcrmSigninMsg" style="font-size:13px;margin-top:14px;min-height:18px"></div></div>';
+    (document.body || document.documentElement).appendChild(el);
+    return el;
+  }
+  function msg(text, bad) { var m = document.getElementById('ctcrmSigninMsg'); if (m) { m.textContent = text; m.style.color = bad ? '#A8472F' : '#5B655C'; } }
+  function showSignin(note) {
+    var go = function () {
+      box();
+      if (note) msg(note, true);
+      if (gsiStarted) return;
+      gsiStarted = true;
+      var s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = function () {
+        window.google.accounts.id.initialize({ client_id: CLIENT_ID, auto_select: false, cancel_on_tap_outside: false, callback: onCredential });
+        window.google.accounts.id.renderButton(document.getElementById('ctcrmGbtn'), { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left', width: 300 });
+      };
+      s.onerror = function () { gsiStarted = false; msg('Could not load Google sign-in. Check your connection and reload.', true); };
+      document.head.appendChild(s);
+    };
+    if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+  }
+  function onCredential(resp) {
+    msg('Signing in…', false);
+    post({ action: 'login', idToken: resp.credential }, LOGIN).then(function (j) {
+      if (!j.ok) throw new Error(j.error);
+      store({ session: j.session, email: j.email, exp: Date.now() + 6.9 * 86400000 });
+      window.__CTCRM_PARAMS__.user = String(j.email || '').toLowerCase();
+      var el = document.getElementById('ctcrmSignin'); if (el) el.remove();
+      var w = waiting; waiting = [];
+      w.forEach(function (f) { f(); });
+    }).catch(function (e) {
+      var t = String((e && e.message) || e);
+      msg(/NOT_ALLOWED/.test(t) ? 'This Google account is not allowed to use the CRM. Choose another account, or ask Mika to add it.' : 'Sign-in failed. Please try again. (' + t + ')', true);
+    });
+  }
+
+  // ---- google.script.run replacement ----
+  function call(name, args, ok, fail) {
+    if (!stored()) { waiting.push(function () { call(name, args, ok, fail); }); showSignin(); return; }
+    post({ action: 'rpc', session: stored().session, fn: name, args: args }).then(function (j) {
+      if (j.ok) { if (ok) ok(j.result); return; }
+      if (/SESSION_EXPIRED|NOT_ALLOWED/.test(j.error)) {
+        clearSession();
+        waiting.push(function () { call(name, args, ok, fail); });
+        showSignin(/NOT_ALLOWED/.test(j.error) ? 'This Google account is no longer allowed to use the CRM.' : 'Please sign in again.');
+        return;
+      }
+      if (fail) fail({ message: j.error }); else if (window.console) console.error(j.error);
+    }).catch(function (e) { if (fail) fail({ message: 'No connection to the CRM server. ' + String((e && e.message) || e) }); });
+  }
+  function runner(ok, fail) {
+    return new Proxy({}, { get: function (_, name) {
+      if (name === 'withSuccessHandler') return function (f) { return runner(f, fail); };
+      if (name === 'withFailureHandler') return function (f) { return runner(ok, f); };
+      if (name === 'withUserObject') return function () { return runner(ok, fail); };
+      return function () { call(String(name), Array.prototype.slice.call(arguments), ok, fail); };
+    } });
+  }
+  window.google = { script: { run: runner(null, null) } };
+})();
+</script>
