@@ -977,6 +977,18 @@ function Shell({ children }){
       @media (max-width:420px){
         .lp-gutter { padding-left:12px; padding-right:12px; }
       }
+.lp-filtbtn { display:none; }
+.lp-brandshort { display:none; }
+@media (max-width:600px){
+  .lp-topbar { padding:8px 12px !important; padding-top:calc(8px + env(safe-area-inset-top)) !important; }
+  .lp-brandfull { display:none; }
+  .lp-brandshort { display:inline; }
+  .lp-filtbtn { display:flex; }
+  .lp-filt { display:none !important; }
+  .lp-filtopen .lp-filt { display:flex !important; }
+  .lp-linklab { display:inline !important; }
+  .lp-tabs { flex-wrap:wrap; overflow-x:visible !important; }
+}
     `),
     React.createElement(OfflineBanner, null),
     children
@@ -1066,7 +1078,7 @@ function TopBar({ myName, showAllReps, onToggleAllReps, onHome }){
   const brandStyle = { fontFamily:FONT_DISPLAY, fontWeight:600, fontSize:19, letterSpacing:.2,
     color:"#fff", background:"none", border:"none", padding:0, textAlign:"left" };
   return React.createElement("div", {
-    style:{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10,
+    className:"lp-topbar", style:{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10,
       padding:"12px 22px", paddingTop:"calc(12px + env(safe-area-inset-top))",
       paddingLeft:"calc(22px + env(safe-area-inset-left))",
       paddingRight:"calc(22px + env(safe-area-inset-right))",
@@ -1076,8 +1088,8 @@ function TopBar({ myName, showAllReps, onToggleAllReps, onHome }){
       ? React.createElement("button", {
           onClick: onHome, title:"Back to the home screen.", className:"lp-brand",
           style:{ ...brandStyle, cursor:"pointer" }
-        }, "Cascade Tropicals CRM")
-      : React.createElement("div", { style: brandStyle }, "Cascade Tropicals CRM"),
+        }, React.createElement("span", { className:"lp-brandfull" }, "Cascade Tropicals CRM"), React.createElement("span", { className:"lp-brandshort" }, "CT CRM"))
+      : React.createElement("div", { style: brandStyle }, React.createElement("span", { className:"lp-brandfull" }, "Cascade Tropicals CRM"), React.createElement("span", { className:"lp-brandshort" }, "CT CRM")),
     React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:10, marginLeft:"auto" } },
       onToggleAllReps ? React.createElement("button", {
         onClick: onToggleAllReps,
@@ -1117,8 +1129,8 @@ function PhoneLink({ phone, style, children }){
   };
   return React.createElement("span", { style:{ display:"flex", alignItems:"center", gap:6, minWidth:0 } },
     React.createElement("a", { href:"tel:" + phone, title:"Call " + phone, style:style }, children),
-    React.createElement("button", { type:"button", onClick:copy, title:"Copy phone number",
-      style:{ flex:"none", fontSize:11, padding:"1px 7px", borderRadius:6, border:"1px solid #cfd8d0", background:"transparent", color:"inherit", cursor:"pointer" } }, done ? "Copied" : "Copy"));
+    React.createElement("button", { type:"button", className:"lp-nogrow", onClick:copy, title:"Copy phone number",
+      style:{ flex:"none", fontSize:11, padding:"3px 9px", borderRadius:6, border:"1px solid #cfd8d0", background:"transparent", color:"inherit", cursor:"pointer" } }, done ? "Copied" : "Copy"));
 }
 function EmailLink({ email, style, children }){
   const [done, setDone] = useState(false);
@@ -1131,8 +1143,8 @@ function EmailLink({ email, style, children }){
   };
   return React.createElement("span", { style:{ display:"flex", alignItems:"center", gap:6, minWidth:0 } },
     React.createElement("a", { href:"mailto:" + email, target:"_top", title:"Email " + email, style:style }, children),
-    React.createElement("button", { type:"button", onClick:copy, title:"Copy email address",
-      style:{ flex:"none", fontSize:11, padding:"1px 7px", borderRadius:6, border:"1px solid #cfd8d0", background:"transparent", color:"inherit", cursor:"pointer" } }, done ? "Copied" : "Copy"));
+    React.createElement("button", { type:"button", className:"lp-nogrow", onClick:copy, title:"Copy email address",
+      style:{ flex:"none", fontSize:11, padding:"3px 9px", borderRadius:6, border:"1px solid #cfd8d0", background:"transparent", color:"inherit", cursor:"pointer" } }, done ? "Copied" : "Copy"));
 }
 function Chip({ s, children, title }){
   return React.createElement("span", {
@@ -3551,6 +3563,7 @@ function LeadActions(){
   
   
   
+  const [showFilt, setShowFilt] = useState(false);
   const [pick, setPick] = useState({ state:[], tz:"", ship:"", region:"", code:[] });
   const [menu, setMenu]       = useState("");
 
@@ -4390,7 +4403,7 @@ function LeadActions(){
     ),
 
     React.createElement("div", {
-      className:"lp-gutter",
+      className:"lp-gutter" + (showFilt ? " lp-filtopen" : ""),
       style:{ paddingTop:10, paddingBottom:10, borderBottom:`1px solid ${C.borderLight}`,
         display:"flex", alignItems:"center", gap:8, flex:"none", flexWrap:"wrap" }
     },
@@ -4413,7 +4426,7 @@ function LeadActions(){
       ),
       
       
-      React.createElement("div", { style:{ display:"flex", maxWidth:"100%", overflowX:"auto" } },
+      React.createElement("div", { className:"lp-tabs", style:{ display:"flex", maxWidth:"100%", overflowX:"auto" } },
         FILTERS.map((f, i) => {
           const on = filter === f.id;
           const n  = tabCounts[f.id];
@@ -4442,8 +4455,11 @@ function LeadActions(){
           );
         })
       ),
+      React.createElement("button", { type:"button", className:"lp-filtbtn lp-hover", onClick:() => setShowFilt(v => !v),
+        style:{ padding:"6px 12px", fontSize:13, border:`1px solid ${C.border}`, borderRadius:4, color:C.greenDark, background:"#fff", alignItems:"center", gap:6, whiteSpace:"nowrap" } },
+        showFilt ? "Hide filters" : "Filters"),
       React.createElement("div", {
-        style:{ display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
+        className:"lp-filt", style:{ display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
       },
         React.createElement("span", { style:{ fontSize:12, color:C.muted },
           title:"Show only leads from one source list." }, "Source"),
@@ -4464,7 +4480,7 @@ function LeadActions(){
         )
       ),
       React.createElement("div", {
-        style:{ display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
+        className:"lp-filt", style:{ display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
       },
         React.createElement("span", { style:{ fontSize:12, color:C.muted },
           title:"Show only leads assigned to one sales rep." }, "Sales rep"),
@@ -4507,12 +4523,12 @@ function LeadActions(){
           tip:"The ERP delivery region, grouped (Local, North, South, Eastern Washington, Portland, Eugene, Alaska, Idaho, FedEx, Oregon (other), No region in ERP)." },
         { key:"code", label:"Delivery region", all:"All delivery regions", vals:pickVals.code, multi:true,
           tip:"The ERP Delivery Region of the customer (SEA, EAS, POR, AK, NDF-OR ...), listed by group. Tick one or several, e.g. every code in an area." }
-      ].map(f => pickVals_ok_(f) ? (f.multi ? React.createElement(SbmMultiSelect, {
+      ].map(f => pickVals_ok_(f) ? (f.multi ? React.createElement("div", { key:f.key, className:"lp-filt", style:{ display:"contents" } }, React.createElement(SbmMultiSelect, {
         key:f.key, label:f.label, allLabel:f.all, tip:f.tip,
         selected: pick[f.key], options: f.vals,
         onChange: arr => setPick(p => ({ ...p, [f.key]: arr }))
-      }) : React.createElement("div", { key:f.key,
-        style:{ display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" } },
+      })) : React.createElement("div", { key:f.key,
+        className:"lp-filt", style:{ display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" } },
         React.createElement("span", { style:{ fontSize:12, color:C.muted }, title:f.tip }, f.label),
         React.createElement("select", {
           value: pick[f.key],
@@ -4530,7 +4546,7 @@ function LeadActions(){
       hiddenCount ? React.createElement("button", {
         onClick: () => { setHideStatus({}); setHideSource({}); setHideSalesRep({}); setPick({ state:[], tz:"", ship:"", region:"", code:[] }); resetColFilters(); },
         title:`${hiddenCount} record${hiddenCount === 1 ? "" : "s"} hidden by the column and dropdown filters. Click to show them all.`,
-        className:"lp-hover",
+        className:"lp-hover lp-filt",
         style:{ padding:"6px 12px", fontSize:13, border:`1px solid ${C.border}`, borderRadius:4,
           color:C.greenDark, background:"#fff", display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
       }, React.createElement(X, { style:{ width:12, height:12 } }), "Reset filters") : null,
@@ -4539,7 +4555,7 @@ function LeadActions(){
         title: leadsOnly
           ? `Active customers are hidden now (customers who ordered in the last ${custMonths || 6} months). You still see leads, customers who never ordered, and customers whose last order is older. Click to show active customers too.`
           : `Everyone is showing now, including active customers (ordered in the last ${custMonths || 6} months). Click to hide active customers.`,
-        className:"lp-hover",
+        className:"lp-hover lp-filt",
         style:{ padding:"6px 12px", fontSize:13, border:`1px solid ${C.border}`, borderRadius:4,
           color: leadsOnly ? C.greenDark : "#5B655C",
           background: leadsOnly ? "#E4ECE4" : "#fff",
