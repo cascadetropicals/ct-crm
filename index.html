@@ -7934,6 +7934,25 @@ const SALES_MAP_PERIODS_ = [
   { id:"ty",  name:"This year" },
   { id:"ly",  name:"Last year" }
 ];
+ 
+const SALES_MAP_POP_ = {AL:5193088,AK:737270,AZ:7623818,AR:3114791,CA:39355309,CO:6012561,CT:3688496,DE:1059952,DC:693645,FL:23462518,GA:11302748,HI:1432820,ID:2029733,IL:12719141,IN:6973333,IA:3238387,KS:2977220,KY:4606864,LA:4618189,ME:1414874,MD:6265347,MA:7154084,MI:10127884,MN:5830405,MS:2954160,MO:6270541,MT:1144694,NE:2018006,NV:3282188,NH:1415342,NJ:9548215,NM:2125498,NY:20002427,NC:11197968,ND:799358,OH:11900510,OK:4123288,OR:4273586,PA:13059432,RI:1114521,SC:5570274,SD:935094,TN:7315076,TX:31709821,UT:3538904,VT:644663,VA:8880107,WA:8001020,WV:1766147,WI:5972787,WY:588753};
+ 
+function salesMapDelta_(cur, prev) {
+  cur = Number(cur) || 0; prev = Number(prev) || 0;
+  if (!cur && !prev) return null;
+  const amt = cur - prev, dir = amt > 0 ? 1 : (amt < 0 ? -1 : 0);
+  const isNew = prev <= 0 && cur > 0;
+  const pct = prev > 0 ? amt / prev : null;
+  let t;
+  if (isNew) t = "\u25B2 new";
+  else if (pct === null) return null;
+  else { const p = Math.abs(pct) * 100; t = (dir > 0 ? "\u25B2 " : (dir < 0 ? "\u25BC " : "\u2013 ")) + (p >= 1000 ? "999%+" : Math.round(p) + "%"); }
+  return { amt, pct, dir, isNew, t, fg: dir > 0 ? "#1B7A3A" : (dir < 0 ? "#B3261E" : "#6B756E"), bg: dir > 0 ? "#DDF1E0" : (dir < 0 ? "#FBE0DE" : "#EEF0EA") };
+}
+function salesMapPerK_(code, dollars) {
+  const pop = SALES_MAP_POP_[code];
+  return pop && dollars > 0 ? dollars / (pop / 1000) : null;
+}
 function salesMapTopo_(t) {
   const tr = t.transform;
   const arcs = t.arcs.map(function (a) {
@@ -7994,26 +8013,34 @@ function salesMapLabels_(shapes, calc) {
   shapes.forEach(s => {
     const code = stateCode_(s.name), st = code && calc.by[code];
     if (!st || st.dollars <= 0 || !s.cx) return;
+    const dl = calc.cmpOk ? salesMapDelta_(st.cmpCur, st.cmpPrev) : null;
     const lines = [code, salesMapShort_(st.dollars) + " \u00b7 " + pctTxt(calc.total ? st.dollars / calc.total : 0), st.customers.toLocaleString("en-US") + " cust."];
-    if (SALES_MAP_CALLOUT_.indexOf(code) > -1) out.push({ code, s, lines });
-    else inside.push({ code, s, lines, hi: code === "HI", dark: calc.max > 0 && Math.sqrt(st.dollars / calc.max) > 0.55 });
+    if (SALES_MAP_CALLOUT_.indexOf(code) > -1) out.push({ code, s, lines, dl });
+    else inside.push({ code, s, lines, dl, hi: code === "HI", dark: calc.max > 0 && Math.sqrt(st.dollars / calc.max) > 0.55 });
   });
   const txt = (key, x, y, anchor, lines, fill, halo) => h("text", { key, x, y, textAnchor:anchor, fill,
       stroke: halo ? "rgba(255,255,255,0.85)" : "none", strokeWidth: halo ? 2.5 : 0, paintOrder:"stroke", strokeLinejoin:"round",
       style:{ pointerEvents:"none", fontFamily:FONT, fontSize:9.5 } },
     lines.map((t, i) => h("tspan", { key:i, x, dy: i ? 11 : 0, style:{ fontWeight: i ? 500 : 700, fontSize: i ? 9.5 : 10.5 } }, t)));
+  const pill = (key, x, y, anchor, dl) => { if (!dl) return null;
+    const w = dl.t.length * 5.9 + 10, x0 = anchor === "middle" ? x - w / 2 : x;
+    return h("g", { key, style:{ pointerEvents:"none" } },
+      h("rect", { x:x0, y:y + 26, width:w, height:13, rx:6.5, fill:dl.bg, stroke:dl.fg, strokeWidth:0.6 }),
+      h("text", { x:x0 + w / 2, y:y + 36, textAnchor:"middle", fill:dl.fg, style:{ fontFamily:FONT, fontSize:9.5, fontWeight:700 } }, dl.t)); };
   const NUDGE = { FL:[30, 35] };   
-  const els = inside.map(o => { const n = NUDGE[o.code] || [0, 0]; return o.hi
-    ? txt("l" + o.code, o.s.cx + 18, o.s.cy - 8, "start", o.lines, "#1F2A22", true)
-    : txt("l" + o.code, o.s.cx + n[0], o.s.cy - 8 + n[1], "middle", o.lines, o.dark ? "#fff" : "#1F2A22", !o.dark); });
+  const els = [];
+  inside.forEach(o => { const n = NUDGE[o.code] || [0, 0];
+    if (o.hi) { els.push(txt("l" + o.code, o.s.cx + 18, o.s.cy - 8, "start", o.lines, "#1F2A22", true)); els.push(pill("p" + o.code, o.s.cx + 18, o.s.cy - 8, "start", o.dl)); }
+    else { els.push(txt("l" + o.code, o.s.cx + n[0], o.s.cy - 8 + n[1], "middle", o.lines, o.dark ? "#fff" : "#1F2A22", !o.dark)); els.push(pill("p" + o.code, o.s.cx + n[0], o.s.cy - 8 + n[1], "middle", o.dl)); } });
   out.sort((a, b) => a.s.cy - b.s.cy);
-  let prev = -1e9; const ys = out.map(o => { const y = Math.max(o.s.cy - 8, prev + 37); prev = y; return y; });
-  const over = ys.length ? Math.max(0, ys[ys.length - 1] + 26 - 606) : 0;
+  let prev = -1e9; const ys = out.map(o => { const y = Math.max(o.s.cy - 8, prev + 50); prev = y; return y; });
+  const over = ys.length ? Math.max(0, ys[ys.length - 1] + 42 - 606) : 0;
   out.forEach((o, i) => {
     const y = ys[i] - over;
     els.push(h("line", { key:"k" + o.code, x1:o.s.cx, y1:o.s.cy, x2:958, y2:y + 8, stroke:"#8A948C", strokeWidth:0.8, style:{ pointerEvents:"none" } }));
     els.push(h("circle", { key:"c" + o.code, cx:o.s.cx, cy:o.s.cy, r:2, fill:"#1F2A22", style:{ pointerEvents:"none" } }));
     els.push(txt("l" + o.code, 962, y, "start", o.lines, "#1F2A22", false));
+    els.push(pill("p" + o.code, 962, y, "start", o.dl));
   });
   return h("g", { key:"labels" }, els);
 }
@@ -8025,6 +8052,7 @@ function SalesMapReport(){
   const [period, setPeriod] = useState("12m");
   const [rep, setRep] = useState("");
   const [hover, setHover] = useState(null);
+  const [sort, setSort] = useState({ k:"dollars", dir:-1 });
   useEffect(() => {
     document.title = "Sales Map — Cascade Tropicals CRM";
     gs("getSalesMap").then(setData).catch(e => setErr((e && e.message) || "Couldn't load this report."));
@@ -8041,21 +8069,30 @@ function SalesMapReport(){
     else if (period === "ty") idx = ms.map((m, i) => i).filter(i => Number(String(ms[i]).slice(0, 4)) === lastY);
     else idx = ms.map((m, i) => i).filter(i => Number(String(ms[i]).slice(0, 4)) === lastY - 1);
     const repIx = rep === "" ? -2 : (data.reps || []).indexOf(rep);
-    const by = {}; let total = 0, buyers = 0;
+     
+    const ymIdx = {}; ms.forEach((m, i) => { ymIdx[m] = i; });
+    const prevOf = i => { const p = String(ms[i]).split("-"); return ymIdx[(Number(p[0]) - 1) + "-" + p[1]]; };
+    const cmpIdx = period === "ty" ? idx.filter(i => i !== ms.length - 1) : idx;
+    const prevIdx = cmpIdx.map(prevOf);
+    const cmpOk = cmpIdx.length > 0 && prevIdx.every(i => i !== undefined);
+    const by = {}; let total = 0, buyers = 0, cmpCur = 0, cmpPrev = 0;
     (data.rows || []).forEach(r => {
       if (repIx !== -2 && r[1] !== repIx) return;
       let s = 0; idx.forEach(i => { s += Number(r[2][i]) || 0; });
-      if (!s) return;
+      let c = 0, p = 0;
+      if (cmpOk) { cmpIdx.forEach(i => { c += Number(r[2][i]) || 0; }); prevIdx.forEach(i => { p += Number(r[2][i]) || 0; }); }
+      if (!s && !p) return;
       const code = stateCode_(r[0]) || "(no state)";
-      if (!by[code]) by[code] = { code, dollars:0, customers:0 };
-      by[code].dollars += s;
+      if (!by[code]) by[code] = { code, dollars:0, customers:0, cmpCur:0, cmpPrev:0 };
+      by[code].dollars += s; by[code].cmpCur += c; by[code].cmpPrev += p;
       if (s > 0) { by[code].customers += 1; buyers += 1; }
-      total += s;
+      total += s; cmpCur += c; cmpPrev += p;
     });
     const list = Object.keys(by).map(k => by[k]).sort((a, b) => b.dollars - a.dollars);
     const max = list.reduce((m, x) => Math.max(m, x.dollars), 0);
     const range = idx.length ? salesMapMonthName_(ms[idx[0]]) + " – " + salesMapMonthName_(ms[idx[idx.length - 1]]) : "";
-    return { by, list, total, buyers, max, range };
+    const prevRange = cmpOk ? salesMapMonthName_(ms[prevIdx[0]]) + " – " + salesMapMonthName_(ms[prevIdx[prevIdx.length - 1]]) : "";
+    return { by, list, total, buyers, max, range, cmpOk, cmpCur, cmpPrev, prevRange };
   }, [data, period, rep]);
 
   const money = v => "$" + Math.round(v).toLocaleString("en-US");
@@ -8075,21 +8112,31 @@ function SalesMapReport(){
   };
   const usCodes = {};
   (shapes || []).forEach(s => { const c = stateCode_(s.name); if (c) usCodes[c] = s.name; });
-  const noSales = shapes ? Object.keys(usCodes).filter(c => !calc.by[c]).sort() : [];
+  const noSales = shapes ? Object.keys(usCodes).filter(c => !calc.by[c] || calc.by[c].dollars <= 0).sort() : [];
   const btn = (on) => ({ padding:"6px 12px", fontSize:13, fontWeight: on ? 700 : 500, borderRadius:999, cursor:"pointer",
     border:"1px solid " + (on ? C.green : C.border), background: on ? C.green : "#fff", color: on ? "#fff" : C.muted });
-  const tile = (label, value, sub) => React.createElement("div", { style:{ flex:"1 1 160px", background:"#fff", border:"1px solid " + C.border, borderRadius:10, padding:"10px 14px" } },
+  const tile = (label, value, sub, color) => React.createElement("div", { style:{ flex:"1 1 160px", background:"#fff", border:"1px solid " + C.border, borderRadius:10, padding:"10px 14px" } },
     React.createElement("div", { style:{ fontSize:11, fontWeight:600, letterSpacing:".4px", textTransform:"uppercase", color:C.muted } }, label),
-    React.createElement("div", { style:{ fontFamily:FONT_DISPLAY, fontSize:22, fontWeight:600, color:C.text, marginTop:2 } }, value),
+    React.createElement("div", { style:{ fontFamily:FONT_DISPLAY, fontSize:22, fontWeight:600, color:color || C.text, marginTop:2 } }, value),
     sub ? React.createElement("div", { style:{ fontSize:12, color:C.muted } }, sub) : null);
-  const hv = hover && (calc.by[hover.code] || { code:hover.code, dollars:0, customers:0 });
+  const hv = hover && (calc.by[hover.code] || { code:hover.code, dollars:0, customers:0, cmpCur:0, cmpPrev:0 });
+  const sgn = v => (v > 0 ? "+" : (v < 0 ? "\u2212" : "")) + money(Math.abs(v));
+  const perKTxt = v => v === null ? "\u2013" : "$" + (v >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(2));
+  const dTot = calc.cmpOk ? salesMapDelta_(calc.cmpCur, calc.cmpPrev) : null;
+  const dHv = hv && calc.cmpOk ? salesMapDelta_(hv.cmpCur, hv.cmpPrev) : null;
+  const rows = calc.list.map(s => ({ s, d: calc.cmpOk ? salesMapDelta_(s.cmpCur, s.cmpPrev) : null, k: salesMapPerK_(s.code, s.dollars), name: usCodes[s.code] || s.code }));
+  const sval = o => sort.k === "state" ? o.name : (sort.k === "dollars" || sort.k === "share") ? o.s.dollars : sort.k === "chgAmt" ? (o.d ? o.d.amt : null) : sort.k === "chgPct" ? (o.d ? (o.d.pct === null ? 1e9 : o.d.pct) : null) : sort.k === "perK" ? o.k : o.s.customers;
+  rows.sort((a, b) => { const x = sval(a), y = sval(b); if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1;
+    return (typeof x === "string" ? x.localeCompare(y) : x - y) * sort.dir; });
+  const COLS = [["state", "State"], ["dollars", "Sales $"], ["share", "% of CT sales"], ["chgAmt", "Change $ vs year before"], ["chgPct", "Change %"], ["perK", "$ per 1,000 residents"], ["customers", "Customers who bought"]];
 
   return React.createElement("div", { style:{ fontFamily:FONT, background:C.bg, minHeight:"100vh", color:C.text } },
     React.createElement("div", { style:{ background:C.green, color:"#fff", padding:"14px 24px", fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600 } }, "Sales Map"),
     React.createElement("div", { style:{ maxWidth:1100, margin:"0 auto", padding:"18px 20px 40px" } },
       React.createElement("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:24, fontWeight:600, margin:"0 0 4px" } }, "CT sales by state"),
       React.createElement("div", { style:{ fontSize:13, color:C.muted, marginBottom:14 } },
-        calc.range + (rep ? " · " + rep + "'s customers" : " · all of CT") + (data.asOf ? " · data as of " + data.asOf : "") + (period === "12m" || period === "3m" ? " · full months, same as the sheet." : " · the current month is counted so far.")),
+        calc.range + (rep ? " · " + rep + "'s customers" : " · all of CT") + (data.asOf ? " · data as of " + data.asOf : "") + (period === "12m" || period === "3m" ? " · full months, same as the sheet." : " · the current month is counted so far.") +
+        (calc.cmpOk ? " Change = compared with the same months a year earlier (" + calc.prevRange + (period === "ty" ? ", full months only" : "") + ")." : " No change shown: the data has no earlier year to compare with.")),
       React.createElement("div", { style:{ display:"flex", flexWrap:"wrap", gap:8, alignItems:"center", marginBottom:14 } },
         SALES_MAP_PERIODS_.map(p => React.createElement("button", { key:p.id, type:"button", onClick:() => setPeriod(p.id), style:btn(period === p.id), title:"Show " + p.name.toLowerCase() }, p.name)),
         React.createElement("select", { value:rep, onChange:e => setRep(e.target.value), title:"Show one sales rep's customers only",
@@ -8098,8 +8145,9 @@ function SalesMapReport(){
           (data.reps || []).slice().sort().map(r => React.createElement("option", { key:r, value:r }, r)))),
       React.createElement("div", { style:{ display:"flex", flexWrap:"wrap", gap:10, marginBottom:14 } },
         tile("Total sales", money(calc.total), calc.range),
+        tile("Change vs year before", dTot ? (dTot.dir > 0 ? "\u25B2 " : (dTot.dir < 0 ? "\u25BC " : "")) + sgn(dTot.amt) : "n/a", dTot ? (dTot.pct !== null ? (dTot.amt > 0 ? "+" : "") + (dTot.pct * 100).toFixed(1) + "% vs " + calc.prevRange : "vs " + calc.prevRange) : "no earlier year in the data", dTot ? dTot.fg : null),
         tile("Customers who bought", calc.buyers.toLocaleString("en-US"), "with sales above $0"),
-        tile("States with sales", Object.keys(calc.by).filter(c => usCodes[c]).length + (shapes ? " of " + Object.keys(usCodes).length : ""), noSales.length ? noSales.length + " without sales" : "")),
+        tile("States with sales", Object.keys(calc.by).filter(c => usCodes[c] && calc.by[c].dollars > 0).length + (shapes ? " of " + Object.keys(usCodes).length : ""), noSales.length ? noSales.length + " without sales" : "")),
       React.createElement("div", { style:{ position:"relative", background:"#fff", border:"1px solid " + C.border, borderRadius:12, padding:12 } },
         shapes ? React.createElement("svg", { viewBox:"0 0 1060 610", style:{ width:"100%", height:"auto", display:"block" }, onMouseLeave:() => setHover(null) },
           shapes.map(s => {
@@ -8118,21 +8166,31 @@ function SalesMapReport(){
           hv.dollars > 0
             ? [React.createElement("div", { key:"d" }, "Sales: " + money(hv.dollars)),
                React.createElement("div", { key:"p" }, "Share of CT: " + pct(calc.total ? hv.dollars / calc.total : 0)),
-               React.createElement("div", { key:"c" }, "Customers who bought: " + hv.customers.toLocaleString("en-US"))]
-            : React.createElement("div", { style:{ color:C.muted } }, "No sales in this period")) : null,
+               React.createElement("div", { key:"c" }, "Customers who bought: " + hv.customers.toLocaleString("en-US")),
+               React.createElement("div", { key:"k" }, "Per 1,000 residents: " + perKTxt(salesMapPerK_(hv.code, hv.dollars))),
+               dHv ? React.createElement("div", { key:"g", style:{ color:dHv.fg, fontWeight:700 } }, dHv.t + " (" + sgn(dHv.amt) + ")") : null]
+            : [React.createElement("div", { key:"n", style:{ color:C.muted } }, "No sales in this period"),
+               dHv ? React.createElement("div", { key:"g", style:{ color:dHv.fg, fontWeight:700 } }, dHv.t + " (" + sgn(dHv.amt) + ")") : null]) : null,
         React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:10, fontSize:12, color:C.muted, marginTop:8, flexWrap:"wrap" } },
           React.createElement("span", { style:{ display:"inline-block", width:14, height:14, borderRadius:3, background:"#E6E8E2", border:"1px solid " + C.border } }), "No sales",
           React.createElement("span", { style:{ display:"inline-block", width:120, height:12, borderRadius:3, background:"linear-gradient(90deg, #CFE0D2, " + C.green + ")", marginLeft:12 } }),
-          "Low to high sales (top state " + money(calc.max) + ")")),
-      React.createElement("h2", { style:{ fontFamily:FONT_DISPLAY, fontSize:18, fontWeight:600, margin:"22px 0 8px" } }, "States with sales"),
+          "Low to high sales (top state " + money(calc.max) + ")",
+          calc.cmpOk ? React.createElement("span", { style:{ marginLeft:12 } }, "\u25B2 up / \u25BC down vs the same months a year earlier") : null)),
+      React.createElement("h2", { style:{ fontFamily:FONT_DISPLAY, fontSize:18, fontWeight:600, margin:"22px 0 8px" } }, "Sales by state"),
+      React.createElement("div", { style:{ fontSize:12, color:C.muted, margin:"-4px 0 8px" } }, "Click a column heading to sort. $ per 1,000 residents uses the US Census Bureau 2025 state population estimates."),
       React.createElement("table", { style:{ width:"100%", borderCollapse:"collapse", background:"#fff", border:"1px solid " + C.border, borderRadius:10, overflow:"hidden", fontSize:13 } },
         React.createElement("thead", null, React.createElement("tr", { style:{ background:C.band, textAlign:"left" } },
-          ["State", "Sales $", "% of CT sales", "Customers who bought"].map((h, i) => React.createElement("th", { key:h, style:{ padding:"8px 12px", fontWeight:600, textAlign: i ? "right" : "left" } }, h)))),
-        React.createElement("tbody", null, calc.list.map(s => React.createElement("tr", { key:s.code, style:{ borderTop:"1px solid " + C.borderLight } },
+          COLS.map((cc, i) => React.createElement("th", { key:cc[0], onClick:() => setSort(o => ({ k:cc[0], dir: o.k === cc[0] ? -o.dir : (cc[0] === "state" ? 1 : -1) })),
+            title:"Sort by " + cc[1], style:{ padding:"8px 12px", fontWeight:600, textAlign: i ? "right" : "left", cursor:"pointer", userSelect:"none" } },
+            cc[1] + (sort.k === cc[0] ? (sort.dir > 0 ? " \u25B2" : " \u25BC") : ""))))),
+        React.createElement("tbody", null, rows.map(o => { const s = o.s, d = o.d; return React.createElement("tr", { key:s.code, style:{ borderTop:"1px solid " + C.borderLight } },
           React.createElement("td", { style:{ padding:"7px 12px" } }, usCodes[s.code] ? usCodes[s.code] + " (" + s.code + ")" : s.code),
           React.createElement("td", { style:{ padding:"7px 12px", textAlign:"right", fontFamily:FONT_MONO } }, money(s.dollars)),
           React.createElement("td", { style:{ padding:"7px 12px", textAlign:"right", fontFamily:FONT_MONO } }, pct(calc.total ? s.dollars / calc.total : 0)),
-          React.createElement("td", { style:{ padding:"7px 12px", textAlign:"right", fontFamily:FONT_MONO } }, s.customers.toLocaleString("en-US")))))),
+          React.createElement("td", { style:{ padding:"7px 12px", textAlign:"right", fontFamily:FONT_MONO, color: d ? d.fg : C.muted, fontWeight: d ? 600 : 400 } }, d ? (d.dir > 0 ? "\u25B2 " : (d.dir < 0 ? "\u25BC " : "")) + sgn(d.amt) : "\u2013"),
+          React.createElement("td", { style:{ padding:"7px 12px", textAlign:"right", fontFamily:FONT_MONO, color: d ? d.fg : C.muted, fontWeight: d ? 600 : 400 } }, d ? (d.pct === null ? "new" : (d.pct > 0 ? "+" : "") + (d.pct * 100).toFixed(1) + "%") : "\u2013"),
+          React.createElement("td", { style:{ padding:"7px 12px", textAlign:"right", fontFamily:FONT_MONO } }, perKTxt(o.k)),
+          React.createElement("td", { style:{ padding:"7px 12px", textAlign:"right", fontFamily:FONT_MONO } }, s.customers.toLocaleString("en-US"))); }))),
       noSales.length ? React.createElement("div", { style:{ fontSize:13, color:C.muted, marginTop:12 } },
         React.createElement("strong", { style:{ color:C.text } }, "No sales in this period: "), noSales.map(c => usCodes[c]).join(", ")) : null));
 }
