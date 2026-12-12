@@ -5962,9 +5962,9 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
   
   
   
-  const [shared, setSharedState] = useState({ otherVendors:"", retailMarkup:"" });
+  const [shared, setSharedState] = useState({ otherVendors:"", retailMarkup:"", liftgateNote:"" });
   const [sharedSaving, setSharedSaving] = useState({});
-  const sharedRef = useRef({ otherVendors:"", retailMarkup:"" });
+  const sharedRef = useRef({ otherVendors:"", retailMarkup:"", liftgateNote:"" });
   const sharedDirty = useRef({});
   const sharedTimers = useRef({});
   const [liftgate, setLiftgate] = useState(false);
@@ -6033,8 +6033,8 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
       setFuAdd(""); setFuDate(""); setFuMonth(""); setFuDay(""); setFuLabel(""); setFuBusy("");
       setSeasonNoteText(x.seasonNote || "");
       seasonNoteRef.current = x.seasonNote || "";
-      sharedRef.current = { otherVendors: x.otherVendors || "", retailMarkup: x.retailMarkup || "" };
-      setSharedState({ otherVendors: x.otherVendors || "", retailMarkup: x.retailMarkup || "" });
+      sharedRef.current = { otherVendors: x.otherVendors || "", retailMarkup: x.retailMarkup || "", liftgateNote: x.liftgateNote || "" };
+      setSharedState({ otherVendors: x.otherVendors || "", retailMarkup: x.retailMarkup || "", liftgateNote: x.liftgateNote || "" });
       setLiftgate(!!x.liftgateNeeded);
       setSalesRepManualText(x.salesRepManual || "");
       contactPrefersRef.current = x.contactPrefers || "";
@@ -6122,7 +6122,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
 
   
   
-  const SHARED_LABEL = { otherVendors:"Other Vendors", retailMarkup:"Retail Markup & Notes" };
+  const SHARED_LABEL = { liftgateNote:"Liftgate Note", otherVendors:"Other Vendors", retailMarkup:"Retail Markup & Notes" };
   function flushShared(key){
     clearTimeout(sharedTimers.current[key]);
     if (!sharedDirty.current[key]) return;
@@ -7436,8 +7436,7 @@ title:"Back",
                   style:{ position:"absolute", right:7, bottom:6, fontSize:10.5, color:C.muted, background:"#fff", padding:"0 3px" }
                 }, "Saving…") : null
               ),
-              Label("Liftgate Needed"),
-              React.createElement("div", { style:{ display:"flex", gap:6, alignItems:"center" } },
+              Label("Liftgate Needed", React.createElement("div", { style:{ display:"flex", gap:6, alignItems:"center", marginLeft:6 } },
                 ["No","Yes"].map(opt => {
                   const on = (opt === "Yes") === liftgate;
                   return React.createElement("button", {
@@ -7451,6 +7450,21 @@ title:"Back",
                   }, opt);
                 }),
                 liftgateSaving ? React.createElement("span", { style:{ fontSize:10.5, color:C.muted } }, "Saving…") : null
+              )
+              ),
+              React.createElement("div", { style:{ position:"relative" } },
+                React.createElement("textarea", {
+                  value: shared.liftgateNote, onChange: e => onSharedChange("liftgateNote", e.target.value),
+                  rows: shared.liftgateNote ? 2 : 1,
+                  onBlur: () => flushShared("liftgateNote"),
+                  placeholder:"Confirm if they really need one, or add a note…",
+                  title:"Saves automatically a moment after you stop typing. Shared with the Sales Rep app.",
+                  style:{ width:"100%", minHeight:32, border:`1px solid ${C.borderLight}`, borderRadius:4,
+                    padding:"6px 9px", fontSize:12.5, outline:"none", resize:"vertical", color:C.text, background:"#fff", display:"block" }
+                }),
+                sharedSaving.liftgateNote ? React.createElement("span", {
+                  style:{ position:"absolute", right:7, bottom:6, fontSize:10.5, color:C.muted, background:"#fff", padding:"0 3px" }
+                }, "Saving…") : null
               )
             ),
 
