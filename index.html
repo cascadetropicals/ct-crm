@@ -537,7 +537,7 @@ const FILTERS = [
   
   
   { id:"stale", name:"Quiet",
-    tip:"No note, order, welcome email or confirmation call date for 30+ days, and no follow-up set. Accounts that just crossed 30 days come first." },
+    tip:"Customers who have ordered, but not in the last 30+ days (under 365), with no follow-up set. After 365 days with no order they move to Winback. Accounts that just crossed 30 days come first." },
   { id:"hot", name:"Hot",  tip:"Accounts marked Hot." },
   { id:"warm", name:"Warm",  tip:"Accounts marked Warm." },
   { id:"cold", name:"Cold",  tip:"Accounts marked Cold." }
@@ -643,6 +643,12 @@ function shortStatus(status){
   if (s.indexOf("lead again") > -1) return "Winback";
   if (s.indexOf("active")     > -1) return "Active";
   return String(status || "");
+}
+function quietDays_(l){
+  if (!l || l.lastOrderTs === null || l.lastOrderTs === undefined || !isFinite(Number(l.lastOrderTs))) return null;
+  const d = new Date(Number(l.lastOrderTs)); d.setHours(0, 0, 0, 0);
+  const s = new Date(); s.setHours(0, 0, 0, 0);
+  return Math.round((s - d) / 86400000);
 }
 
 function statusStyle(status){
@@ -1707,7 +1713,7 @@ function PickViewHeading({ tight }){
       row("Working", "Leads only (Not in ERP): has notes, but is not marked Hot, Warm or Cold. Not shown on customers already in the ERP."),
       row("Cold", "You marked it Cold. It sinks to the bottom."),
       row("Scheduled", "A follow-up is set for a future date."),
-      row("Quiet", "No note, order, welcome email or confirmation call date for 30+ days, and no follow-up set. Customers in the ERP only. Not shown for Winback, Cold or No orders accounts. Logging a note or call restarts the 30 days; it follows activity, not orders."),
+      row("Quiet", "No order for 30+ days (under 365) and no follow-up set. Customers in the ERP who have ordered before. Not shown for Winback or Cold accounts. Only a new order restarts the count; notes and calls do not. At 365 days with no order the customer moves to Winback."),
       head("Status column"),
       row("Active", "A customer with an order in the last 365 days."),
       row("Lead again", "A customer with no order in over 365 days (the Winback flag)."),
@@ -2895,7 +2901,7 @@ function SbmMultiSelect({ label, selected, onChange, options, allLabel, tip }){
 function sbmQuietIds_(leads, staleDays){
   const out = {};
   (leads || []).forEach(l => {
-    if (staleDays == null || l.daysSinceTouch == null || l.daysSinceTouch < staleDays) return;
+    if (staleDays == null || quietDays_(l) == null || quietDays_(l) < staleDays) return;
     if (String(l.status || "").toLowerCase().indexOf("lead again") > -1) return;
     if (String(l.classification || "").toLowerCase() === "cold") return;
     if (l.followUpTs != null) return;
@@ -3196,7 +3202,7 @@ function SalesByMonthReport(){
             quietIds ? { v:"Quiet", n:quietN } : { v:"Quiet", n:0, note:"loading…", disabled:true }
           ],
           allLabel:"All statuses",
-          tip:"Active / Inactive, or Quiet: no note, order, welcome email or call for 30+ days and no follow-up set (same as the Quiet tab in the CRM; Winback and Cold accounts are not counted as Quiet). Customers with no matching CRM record are never Quiet."
+          tip:"Active / Inactive, or Quiet: no order for 30+ days (under 365) and no follow-up set (same as the Quiet tab in the CRM; Winback and Cold accounts are not counted as Quiet). Customers with no matching CRM record are never Quiet."
         }),
         
         
@@ -3975,7 +3981,7 @@ function LeadActions(){
   
   
   const isStale = useCallback((l) => {
-    if (l.daysSinceTouch == null || l.daysSinceTouch < staleDays) return false;
+    if (quietDays_(l) == null || quietDays_(l) < staleDays) return false;
     if (isWinback(l)) return false;
     if (String(l.classification || "").toLowerCase() === "cold") return false;
     if (l.followUpTs != null) return false;
@@ -4020,7 +4026,7 @@ function LeadActions(){
     
     
     
-    if (filter === "stale") return sortLeads(visibleAll.filter(isStale), "touch", "desc");
+    if (filter === "stale") return sortLeads(visibleAll.filter(isStale), "lastOrder", "desc");
     if (filter === "new") return visibleAll.filter(isNewLead);
     
     
@@ -5294,7 +5300,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
     return Math.round((t - a) / 86400000) <= newDays;
   })();
   const isWinbackRow = String(l.status || "").toLowerCase().indexOf("lead again") > -1;
-  const isStaleRow = staleDays != null && l.daysSinceTouch != null && l.daysSinceTouch >= staleDays &&
+  const isStaleRow = staleDays != null && quietDays_(l) != null && quietDays_(l) >= staleDays &&
     String(l.status || "").toLowerCase().indexOf("lead again") === -1 &&
     String(l.classification || "").toLowerCase() !== "cold" &&
     l.followUpTs == null &&
@@ -5335,11 +5341,11 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
             fontWeight:400, color:C.muted, flex:"none" }
         }, React.createElement(MessageSquare, { style:{ width:11, height:11 } }), l.noteCount) : null,
         isStaleRow ? React.createElement("span", {
-          title:`Quiet — no note, order, welcome email or confirmation call on this account for ${l.daysSinceTouch} days, and no follow-up is scheduled.`,
+          title:`Quiet — no order for ${quietDays_(l)} days, and no follow-up is scheduled. At 365 days with no order it becomes Winback.`,
           style:{ flex:"none", display:"inline-flex", alignItems:"center", gap:3, fontSize:10, fontWeight:600,
             padding:"1px 6px", borderRadius:999, background:"#F7ECD3", color:"#7A5A16",
             border:"1px solid #ECD9A8", whiteSpace:"nowrap" }
-        }, React.createElement(Clock, { style:{ width:10, height:10 } }), `Quiet ${l.daysSinceTouch}d`) : null
+        }, React.createElement(Clock, { style:{ width:10, height:10 } }), `Quiet ${quietDays_(l)}d`) : null
       ),
       place ? React.createElement("div", { title:l.address || place,
         style:{ fontSize:12, color:C.muted, marginTop:1 } }, place) : null
