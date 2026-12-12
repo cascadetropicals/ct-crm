@@ -994,6 +994,9 @@ function Shell({ children }){
   .lp-filtopen .lp-filt { display:flex !important; }
   .lp-linklab { display:inline !important; }
   .lp-tabs { flex-wrap:wrap; overflow-x:visible !important; }
+.lp-hid, .lp-hid2 { display:none !important; }
+body.lp-fo .lp-hid { display:flex !important; }
+body.lp-fo .lp-hid2 { display:inline-flex !important; }
 }
     `),
     React.createElement(OfflineBanner, null),
@@ -3570,6 +3573,7 @@ function LeadActions(){
   
   
   const [showFilt, setShowFilt] = useState(false);
+useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt); } catch (e) {} return function(){ try { document.body.classList.remove("lp-fo"); } catch (e) {} }; }, [showFilt]);
   const [pick, setPick] = useState({ state:[], tz:"", ship:"", region:"", code:[] });
   const [menu, setMenu]       = useState("");
 
@@ -4372,13 +4376,13 @@ function LeadActions(){
       React.createElement("button", {
         onClick: () => load(),
         title:"Reload from the sheet.",
-        className:"lp-hover",
+        className:"lp-hover lp-hid2",
         style:{ padding:"4px 8px", border:`1px solid ${C.border}`, borderRadius:4 }
       }, React.createElement(RefreshCw, { className:(status !== "ok" ? "lp-spin" : ""), style:{ width:14, height:14 } })),
       React.createElement("a", {
         href: APPSHEET_URL, target:"_blank", rel:"noopener",
         title:"Open the sales rep app.",
-        className:"lp-hover",
+        className:"lp-hover lp-hid2",
         style:{ padding:"4px 10px", border:`1px solid ${C.border}`, borderRadius:4, fontSize:12,
           color:"#5B655C", display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
       }, React.createElement(ExternalLink, { style:{ width:14, height:14 } }),
@@ -4386,7 +4390,7 @@ function LeadActions(){
       links.leads ? React.createElement("a", {
         href: links.leads, target:"_blank", rel:"noopener",
         title:`Open the ${links.leadsTab} tab.`,
-        className:"lp-hover",
+        className:"lp-hover lp-hid2",
         style:{ padding:"4px 10px", border:`1px solid ${C.border}`, borderRadius:4, fontSize:12,
           color:"#5B655C", display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
       }, React.createElement(ExternalLink, { style:{ width:14, height:14 } }),
@@ -4394,13 +4398,13 @@ function LeadActions(){
       links.notes ? React.createElement("a", {
         href: links.notes, target:"_blank", rel:"noopener",
         title:`Open the ${links.notesTab} tab.`,
-        className:"lp-hover",
+        className:"lp-hover lp-hid2",
         style:{ padding:"4px 10px", border:`1px solid ${C.border}`, borderRadius:4, fontSize:12,
           color:"#5B655C", display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
       }, React.createElement(ExternalLink, { style:{ width:14, height:14 } }),
          React.createElement("span", { className:"lp-linklab" }, "Notes log")) : null,
       React.createElement("button", {
-        onClick: () => setHelp(true),
+        className:"lp-hid2", onClick: () => setHelp(true),
         title:"How this queue works.",
         style:{ padding:"4px 10px", border:`1px solid ${C.greenDark}`, borderRadius:4, fontSize:12,
           color:"#fff", background:C.green, display:"flex", alignItems:"center", gap:6 }
@@ -4432,7 +4436,7 @@ function LeadActions(){
       ),
       
       
-      React.createElement("div", { className:"lp-tabs", style:{ display:"flex", maxWidth:"100%", overflowX:"auto" } },
+      React.createElement("div", { className:"lp-tabs lp-hid", style:{ display:"flex", maxWidth:"100%", overflowX:"auto" } },
         FILTERS.map((f, i) => {
           const on = filter === f.id;
           const n  = tabCounts[f.id];
@@ -4463,7 +4467,7 @@ function LeadActions(){
       ),
       React.createElement("button", { type:"button", className:"lp-filtbtn lp-hover", onClick:() => setShowFilt(v => !v),
         style:{ padding:"6px 12px", fontSize:13, border:`1px solid ${C.border}`, borderRadius:4, color:C.greenDark, background:"#fff", alignItems:"center", gap:6, whiteSpace:"nowrap" } },
-        showFilt ? "Hide filters" : "Filters"),
+        showFilt ? "Hide views & filters" : "Views & filters"),
       React.createElement("div", {
         className:"lp-filt", style:{ display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
       },
@@ -4570,7 +4574,7 @@ function LeadActions(){
     ),
 
     React.createElement("div", {
-      className:"lp-gutter",
+      className:"lp-gutter lp-hid",
       style:{ paddingTop:8, paddingBottom:8, borderBottom:`1px solid ${C.borderLight}`,
         display:"flex", alignItems:"center", gap:8, flex:"none", flexWrap:"wrap" }
     },
@@ -4598,7 +4602,7 @@ function LeadActions(){
     ),
 
     React.createElement("div", {
-      className:"lp-mobfilt lp-gutter",
+      className:"lp-mobfilt lp-gutter lp-hid",
       style:{ paddingTop:7, paddingBottom:7, borderBottom:`1px solid ${C.borderLight}`,
         gap:8, alignItems:"center", flexWrap:"wrap", flex:"none" }
     },
