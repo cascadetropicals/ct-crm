@@ -6469,19 +6469,15 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
           EditRow("Contact", "contact", { placeholder:"Contact name" }),
           EditRow("Role", "role", { placeholder:"Role" }),
           EditRow("Email", "email", { placeholder:"Email", type:"email" }),
-          EditRow("Phone", "phone", { placeholder:"Phone" }),
-          EditRow("Direct", "mobile", { placeholder:"Direct / second number" })
+          EditRow("Phone", "mobile", { placeholder:"Their own number" })
         ] : React.createElement("div", { style:{ display:"flex", gap:14, flexWrap:"wrap", marginBottom:10 } },
-          d.phone ? React.createElement("a", { href:"tel:"+d.phone, title:`Call ${d.phone}`,
-            style:{ fontSize:13, color:C.greenText, display:"flex", alignItems:"center", gap:5 } },
-            React.createElement(Phone, { style:{ width:13, height:13 } }), d.phone) : null,
           d.email ? React.createElement("a", { href:"mailto:"+d.email, title:`Email ${d.email}`,
             style:{ fontSize:13, color:C.greenText, display:"flex", alignItems:"center", gap:5,
               minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" } },
             React.createElement(Mail, { style:{ width:13, height:13, flex:"none" } }), d.email) : null,
-          d.mobile ? React.createElement("a", { href:"tel:"+d.mobile, title:`Direct line — ${d.mobile}`,
+          d.mobile ? React.createElement("a", { href:"tel:"+d.mobile, title:`Call ${d.mobile}`,
             style:{ fontSize:13, color:C.greenText, display:"flex", alignItems:"center", gap:5 } },
-            React.createElement(Phone, { style:{ width:13, height:13 } }), d.mobile + " (direct)") : null
+            React.createElement(Phone, { style:{ width:13, height:13 } }), d.mobile) : null
         ),
         React.createElement("div", { style:{ fontSize:11, fontWeight:600, color:C.muted,
           textTransform:"uppercase", letterSpacing:".4px", marginBottom:4 },
@@ -7191,6 +7187,8 @@ title:"Back",
                 
                 "Street address, city, state and zip, from the ERP. Shows whatever the ERP has: some accounts only have a city and state."),
               Field("Type", d.custType, "Customer type (Garden Center, Small Chain, etc.) as recorded on the row."),
+              
+              (d.notInErp || !d.contactInErp) ? EditRow("Phone", "phone", { placeholder:"Company phone" }) : Field("Phone", d.phone, "Company phone, from the ERP."),
               
               
               
