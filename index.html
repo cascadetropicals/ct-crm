@@ -640,7 +640,7 @@ function shortStatus(status){
   const s = String(status || "").toLowerCase();
   if (s.indexOf("not in erp") > -1) return "Not in ERP";
   if (s.indexOf("no orders")  > -1) return "No orders";
-  if (s.indexOf("lead again") > -1) return "Inactive";
+  if (s.indexOf("lead again") > -1) return "Winback";
   if (s.indexOf("active")     > -1) return "Active";
   return String(status || "");
 }
@@ -878,7 +878,7 @@ function scoreLeadClient(l){
     return { priority: 10000 + bump, reason:"", due:"", pin:false };
   }
   let s, reason;
-  if (status.indexOf("lead again") > -1) { s = 4000; reason = "Win-back"; }
+  if (status.indexOf("lead again") > -1) { s = 4000; reason = "Winback"; }
   else { s = 3000; reason = "Working"; }
   if (cls === "hot") { s += 800; reason = "Hot"; }
   
@@ -1702,18 +1702,18 @@ function PickViewHeading({ tight }){
       row("Due today", "The follow-up is today."),
       row("New inbound", "Leads only (Not in ERP): no notes and no Hot / Warm / Cold yet, from a website or inquiry source or with a message. Website enquiries stay pinned to the top."),
       row("Untouched", "Customers in the ERP only: no notes and no Hot / Warm / Cold yet."),
-      row("Win-back", "A customer whose last order was more than 365 days ago (Status “Lead again”)."),
+      row("Winback", "A customer whose last order was more than 365 days ago (Status “Lead again”)."),
       row("Hot / Warm", "You marked the account Hot or Warm."),
       row("Working", "Leads only (Not in ERP): has notes, but is not marked Hot, Warm or Cold. Not shown on customers already in the ERP."),
       row("Cold", "You marked it Cold. It sinks to the bottom."),
       row("Scheduled", "A follow-up is set for a future date."),
-      row("Quiet", "No note, order, welcome email or confirmation call date for 30+ days, and no follow-up set. Customers in the ERP only. Not shown for Win-back, Cold or No orders accounts. Logging a note or call restarts the 30 days; it follows activity, not orders."),
+      row("Quiet", "No note, order, welcome email or confirmation call date for 30+ days, and no follow-up set. Customers in the ERP only. Not shown for Winback, Cold or No orders accounts. Logging a note or call restarts the 30 days; it follows activity, not orders."),
       head("Status column"),
       row("Active", "A customer with an order in the last 365 days."),
-      row("Lead again", "A customer with no order in over 365 days (the Win-back flag)."),
+      row("Lead again", "A customer with no order in over 365 days (the Winback flag)."),
       row("No orders", "Set up in the ERP, but has never ordered."),
       row("Not in ERP", "A lead with no ERP customer record yet. Shown in the Status column."),
-      React.createElement("div", { style:{ marginTop:8 } }, "Order of the queue: Overdue, Due today, New inbound, Untouched, Win-back, Hot, Warm, Working, Cold, Scheduled.")
+      React.createElement("div", { style:{ marginTop:8 } }, "Order of the queue: Overdue, Due today, New inbound, Untouched, Winback, Hot, Warm, Working, Cold, Scheduled.")
     ) : null
   );
 }
@@ -4932,7 +4932,7 @@ function HelpModal({ onClose, statusHelp, links, custMonths, newDays }){
           [chip(REASON.duetoday, "Due today"),   "Follow-up is today."],
           [chip(REASON.newinbound, "New inbound"), "Leads only (not in ERP): untouched, from a website or inquiry source or with a message. Newest first."],
           [chip(REASON.untouched, "Untouched"), "Customers in the ERP only: no notes and no Hot / Warm / Cold yet."],
-          [chip(REASON.winback, "Win-back"),     "Real customer, no order in over a year."],
+          [chip(REASON.winback, "Winback"),     "Real customer, no order in over a year."],
           [chip(REASON.hot, "Hot"),              "You marked it Hot."],
           [chip(REASON.warm, "Warm"),            "You marked it Warm."],
           [chip(REASON.working, "Working"),      "Leads only: has notes, but not marked Hot, Warm, or Cold."],
@@ -5315,7 +5315,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
           display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" }
       },
         
-        (l.reason && !(l.reason === "Working" && !l.notInErp)) ? React.createElement(Chip, { s:rs, title:REASON_TIP[rk] || "" }, l.reason) : null,
+        (l.reason && !(l.reason === "Working" && !l.notInErp)) ? React.createElement(Chip, { s:rs, title:REASON_TIP[rk] || "" }, (rk === "winback" ? "Winback" : l.reason)) : null,
         
         
         
@@ -5323,7 +5323,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
         (isNewCustRow) ? React.createElement(Chip, { s:REASON.newinbound,
           title:"New customer: set up in the ERP in the last " + newDays + " days" + (l.added ? " (" + l.added + ")" : "") + ". This tag only depends on that date." }, "New customer") : null,
         (isWinbackRow && rk !== "winback") ? React.createElement(Chip, { s:REASON.winback,
-          title:REASON_TIP.winback }, "Win-back") : null,
+          title:REASON_TIP.winback }, "Winback") : null,
         React.createElement("span", {
           title: l.name || ("Record #" + l.id),
           style:{ minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
@@ -7117,7 +7117,7 @@ title:"Back",
             
             
             (d.status && String(d.status).toLowerCase().indexOf("lead again") > -1)
-              ? React.createElement(Chip, { s:REASON.winback, title:REASON_TIP.winback }, "Win-back")
+              ? React.createElement(Chip, { s:REASON.winback, title:REASON_TIP.winback }, "Winback")
               : null,
             d.classification ? React.createElement(Chip, {
               s: CLS_STYLE[d.classification] || CLS_STYLE.Cold,
