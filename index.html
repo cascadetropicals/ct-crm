@@ -1106,6 +1106,20 @@ function TopBar({ myName, showAllReps, onToggleAllReps, onHome }){
 }
 
  
+function EmailLink({ email, style, children }){
+  const [done, setDone] = useState(false);
+  const copy = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    let ok = false;
+    try { const ta = document.createElement("textarea"); ta.value = email; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); document.body.removeChild(ta); } catch (x) {}
+    if (!ok) { try { navigator.clipboard.writeText(email); } catch (x) {} }
+    setDone(true); setTimeout(() => setDone(false), 1500);
+  };
+  return React.createElement("span", { style:{ display:"flex", alignItems:"center", gap:6, minWidth:0 } },
+    React.createElement("a", { href:"mailto:" + email, target:"_top", title:"Email " + email, style:style }, children),
+    React.createElement("button", { type:"button", onClick:copy, title:"Copy email address",
+      style:{ flex:"none", fontSize:11, padding:"1px 7px", borderRadius:6, border:"1px solid #cfd8d0", background:"transparent", color:"inherit", cursor:"pointer" } }, done ? "Copied" : "Copy"));
+}
 function Chip({ s, children, title }){
   return React.createElement("span", {
     title,
@@ -6471,7 +6485,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
           EditRow("Email", "email", { placeholder:"Email", type:"email" }),
           EditRow("Phone", "mobile", { placeholder:"Their own number" })
         ] : React.createElement("div", { style:{ display:"flex", gap:14, flexWrap:"wrap", marginBottom:10 } },
-          d.email ? React.createElement("a", { href:"mailto:"+d.email, title:`Email ${d.email}`,
+          d.email ? React.createElement(EmailLink, { email:d.email,
             style:{ fontSize:13, color:C.greenText, display:"flex", alignItems:"center", gap:5,
               minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" } },
             React.createElement(Mail, { style:{ width:13, height:13, flex:"none" } }), d.email) : null,
@@ -6526,7 +6540,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
           c.phone ? React.createElement("a", { href:"tel:"+c.phone, title:`Call ${c.phone}`,
             style:{ fontSize:13, color:C.greenText, display:"flex", alignItems:"center", gap:5 } },
             React.createElement(Phone, { style:{ width:13, height:13 } }), c.phone) : null,
-          c.email ? React.createElement("a", { href:"mailto:"+c.email, title:`Email ${c.email}`,
+          c.email ? React.createElement(EmailLink, { email:c.email,
             style:{ fontSize:13, color:C.greenText, display:"flex", alignItems:"center", gap:5,
               minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" } },
             React.createElement(Mail, { style:{ width:13, height:13, flex:"none" } }), c.email) : null,
