@@ -1106,6 +1106,20 @@ function TopBar({ myName, showAllReps, onToggleAllReps, onHome }){
 }
 
  
+function PhoneLink({ phone, style, children }){
+  const [done, setDone] = useState(false);
+  const copy = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    let ok = false;
+    try { const ta = document.createElement("textarea"); ta.value = phone; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); document.body.removeChild(ta); } catch (x) {}
+    if (!ok) { try { navigator.clipboard.writeText(phone); } catch (x) {} }
+    setDone(true); setTimeout(() => setDone(false), 1500);
+  };
+  return React.createElement("span", { style:{ display:"flex", alignItems:"center", gap:6, minWidth:0 } },
+    React.createElement("a", { href:"tel:" + phone, title:"Call " + phone, style:style }, children),
+    React.createElement("button", { type:"button", onClick:copy, title:"Copy phone number",
+      style:{ flex:"none", fontSize:11, padding:"1px 7px", borderRadius:6, border:"1px solid #cfd8d0", background:"transparent", color:"inherit", cursor:"pointer" } }, done ? "Copied" : "Copy"));
+}
 function EmailLink({ email, style, children }){
   const [done, setDone] = useState(false);
   const copy = (e) => {
@@ -6489,7 +6503,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
             style:{ fontSize:13, color:C.greenText, display:"flex", alignItems:"center", gap:5,
               minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" } },
             React.createElement(Mail, { style:{ width:13, height:13, flex:"none" } }), d.email) : null,
-          d.mobile ? React.createElement("a", { href:"tel:"+d.mobile, title:`Call ${d.mobile}`,
+          d.mobile ? React.createElement(PhoneLink, { phone:d.mobile,
             style:{ fontSize:13, color:C.greenText, display:"flex", alignItems:"center", gap:5 } },
             React.createElement(Phone, { style:{ width:13, height:13 } }), d.mobile) : null
         ),
@@ -6537,7 +6551,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
       ),
       open ? React.createElement("div", { style:{ padding:"0 0 12px" } },
         React.createElement("div", { style:{ display:"flex", gap:14, flexWrap:"wrap", marginBottom:10 } },
-          c.phone ? React.createElement("a", { href:"tel:"+c.phone, title:`Call ${c.phone}`,
+          c.phone ? React.createElement(PhoneLink, { phone:c.phone,
             style:{ fontSize:13, color:C.greenText, display:"flex", alignItems:"center", gap:5 } },
             React.createElement(Phone, { style:{ width:13, height:13 } }), c.phone) : null,
           c.email ? React.createElement(EmailLink, { email:c.email,
@@ -7202,7 +7216,7 @@ title:"Back",
                 "Street address, city, state and zip, from the ERP. Shows whatever the ERP has: some accounts only have a city and state."),
               Field("Type", d.custType, "Customer type (Garden Center, Small Chain, etc.) as recorded on the row."),
               
-              (d.notInErp || !d.contactInErp) ? EditRow("Phone", "phone", { placeholder:"Company phone" }) : Field("Phone", d.phone, "Company phone, from the ERP."),
+              (d.notInErp || !d.contactInErp) ? EditRow("Phone", "phone", { placeholder:"Company phone" }) : Field("Phone", d.phone ? React.createElement(PhoneLink, { phone:d.phone, style:{ color:C.greenText } }, d.phone) : d.phone, "Company phone, from the ERP."),
               
               
               
