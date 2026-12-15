@@ -6023,6 +6023,23 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
   const sharedTimers = useRef({});
   const [liftgate, setLiftgate] = useState(false);
   const [liftgateSaving, setLiftgateSaving] = useState(false);
+  const [paper, setPaper] = useState({ loaded:false, hasCode:false, yes:false });
+  const [paperSaving, setPaperSaving] = useState(false);
+  useEffect(function(){
+    let dead = false;
+    setPaper({ loaded:false, hasCode:false, yes:false });
+    gs("getPaperInvoice", id).then(function(r){ if (!dead) setPaper({ loaded:true, hasCode:!!(r && r.hasCode), yes:!!(r && r.yes) }); }).catch(function(){ if (!dead) setPaper({ loaded:true, hasCode:false, yes:false, failed:true }); });
+    return function(){ dead = true; };
+  }, [id]);
+  function onPaperChange(next){
+    if (next === paper.yes || paperSaving) return;
+    const was = paper;
+    setPaper({ ...paper, yes:next });
+    setPaperSaving(true);
+    gs("setPaperInvoice", id, next)
+      .then(function(){ setPaperSaving(false); })
+      .catch(function(){ setPaper(was); setPaperSaving(false); say("Paper invoice save failed"); });
+  }
 
   const EDITABLE_KEYS = ["company","contact","role","email","phone","mobile","street","city","state","zip","source"];
   const [fields, setFieldsState] = useState({});
@@ -7489,6 +7506,25 @@ title:"Back",
                 sharedSaving.retailMarkup ? React.createElement("span", {
                   style:{ position:"absolute", right:7, bottom:6, fontSize:10.5, color:C.muted, background:"#fff", padding:"0 3px" }
                 }, "Saving…") : null
+              ),
+              Label("Paper Invoice", React.createElement("div", { style:{ display:"flex", gap:6, alignItems:"center", marginLeft:6 } },
+                !paper.loaded ? React.createElement("span", { style:{ fontSize:11.5, color:C.muted } }, "Loading…")
+                : paper.failed ? React.createElement("span", { style:{ fontSize:11.5, color:C.muted } }, "Could not load")
+                : !paper.hasCode ? React.createElement("span", { style:{ fontSize:11.5, color:C.muted } }, "Available once the customer is set up in the ERP")
+                : ["No","Yes"].map(opt => {
+                  const on = (opt === "Yes") === paper.yes;
+                  return React.createElement("button", {
+                    key: opt, type:"button", disabled: paperSaving,
+                    onClick: () => onPaperChange(opt === "Yes"),
+                    title:"Saves right away. Shared with the Delivery app (the driver's paper invoice box).",
+                    style:{ padding:"4px 14px", borderRadius:999, fontSize:12, fontWeight:600, cursor:"pointer",
+                      border:`1px solid ${on ? C.greenDark : C.border}`,
+                      background: on ? C.green : "#fff", color: on ? "#fff" : C.muted,
+                      opacity: paperSaving ? .6 : 1 }
+                  }, opt);
+                }),
+                paperSaving ? React.createElement("span", { style:{ fontSize:10.5, color:C.muted } }, "Saving…") : null
+              )
               ),
               Label("Liftgate Needed", React.createElement("div", { style:{ display:"flex", gap:6, alignItems:"center", marginLeft:6 } },
                 ["No","Yes"].map(opt => {
