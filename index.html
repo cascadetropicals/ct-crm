@@ -912,15 +912,20 @@ function Shell({ children }){
       @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
       @keyframes lpspin { to { transform:rotate(360deg); } }
       .lp-spin { animation: lpspin 1s linear infinite; }
-      
-
+      /* Indeterminate loading bar — added 2026-09-03 for the Sales by Month
+         report's loading screen (no real per-row progress to report from the
+         server, so this is a sliding "still working" indicator, not a true
+         percentage). */
       @keyframes lpbar { 0% { left:-40%; } 50% { left:60%; } 100% { left:100%; } }
       .lp-progress-bar { animation: lpbar 1.2s ease-in-out infinite; }
       .lp-hover:hover { background:#EEF2EA; }
       .lp-rowhover:hover { background:#F5F8F2; }
       .lp-brand:hover { opacity:.85; }
-      
-
+      /* Insights contentEditable placeholder — :empty reflects the real DOM
+         content live as you type/delete, which a React-tracked state value
+         can't do here since the field is deliberately uncontrolled (see
+         onInsightsInput's comment). ul/li get plain browser default styling
+         (list-style + margin) since nothing else in this app resets them. */
       .lp-insights-edit:empty:before { content:attr(data-ph); color:${C.muted}; }
       .lp-insights-edit ul { margin:0 0 0 18px; padding:0; }
       .lp-hometile { transition:transform .1s ease, box-shadow .1s ease; }
@@ -949,8 +954,12 @@ function Shell({ children }){
       input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity:1; }
       input[type="date"]:focus { outline:none; border-color:${C.green} !important; }
 
-      
-
+      /* ============ touch devices: phone + iPad portrait ============
+         900px comfortably covers iPhones and iPad mini/10.2"/Air/11" Pro
+         in portrait (≤834px); iPad Pro 12.9" portrait (1024px) and every
+         landscape orientation still get the full desktop table, which has
+         the room to show it properly. This is also where the app switches
+         from mouse-hover assumptions to fat-finger-friendly tap targets. */
       @media (max-width:900px){
         .lp-linklab { display:none; }
         .lp-gutter { padding-left:16px; padding-right:16px; }
@@ -968,12 +977,17 @@ function Shell({ children }){
         .lp-lab { display:block; font-size:10px; font-weight:600; letter-spacing:.3px;
           text-transform:uppercase; color:${C.muted}; margin-bottom:1px; }
 
-        
-
+        /* iOS Safari zooms the page in on focus of any input under 16px —
+           this is the single biggest "feels broken" mobile bug, so it's
+           forced everywhere with !important since most inputs set their own
+           (smaller, desktop-tuned) font-size inline. */
         input, select, textarea { font-size:16px !important; }
 
-        
-
+        /* A comfortable ~40px tap target on every plain button and select —
+           the desktop UI was sized for a mouse pointer. Elements with their
+           own fixed square/circular sizing (icon badges, the journey steps)
+           opt out via their own class below rather than being stretched by
+           this rule. */
         button:not(.lp-nogrow), select { min-height:40px; }
         .lp-temppill { padding:7px 11px !important; font-size:12.5px !important; }
         .lp-journeycircle { width:34px !important; height:34px !important; font-size:13px !important; }
@@ -2372,6 +2386,7 @@ function HomeScreen({ tabCounts, status, errMsg, myName, all, routePlan, mergeSu
           style:{ padding:"9px 16px", border:`1px solid ${C.border}`, borderRadius:6, fontSize:13,
             fontWeight:500, color:"#5B655C", display:"flex", alignItems:"center", gap:7 }
         }, React.createElement(HelpCircle, { style:{ width:14, height:14 } }), "How this works"),
+        React.createElement("a", { href: visitsUrl_(), target:"_blank", rel:"noopener", title:"Plan your visits, log them, follow-ups and task requests.", className:"lp-hover", style:{ padding:"9px 16px", border:`1px solid ${C.green}`, borderRadius:6, fontSize:13, fontWeight:600, color:C.green, display:"flex", alignItems:"center", gap:7 } }, React.createElement(CalendarDays, { style:{ width:14, height:14 } }), "Visits & tasks"),
         React.createElement("a", {
           href: APPSHEET_URL, target:"_blank", rel:"noopener",
           title:"Open the sales rep app.",
@@ -4379,7 +4394,8 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
         className:"lp-hover lp-hid2",
         style:{ padding:"4px 8px", border:`1px solid ${C.border}`, borderRadius:4 }
       }, React.createElement(RefreshCw, { className:(status !== "ok" ? "lp-spin" : ""), style:{ width:14, height:14 } })),
-      React.createElement("a", {
+      React.createElement("a", { href: visitsUrl_(), target:"_blank", rel:"noopener", title:"Plan your visits, log them, follow-ups and task requests.", className:"lp-hover lp-hid2", style:{ padding:"4px 10px", border:`1px solid ${C.green}`, borderRadius:4, fontSize:12, fontWeight:600, color:C.green, display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" } }, "Visits"),
+          React.createElement("a", {
         href: APPSHEET_URL, target:"_blank", rel:"noopener",
         title:"Open the sales rep app.",
         className:"lp-hover lp-hid2",
@@ -5514,7 +5530,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
         React.createElement("a", {
           href: leadDetailUrl_(l.id), target:"_blank", rel:"noopener noreferrer",
           title:`Open ${l.name || "this record"} in a new tab`,
-          // Stops the row's own onClick (opens Detail in THIS tab) from also
+          
           
           
           onClick: e => e.stopPropagation(),
@@ -6404,7 +6420,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
           .catch(() => say("Contact notes didn't save — check your connection and reopen this record."));
       });
     };
-  }, []); // eslint-disable-line
+  }, []); 
 
   useEffect(() => {
     function handler(e){
@@ -6426,12 +6442,12 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
     } catch(e) {}
   }
 
-  // Insights is a contentEditable div now, not a controlled <textarea> — on
-  // purpose. A controlled React input re-renders dangerouslySetInnerHTML on
-  // every keystroke, which forces the browser to throw away and rebuild the
-  // DOM subtree and loses the cursor/selection position, so this deliberately
-  // does NOT call setInsightsText here (that state is only ever set once,
-  // when a record's data first loads — see the getLead effect above). The
+  
+  
+  
+  
+  
+  
   
   
   function onInsightsInput(e){
@@ -6863,8 +6879,8 @@ title:"Back",
   const orderFreqH1 = orderFreqTile_("h1");
   const orderFreqH2 = orderFreqTile_("h2");
 
-  // Quick visual ID for who controls a field: a pen means a rep can edit it
-  // right here in the app; a lock means it's read-only, fed in from the ERP
+  
+  
   
   const LockIcon = React.createElement(Lock, {
     title:"Locked",
@@ -8299,7 +8315,256 @@ function SalesMapReport(){
 
  
 const salesMapUrl_ = () => { const u = new URL(APP_URL || window.location.href); u.search = "?report=salesMap"; u.hash = ""; return u.toString(); };
-const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection: AnnualProjectionReport, salesMap: SalesMapReport };
+ 
+const visitsUrl_ = () => { const u = new URL(APP_URL || window.location.href); u.search = "?report=visits"; u.hash = ""; return u.toString(); };
+const vIso_ = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const vParse_ = s => { const p = String(s).split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12, 0, 0); };
+const vAdd_ = (s, n) => { const d = vParse_(s); d.setDate(d.getDate() + n); return vIso_(d); };
+const vMonday_ = s => { const d = vParse_(s); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return vIso_(d); };
+const V_DAYS_ = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const V_MON_ = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const vLabel_ = s => { const d = vParse_(s); return V_DAYS_[(d.getDay() + 6) % 7] + " " + V_MON_[d.getMonth()] + " " + d.getDate(); };
+
+function VisitsModal({ title, onClose, children, wide }) {
+  useEffect(() => {
+    const esc = e => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return React.createElement("div", { onClick: onClose, style: { position: "fixed", inset: 0, zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 12, background: "rgba(0,0,0,.45)" } },
+    React.createElement("div", { onClick: e => e.stopPropagation(), style: { background: "#fff", borderRadius: 16, boxShadow: "0 20px 25px -5px rgba(0,0,0,.15)", maxWidth: wide ? 560 : 460, width: "100%", maxHeight: "92vh", display: "flex", flexDirection: "column" } },
+      React.createElement("div", { style: { padding: "14px 18px", borderBottom: "1px solid " + C.border, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
+        React.createElement("h2", { style: { fontFamily: FONT_DISPLAY, fontSize: 17, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, title),
+        React.createElement("button", { onClick: onClose, title: "Close", style: { padding: 11, margin: -11, display: "flex" } }, React.createElement(X, { style: { width: 18, height: 18 } }))),
+      React.createElement("div", { style: { padding: "14px 18px", overflowY: "auto" } }, children)));
+}
+
+function VisitsReport() {
+  const h = React.createElement;
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState("");
+  const [tab, setTab] = useState("week");
+  const [weekStart, setWeekStart] = useState("");
+  const [viewRep, setViewRep] = useState("");
+  const [modal, setModal] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [toast, setToast] = useState("");
+  const [sure, setSure] = useState("");
+  const [tasks, setTasks] = useState(null);
+  const [tasksErr, setTasksErr] = useState("");
+
+  function load() {
+    setErr("");
+    gs("visitsInit").then(d => { setData(d); setViewRep(v => v || d.me); setWeekStart(w => w || vMonday_(d.today)); })
+      .catch(e => setErr((e && e.message) || "Couldn't load the visits."));
+  }
+  function loadTasks() {
+    setTasksErr("");
+    gs("tasksInit").then(setTasks).catch(e => setTasksErr((e && e.message) || "Couldn't load the requests."));
+  }
+  useEffect(() => { document.title = "Visits - Cascade Tropicals CRM"; load(); }, []);
+  useEffect(() => { if (tab === "req" && !tasks && !tasksErr) loadTasks(); }, [tab]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 4000); return () => clearTimeout(t); }, [toast]);
+
+  if (err) return h("div", { style: { fontFamily: FONT, minHeight: "100vh", display: "flex", flexDirection: "column", gap: 12, alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: C.red } }, err,
+    h("button", { onClick: load, style: { padding: "8px 16px", border: "1px solid " + C.border, borderRadius: 6, color: C.text } }, "Try again"));
+  if (!data) return h("div", { style: { fontFamily: FONT, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.muted, gap: 8 } },
+    h(Loader2, { className: "lp-spin", style: { width: 18, height: 18 } }), "Loading your visits…");
+
+  const mine = viewRep === data.me;
+  const plan = data.plan.filter(p => p.rep === viewRep);
+  const setPlan = fn => setData(d => ({ ...d, plan: fn(d.plan) }));
+  const patch = (pid, o) => setPlan(a => a.map(p => p.pid === pid ? { ...p, ...o } : p));
+  function run(label, p, ok) {
+    setBusy(label);
+    return p.then(r => { setBusy(""); if (ok) ok(r); }).catch(e => { setBusy(""); setToast((e && e.message) || "Something went wrong."); });
+  }
+  const dayItems = d => plan.filter(p => p.date === d).sort((a, b) => a.order - b.order);
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => vAdd_(weekStart, i));
+
+  const pill = (txt, bg, fg) => h("span", { style: { fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: bg, color: fg, whiteSpace: "nowrap" } }, txt);
+  const smallBtn = (txt, onClick, o) => h("button", Object.assign({ onClick, className: "lp-hover", style: { padding: "5px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 12.5, fontWeight: 500, color: C.muted, background: "#fff" } }, o || {}), txt);
+  const tabBtn = (id, txt, n) => h("button", { onClick: () => setTab(id), style: { padding: "8px 16px", fontSize: 14, fontWeight: tab === id ? 700 : 500, borderBottom: "2px solid " + (tab === id ? C.green : "transparent"), color: tab === id ? C.green : C.muted } }, txt + (n ? " (" + n + ")" : ""));
+  const followN = plan.filter(p => p.follow).length;
+
+  function swap(p, arr, i, dir) {
+    const q = arr[i + dir]; if (!q) return;
+    run("move", gs("visitsMove", p.pid, "", dir), () => setPlan(a => a.map(x => x.pid === p.pid ? { ...x, order: q.order } : (x.pid === q.pid ? { ...x, order: p.order } : x))));
+  }
+  function visitRow(p, i, arr) {
+    const st = p.status === "Visited" ? pill("Visited", C.sagePale, C.greenText) : p.status === "Missed" ? pill("Missed", C.amberPale, C.amberDark) : pill("Planned", C.chip, C.muted);
+    return h("div", { key: p.pid, style: { display: "flex", alignItems: "center", gap: 8, padding: "9px 0", borderTop: i ? "1px solid " + C.borderLight : "none", flexWrap: "wrap" } },
+      h("div", { style: { flex: "1 1 200px", minWidth: 0 } },
+        h("a", { href: p.lead ? leadDetailUrl_(p.lead) : undefined, target: "_blank", rel: "noopener", style: { fontWeight: 600, color: C.text, textDecoration: "none" }, title: "Open this customer" }, p.cust || "(no name)"),
+        h("div", { style: { fontSize: 12, color: C.muted, marginTop: 2, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } }, st,
+          p.follow ? pill("Follow-up", C.coralPale, C.red) : null,
+          p.talked ? pill("Talked to buyer", C.chip, C.muted) : null,
+          p.arrive ? h("span", null, p.arrive + (p.leave ? "–" + p.leave : "")) : null),
+        p.notes ? h("div", { style: { fontSize: 12.5, color: C.muted, marginTop: 3 } }, p.notes.length > 140 ? p.notes.slice(0, 140) + "…" : p.notes) : null),
+      mine ? h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } },
+        arr.length > 1 ? smallBtn("▲", () => swap(p, arr, i, -1), { title: "Visit earlier in the day", disabled: i === 0 }) : null,
+        arr.length > 1 ? smallBtn("▼", () => swap(p, arr, i, 1), { title: "Visit later in the day", disabled: i === arr.length - 1 }) : null,
+        smallBtn(p.status === "Planned" ? "Log visit" : "Edit", () => setModal({ t: "log", v: p }), { style: { padding: "5px 12px", border: "1px solid " + C.green, borderRadius: 6, fontSize: 12.5, fontWeight: 600, color: C.green, background: "#fff" } }),
+        smallBtn("Move", () => setModal({ t: "move", v: p })),
+        sure === p.pid ? smallBtn("Remove?", () => { setSure(""); run("rm", gs("visitsRemove", p.pid), () => setPlan(a => a.filter(x => x.pid !== p.pid))); }, { style: { padding: "5px 10px", border: "1px solid " + C.red, borderRadius: 6, fontSize: 12.5, fontWeight: 700, color: C.red, background: "#fff" } })
+          : smallBtn("✕", () => { setSure(p.pid); setTimeout(() => setSure(""), 6000); }, { title: "Remove from the plan" })) : null);
+  }
+
+  const today = data.today;
+  const weekView = h("div", null,
+    h("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "14px 0" } },
+      smallBtn("‹ Prev", () => setWeekStart(w => vAdd_(w, -7))),
+      smallBtn("This week", () => setWeekStart(vMonday_(today))),
+      smallBtn("Next ›", () => setWeekStart(w => vAdd_(w, 7))),
+      h("div", { style: { fontFamily: FONT_DISPLAY, fontSize: 16, fontWeight: 600, marginLeft: 4 } }, vLabel_(days[0]) + " – " + vLabel_(days[6]))),
+    days.map(d => {
+      const items = dayItems(d);
+      const wk = d === days[5] || d === days[6];
+      if (wk && !items.length && !(mine && d === today)) return null;
+      return h("div", { key: d, style: { background: "#fff", border: "1px solid " + (d === today ? C.green : C.border), borderRadius: 12, padding: "10px 16px", marginBottom: 10, boxShadow: d === today ? CARD_SHADOW : "none" } },
+        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
+          h("div", { style: { fontWeight: 700, fontSize: 14.5, color: d === today ? C.green : C.text } }, vLabel_(d) + (d === today ? "  · Today" : ""),
+            h("span", { style: { fontWeight: 400, color: C.muted, marginLeft: 8, fontSize: 12.5 } }, items.length ? items.length + (items.length === 1 ? " visit" : " visits") : "")),
+          mine ? smallBtn("+ Add visit", () => setModal({ t: "add", date: d })) : null),
+        items.length ? items.map((p, i) => visitRow(p, i, items)) : h("div", { style: { fontSize: 13, color: C.muted, padding: "8px 0 2px" } }, "Nothing planned."));
+    }));
+
+  const followRows = plan.filter(p => p.follow).sort((a, b) => b.date.localeCompare(a.date));
+  const followView = h("div", { style: { marginTop: 14 } },
+    followRows.length ? followRows.map((p, i) => h("div", { key: p.pid, style: { background: "#fff", border: "1px solid " + C.border, borderRadius: 12, padding: "10px 16px", marginBottom: 8, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" } },
+      h("div", { style: { flex: "1 1 220px", minWidth: 0 } },
+        h("a", { href: p.lead ? leadDetailUrl_(p.lead) : undefined, target: "_blank", rel: "noopener", style: { fontWeight: 600, color: C.text, textDecoration: "none" } }, p.cust),
+        h("div", { style: { fontSize: 12.5, color: C.muted, marginTop: 2 } }, "Visit " + vLabel_(p.date) + (p.notes ? " — " + (p.notes.length > 160 ? p.notes.slice(0, 160) + "…" : p.notes) : ""))),
+      mine ? smallBtn("Follow-up done", () => run("fu", gs("visitsClearFollow", p.pid), () => patch(p.pid, { follow: false }))) : null))
+      : h("div", { style: { color: C.muted, fontSize: 14, padding: "20px 0" } }, "No follow-ups open. Tick “Follow-up needed” when you log a visit and it will show here."));
+
+  return h("div", { style: { fontFamily: FONT, background: C.bg, minHeight: "100vh", color: C.text } },
+    h("div", { style: { maxWidth: 900, margin: "0 auto", padding: "18px 14px 60px" } },
+      h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" } },
+        h("h1", { style: { fontFamily: FONT_DISPLAY, fontSize: 24, fontWeight: 600 } }, "Visits"),
+        h("div", { style: { display: "flex", gap: 8, alignItems: "center" } },
+          h("select", { value: viewRep, onChange: e => setViewRep(e.target.value), title: "Whose plan to show. You can only change your own.", style: { padding: "6px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 13, background: "#fff" } },
+            data.reps.map(r => h("option", { key: r, value: r }, r === data.me ? r + " (me)" : r))),
+          smallBtn("Reload", load))),
+      !mine ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.amberDark, background: C.amberPale, padding: "6px 12px", borderRadius: 8 } }, "You are looking at " + viewRep + "'s plan. Only " + viewRep + " can change it.") : null,
+      h("div", { style: { display: "flex", gap: 4, borderBottom: "1px solid " + C.border, marginTop: 12 } },
+        tabBtn("week", "My week"), tabBtn("follow", "Follow-ups", followN), tabBtn("req", "Task requests")),
+      tab === "week" ? weekView : null,
+      tab === "follow" ? followView : null,
+      tab === "req" ? h(TaskRequests, { tasks, tasksErr, reload: loadTasks, setToast }) : null),
+    busy ? h("div", { style: { position: "fixed", right: 16, bottom: 16, background: C.green, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 13, display: "flex", gap: 8, alignItems: "center" } }, h(Loader2, { className: "lp-spin", style: { width: 14, height: 14 } }), "Saving…") : null,
+    toast ? h("div", { style: { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: 20, background: C.text, color: "#fff", padding: "10px 16px", borderRadius: 8, fontSize: 13.5, maxWidth: "90vw", zIndex: 80 } }, toast) : null,
+    modal && modal.t === "add" ? h(VisitAddModal, { data, date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => setModal(null),
+      onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2]), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); }) }) : null,
+    modal && modal.t === "move" ? h(VisitsModal, { title: "Move " + modal.v.cust, onClose: () => setModal(null) },
+      h(MoveForm, { v: modal.v, onSave: d => run("mv", gs("visitsMove", modal.v.pid, d, 0), () => { setModal(null); load(); setWeekStart(vMonday_(d)); }) })) : null,
+    modal && modal.t === "log" ? h(VisitLogModal, { v: modal.v, onClose: () => setModal(null),
+      onSave: o => run("log", gs("visitsSave", modal.v.pid, o), r => { patch(modal.v.pid, { status: o.status, arrive: o.arrive, leave: o.leave, talked: o.talked, follow: o.follow, hours: o.hours, notes: o.notes, missed: o.missed });
+        setModal(null); setToast(r && r.warn ? r.warn : "Saved." + (r && r.noteSaved ? " Note added to the customer." : "") + (r && r.topSent ? " Top items list emailed to you." : "")); }) }) : null);
+}
+
+function MoveForm({ v, onSave }) {
+  const [d, setD] = useState(v.date);
+  return React.createElement("div", null,
+    React.createElement("input", { type: "date", value: d, onChange: e => setD(e.target.value), style: { padding: "8px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }),
+    React.createElement("div", { style: { marginTop: 14, display: "flex", justifyContent: "flex-end" } },
+      React.createElement("button", { onClick: () => d && onSave(d), style: { padding: "9px 18px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14 } }, "Move visit")));
+}
+
+function VisitAddModal({ data, date, planOn, onClose, onAdd }) {
+  const h = React.createElement;
+  const [d, setD] = useState(date);
+  const [q, setQ] = useState("");
+  const first = String(data.me).trim().split(/\s+/)[0].toLowerCase();
+  const already = {}; planOn(d).filter(p => p.rep === data.me).forEach(p => { already[p.lead] = true; });
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    let a = data.customers;
+    if (s) a = a.filter(c => (c[2] + " " + c[1] + " " + c[3] + " " + c[4]).toLowerCase().indexOf(s) > -1);
+    const mineFirst = a.filter(c => String(c[5]).toLowerCase().indexOf(first) > -1);
+    const rest = a.filter(c => String(c[5]).toLowerCase().indexOf(first) === -1);
+    return mineFirst.concat(rest).slice(0, 40);
+  }, [q, data]);
+  return h(VisitsModal, { title: "Add a visit", onClose, wide: true },
+    h("div", { style: { display: "flex", gap: 8, alignItems: "center", marginBottom: 10 } },
+      h("span", { style: { fontSize: 13, color: C.muted } }, "Day"),
+      h("input", { type: "date", value: d, onChange: e => setD(e.target.value), style: { padding: "7px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } })),
+    h("input", { autoFocus: true, value: q, onChange: e => setQ(e.target.value), placeholder: "Search customer name, code or city…", style: { width: "100%", padding: "9px 11px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14, marginBottom: 8 } }),
+    h("div", { style: { fontSize: 12, color: C.muted, marginBottom: 6 } }, q ? "Your customers are listed first." : "Your customers are listed first. Type to search all " + data.customers.length.toLocaleString("en-US") + " customers."),
+    list.map(c => h("button", { key: c[0], disabled: !!already[c[0]], onClick: () => onAdd(d, c), className: "lp-hover", style: { display: "block", width: "100%", textAlign: "left", padding: "9px 6px", borderTop: "1px solid " + C.borderLight, opacity: already[c[0]] ? .45 : 1 } },
+      h("div", { style: { fontWeight: 600, fontSize: 14 } }, c[2], already[c[0]] ? h("span", { style: { fontWeight: 400, color: C.muted } }, "  (already on this day)") : null),
+      h("div", { style: { fontSize: 12, color: C.muted } }, [c[1], c[3], c[4], c[5]].filter(Boolean).join(" · ")))));
+}
+
+function VisitLogModal({ v, onClose, onSave }) {
+  const h = React.createElement;
+  const [o, setO] = useState({ status: v.status === "Planned" ? "Visited" : v.status, arrive: v.arrive || "", leave: v.leave || "", talked: !!v.talked, follow: !!v.follow, hours: v.hours || "", notes: v.notes || "", missed: v.missed || "", emailTop: false });
+  const set = (k, val) => setO(x => ({ ...x, [k]: val }));
+  const lab = { fontSize: 12, fontWeight: 600, color: C.muted, textTransform: "uppercase", letterSpacing: ".4px", marginBottom: 4 };
+  const inp = { width: "100%", padding: "8px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 };
+  const chk = (k, txt) => h("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 14, padding: "6px 0", cursor: "pointer" } }, h("input", { type: "checkbox", checked: !!o[k], onChange: e => set(k, e.target.checked), style: { width: 17, height: 17 } }), txt);
+  return h(VisitsModal, { title: v.cust + " · " + vLabel_(v.date), onClose, wide: true },
+    h("div", { style: { display: "flex", gap: 6, marginBottom: 12 } },
+      ["Visited", "Missed", "Planned"].map(s => h("button", { key: s, onClick: () => set("status", s), style: { padding: "7px 16px", borderRadius: 999, fontSize: 13.5, fontWeight: o.status === s ? 700 : 500, border: "1px solid " + (o.status === s ? C.green : C.border), background: o.status === s ? C.green : "#fff", color: o.status === s ? "#fff" : C.muted } }, s))),
+    h("div", { style: { display: "flex", gap: 10, marginBottom: 10 } },
+      h("div", { style: { flex: 1 } }, h("div", { style: lab }, "Arrive"), h("input", { type: "time", value: o.arrive, onChange: e => set("arrive", e.target.value), style: inp })),
+      h("div", { style: { flex: 1 } }, h("div", { style: lab }, "Leave"), h("input", { type: "time", value: o.leave, onChange: e => set("leave", e.target.value), style: inp }))),
+    chk("talked", "Talked to the buyer"),
+    chk("follow", "Follow-up needed"),
+    h("div", { style: { margin: "8px 0" } }, h("div", { style: lab }, "Hours available (when is the buyer in)"), h("input", { value: o.hours, onChange: e => set("hours", e.target.value), style: inp, placeholder: "e.g. Tue–Fri 9–4" })),
+    h("div", { style: { margin: "8px 0" } }, h("div", { style: lab }, "Missed opportunities date (optional)"), h("input", { type: "date", value: o.missed, onChange: e => set("missed", e.target.value), style: inp })),
+    h("div", { style: { margin: "8px 0" } }, h("div", { style: lab }, "Visit notes"), h("textarea", { value: o.notes, onChange: e => set("notes", e.target.value), style: Object.assign({ minHeight: 90 }, inp), placeholder: "What did you talk about? Saved to the customer's notes when status is Visited." })),
+    chk("emailTop", "Email me this customer's top items list"),
+    h("div", { style: { marginTop: 12, display: "flex", gap: 8, justifyContent: "flex-end" } },
+      h("button", { onClick: onClose, style: { padding: "9px 16px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }, "Cancel"),
+      h("button", { onClick: () => onSave(o), style: { padding: "9px 20px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14 } }, "Save")));
+}
+
+function TaskRequests({ tasks, tasksErr, reload, setToast }) {
+  const h = React.createElement;
+  const blank = { details: "", link: "", priority: "2", sa: "", est: "", due: "" };
+  const [f, setF] = useState(blank);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState("");
+  const set = (k, v) => setF(x => ({ ...x, [k]: v }));
+  if (tasksErr) return h("div", { style: { color: C.red, padding: "20px 0", fontSize: 14 } }, tasksErr, h("div", null, h("button", { onClick: reload, style: { marginTop: 10, padding: "6px 14px", border: "1px solid " + C.border, borderRadius: 6 } }, "Try again")));
+  if (!tasks) return h("div", { style: { padding: "24px 0", color: C.muted, display: "flex", gap: 8, alignItems: "center" } }, h(Loader2, { className: "lp-spin", style: { width: 16, height: 16 } }), "Loading…");
+  const lab = { fontSize: 12, fontWeight: 600, color: C.muted, textTransform: "uppercase", letterSpacing: ".4px", marginBottom: 4 };
+  const inp = { width: "100%", padding: "8px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14, background: "#fff" };
+  function submit() {
+    setMsg("");
+    if (!f.details.trim()) { setMsg("Describe what you need."); return; }
+    if (!f.est.trim()) { setMsg("Add an estimated time to complete."); return; }
+    if (!f.due) { setMsg("Pick a due date."); return; }
+    setSaving(true);
+    gs("tasksSubmit", f).then(() => { setSaving(false); setF(blank); setToast("Request sent to the team."); reload(); })
+      .catch(e => { setSaving(false); setMsg((e && e.message) || "Could not send."); });
+  }
+  return h("div", { style: { marginTop: 14 } },
+    h("div", { style: { background: "#fff", border: "1px solid " + C.border, borderRadius: 12, padding: "14px 16px" } },
+      h("div", { style: { fontFamily: FONT_DISPLAY, fontSize: 17, fontWeight: 600, marginBottom: 10 } }, "New task request"),
+      h("div", { style: lab }, "Details (be as specific as possible)"),
+      h("textarea", { value: f.details, onChange: e => set("details", e.target.value), style: Object.assign({ minHeight: 90, marginBottom: 10 }, inp) }),
+      h("div", { style: lab }, "Link to files (optional)"),
+      h("input", { value: f.link, onChange: e => set("link", e.target.value), placeholder: "Paste a Google Drive link", style: Object.assign({ marginBottom: 10 }, inp) }),
+      h("div", { style: { display: "flex", gap: 10, flexWrap: "wrap" } },
+        h("div", { style: { flex: "1 1 140px" } }, h("div", { style: lab }, "Priority"), h("select", { value: f.priority, onChange: e => set("priority", e.target.value), style: inp }, ["1 (Highest)", "2", "3 (Lowest)"].map(p => h("option", { key: p, value: p }, p)))),
+        h("div", { style: { flex: "1 1 140px" } }, h("div", { style: lab }, "Due date"), h("input", { type: "date", value: f.due, onChange: e => set("due", e.target.value), style: inp })),
+        h("div", { style: { flex: "1 1 140px" } }, h("div", { style: lab }, "Estimated time"), h("input", { value: f.est, onChange: e => set("est", e.target.value), placeholder: "e.g. 2 hours", style: inp })),
+        h("div", { style: { flex: "1 1 140px" } }, h("div", { style: lab }, "Specific S.A. (optional)"), h("select", { value: f.sa, onChange: e => set("sa", e.target.value), style: inp }, [""].concat(tasks.sa).map(p => h("option", { key: p, value: p }, p || "Anyone"))))),
+      msg ? h("div", { style: { color: C.red, fontSize: 13, marginTop: 8 } }, msg) : null,
+      h("div", { style: { marginTop: 12, display: "flex", justifyContent: "flex-end" } },
+        h("button", { onClick: submit, disabled: saving, style: { padding: "9px 20px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14, opacity: saving ? .6 : 1 } }, saving ? "Sending…" : "Send request"))),
+    h("div", { style: { fontFamily: FONT_DISPLAY, fontSize: 17, fontWeight: 600, margin: "18px 0 8px" } }, "My requests (last 90 days)"),
+    tasks.mine.length ? tasks.mine.map((t, i) => h("div", { key: i, style: { background: "#fff", border: "1px solid " + C.border, borderRadius: 12, padding: "10px 16px", marginBottom: 8 } },
+      h("div", { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, color: C.muted } },
+        t.done ? h("span", { style: { fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: C.sagePale, color: C.greenText } }, "Done") : h("span", { style: { fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: C.amberPale, color: C.amberDark } }, "Open"),
+        h("span", null, "Sent " + String(t.ts).split(" ")[0] + " · due " + t.due + " · priority " + t.priority + (t.team ? " · " + t.team : ""))),
+      h("div", { style: { fontSize: 14, marginTop: 4 } }, t.details.length > 220 ? t.details.slice(0, 220) + "…" : t.details)))
+      : h("div", { style: { color: C.muted, fontSize: 14 } }, "No requests in the last 90 days."));
+}
+
+const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection: AnnualProjectionReport, salesMap: SalesMapReport, visits: VisitsReport };
 
 
 
