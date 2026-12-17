@@ -8371,7 +8371,8 @@ function VisitsReport() {
   if (!data) return h("div", { style: { fontFamily: FONT, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.muted, gap: 8 } },
     h(Loader2, { className: "lp-spin", style: { width: 18, height: 18 } }), "Loading your visits…");
 
-  const mine = viewRep === data.me;
+  const fromTab = data.plan.some(p => p.rep === viewRep && p.ro);
+  const mine = viewRep === data.me && !fromTab;
   const plan = data.plan.filter(p => p.rep === viewRep);
   const setPlan = fn => setData(d => ({ ...d, plan: fn(d.plan) }));
   const patch = (pid, o) => setPlan(a => a.map(p => p.pid === pid ? { ...p, ...o } : p));
@@ -8396,6 +8397,7 @@ function VisitsReport() {
     return h("div", { key: p.pid, style: { display: "flex", alignItems: "center", gap: 8, padding: "9px 0", borderTop: i ? "1px solid " + C.borderLight : "none", flexWrap: "wrap" } },
       h("div", { style: { flex: "1 1 200px", minWidth: 0 } },
         h("a", { href: p.lead ? leadDetailUrl_(p.lead) : undefined, target: "_blank", rel: "noopener", style: { fontWeight: 600, color: C.text, textDecoration: "none" }, title: "Open this customer" }, p.cust || "(no name)"),
+        p.ro && !p.lead ? h("span", { style: { marginLeft: 8, fontSize: 11, color: C.amberDark }, title: "The name in the route sheet does not match one customer in the CRM list." }, "not matched to a CRM customer") : null,
         h("div", { style: { fontSize: 12, color: C.muted, marginTop: 2, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } }, st,
           p.follow ? pill("Follow-up", C.coralPale, C.red) : null,
           p.talked ? pill("Talked to buyer", C.chip, C.muted) : null,
@@ -8446,7 +8448,7 @@ function VisitsReport() {
           h("select", { value: viewRep, onChange: e => setViewRep(e.target.value), title: "Whose plan to show. You can only change your own.", style: { padding: "6px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 13, background: "#fff" } },
             data.reps.map(r => h("option", { key: r, value: r }, r === data.me ? r + " (me)" : r))),
           smallBtn("Reload", load))),
-      !mine ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.amberDark, background: C.amberPale, padding: "6px 12px", borderRadius: 8 } }, "You are looking at " + viewRep + "'s plan. Only " + viewRep + " can change it.") : null,
+      !mine ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.amberDark, background: C.amberPale, padding: "6px 12px", borderRadius: 8 } }, fromTab ? viewRep + "'s visits come from " + viewRep + "'s own route sheet. This page only shows them (read-only for now)." : "You are looking at " + viewRep + "'s plan. Only " + viewRep + " can change it.") : null,
       h("div", { style: { display: "flex", gap: 4, borderBottom: "1px solid " + C.border, marginTop: 12 } },
         tabBtn("week", "My week"), tabBtn("follow", "Follow-ups", followN), tabBtn("req", "Task requests")),
       tab === "week" ? weekView : null,
