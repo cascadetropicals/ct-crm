@@ -8371,8 +8371,8 @@ function VisitsReport() {
   if (!data) return h("div", { style: { fontFamily: FONT, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.muted, gap: 8 } },
     h(Loader2, { className: "lp-spin", style: { width: 18, height: 18 } }), "Loading your visits…");
 
-  const fromTab = data.plan.some(p => p.rep === viewRep && p.ro);
-  const mine = viewRep === data.me && !fromTab;
+  const fromTab = data.plan.some(p => p.rep === viewRep && p.tab);
+  const mine = viewRep === data.me || (data.edit || []).indexOf(viewRep) > -1;
   const plan = data.plan.filter(p => p.rep === viewRep);
   const setPlan = fn => setData(d => ({ ...d, plan: fn(d.plan) }));
   const patch = (pid, o) => setPlan(a => a.map(p => p.pid === pid ? { ...p, ...o } : p));
@@ -8397,15 +8397,15 @@ function VisitsReport() {
     return h("div", { key: p.pid, style: { display: "flex", alignItems: "center", gap: 8, padding: "9px 0", borderTop: i ? "1px solid " + C.borderLight : "none", flexWrap: "wrap" } },
       h("div", { style: { flex: "1 1 200px", minWidth: 0 } },
         h("a", { href: p.lead ? leadDetailUrl_(p.lead) : undefined, target: "_blank", rel: "noopener", style: { fontWeight: 600, color: C.text, textDecoration: "none" }, title: "Open this customer" }, p.cust || "(no name)"),
-        p.ro && !p.lead ? h("span", { style: { marginLeft: 8, fontSize: 11, color: C.amberDark }, title: "The name in the route sheet does not match one customer in the CRM list." }, "not matched to a CRM customer") : null,
+        p.tab && !p.lead ? h("span", { style: { marginLeft: 8, fontSize: 11, color: C.amberDark }, title: "The name in the route sheet does not match one customer in the CRM list." }, "not matched to a CRM customer") : null,
         h("div", { style: { fontSize: 12, color: C.muted, marginTop: 2, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } }, st,
           p.follow ? pill("Follow-up", C.coralPale, C.red) : null,
           p.talked ? pill("Talked to buyer", C.chip, C.muted) : null,
           p.arrive ? h("span", null, p.arrive + (p.leave ? "–" + p.leave : "")) : null),
         p.notes ? h("div", { style: { fontSize: 12.5, color: C.muted, marginTop: 3 } }, p.notes.length > 140 ? p.notes.slice(0, 140) + "…" : p.notes) : null),
       mine ? h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } },
-        arr.length > 1 ? smallBtn("▲", () => swap(p, arr, i, -1), { title: "Visit earlier in the day", disabled: i === 0 }) : null,
-        arr.length > 1 ? smallBtn("▼", () => swap(p, arr, i, 1), { title: "Visit later in the day", disabled: i === arr.length - 1 }) : null,
+        arr.length > 1 && !p.tab ? smallBtn("▲", () => swap(p, arr, i, -1), { title: "Visit earlier in the day", disabled: i === 0 }) : null,
+        arr.length > 1 && !p.tab ? smallBtn("▼", () => swap(p, arr, i, 1), { title: "Visit later in the day", disabled: i === arr.length - 1 }) : null,
         smallBtn(p.status === "Planned" ? "Log visit" : "Edit", () => setModal({ t: "log", v: p }), { style: { padding: "5px 12px", border: "1px solid " + C.green, borderRadius: 6, fontSize: 12.5, fontWeight: 600, color: C.green, background: "#fff" } }),
         smallBtn("Move", () => setModal({ t: "move", v: p })),
         sure === p.pid ? smallBtn("Remove?", () => { setSure(""); run("rm", gs("visitsRemove", p.pid), () => setPlan(a => a.filter(x => x.pid !== p.pid))); }, { style: { padding: "5px 10px", border: "1px solid " + C.red, borderRadius: 6, fontSize: 12.5, fontWeight: 700, color: C.red, background: "#fff" } })
@@ -8448,7 +8448,7 @@ function VisitsReport() {
           h("select", { value: viewRep, onChange: e => setViewRep(e.target.value), title: "Whose plan to show. You can only change your own.", style: { padding: "6px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 13, background: "#fff" } },
             data.reps.map(r => h("option", { key: r, value: r }, r === data.me ? r + " (me)" : r))),
           smallBtn("Reload", load))),
-      !mine ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.amberDark, background: C.amberPale, padding: "6px 12px", borderRadius: 8 } }, fromTab ? viewRep + "'s visits come from " + viewRep + "'s own route sheet. This page only shows them (read-only for now)." : "You are looking at " + viewRep + "'s plan. Only " + viewRep + " can change it.") : null,
+      !mine ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.amberDark, background: C.amberPale, padding: "6px 12px", borderRadius: 8 } }, fromTab ? viewRep + "'s visits are saved in " + viewRep + "'s own route sheet. Only " + viewRep + " can change them." : "You are looking at " + viewRep + "'s plan. Only " + viewRep + " can change it.") : (fromTab ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.muted, background: C.chip, padding: "6px 12px", borderRadius: 8 } }, "These visits are saved in " + (viewRep === data.me ? "your" : viewRep + "'s") + " own route sheet, the same sheet the Sales Rep app uses. The visit note reaches the customer page within the hour.") : null),
       h("div", { style: { display: "flex", gap: 4, borderBottom: "1px solid " + C.border, marginTop: 12 } },
         tabBtn("week", "My week"), tabBtn("follow", "Follow-ups", followN), tabBtn("req", "Task requests")),
       tab === "week" ? weekView : null,
@@ -8457,11 +8457,11 @@ function VisitsReport() {
     busy ? h("div", { style: { position: "fixed", right: 16, bottom: 16, background: C.green, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 13, display: "flex", gap: 8, alignItems: "center" } }, h(Loader2, { className: "lp-spin", style: { width: 14, height: 14 } }), "Saving…") : null,
     toast ? h("div", { style: { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: 20, background: C.text, color: "#fff", padding: "10px 16px", borderRadius: 8, fontSize: 13.5, maxWidth: "90vw", zIndex: 80 } }, toast) : null,
     modal && modal.t === "add" ? h(VisitAddModal, { data, date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => setModal(null),
-      onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2]), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); }) }) : null,
+      onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); }) }) : null,
     modal && modal.t === "move" ? h(VisitsModal, { title: "Move " + modal.v.cust, onClose: () => setModal(null) },
       h(MoveForm, { v: modal.v, onSave: d => run("mv", gs("visitsMove", modal.v.pid, d, 0), () => { setModal(null); load(); setWeekStart(vMonday_(d)); }) })) : null,
     modal && modal.t === "log" ? h(VisitLogModal, { v: modal.v, onClose: () => setModal(null),
-      onSave: o => run("log", gs("visitsSave", modal.v.pid, o), r => { patch(modal.v.pid, { status: o.status, arrive: o.arrive, leave: o.leave, talked: o.talked, follow: o.follow, hours: o.hours, notes: o.notes, missed: o.missed });
+      onSave: o => run("log", gs("visitsSave", modal.v.pid, Object.assign({}, o, { lead: modal.v.lead || "" })), r => { patch(modal.v.pid, { status: o.status, arrive: o.arrive, leave: o.leave, talked: o.talked, follow: o.follow, hours: o.hours, notes: o.notes, missed: o.missed });
         setModal(null); setToast(r && r.warn ? r.warn : "Saved." + (r && r.noteSaved ? " Note added to the customer." : "") + (r && r.topSent ? " Top items list emailed to you." : "")); }) }) : null);
 }
 
