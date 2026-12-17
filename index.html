@@ -8355,7 +8355,7 @@ function VisitsReport() {
 
   function load() {
     setErr("");
-    gs("visitsInit").then(d => { setData(d); setViewRep(v => v || d.me); setWeekStart(w => w || vMonday_(d.today)); })
+    gs("visitsInit").then(d => { setData(d); setViewRep(v => v || d.def || d.me); setWeekStart(w => w || vMonday_(d.today)); })
       .catch(e => setErr((e && e.message) || "Couldn't load the visits."));
   }
   function loadTasks() {
