@@ -1125,9 +1125,9 @@ function TopBar({ myName, showAllReps, onToggleAllReps, onHome }){
           color:"#fff", border:"1px solid rgba(255,255,255,.4)", cursor:"pointer" }
       }, showAllReps ? "All reps" : "My leads only") : null,
       React.createElement("button", {
-        onClick: () => { if (window.crmOpenFeedback) window.crmOpenFeedback(); },
+        onClick: () => { if (window.crmPointFeedback) window.crmPointFeedback(); else if (window.crmOpenFeedback) window.crmOpenFeedback(); },
         className:"lp-hover",
-        title:"Give feedback on the CRM. You can add a photo or screenshot.",
+        title:"Tap here, then tap the exact thing you want to give feedback about.",
         style:{ fontSize:11, fontWeight:600, padding:"5px 11px", borderRadius:999, whiteSpace:"nowrap",
           background:"rgba(255,255,255,.12)", color:"#fff", border:"1px solid rgba(255,255,255,.4)", cursor:"pointer" }
       }, "Feedback"),
@@ -8138,21 +8138,21 @@ function salesMapLabels_(shapes, calc) {
   });
   const txt = (key, x, y, anchor, lines, fill, halo) => h("text", { key, x, y, textAnchor:anchor, fill,
       stroke: halo ? "rgba(255,255,255,0.85)" : "none", strokeWidth: halo ? 2.5 : 0, paintOrder:"stroke", strokeLinejoin:"round",
-      style:{ pointerEvents:"none", fontFamily:FONT, fontSize:9.5 } },
-    lines.map((t, i) => h("tspan", { key:i, x, dy: i ? 11 : 0, style:{ fontWeight: i ? 500 : 700, fontSize: i ? 9.5 : 10.5 } }, t)));
+      style:{ pointerEvents:"none", fontFamily:FONT, fontSize:12 } },
+    lines.map((t, i) => h("tspan", { key:i, x, dy: i ? 14 : 0, style:{ fontWeight: i ? 500 : 700, fontSize: i ? 12 : 13 } }, t)));
   const pill = (key, x, y, anchor, dl) => { if (!dl) return null;
-    const w = dl.t.length * 5.9 + 10, x0 = anchor === "middle" ? x - w / 2 : x;
+    const w = dl.t.length * 7.2 + 12, x0 = anchor === "middle" ? x - w / 2 : x;
     return h("g", { key, style:{ pointerEvents:"none" } },
-      h("rect", { x:x0, y:y + 26, width:w, height:13, rx:6.5, fill:dl.bg, stroke:dl.fg, strokeWidth:0.6 }),
-      h("text", { x:x0 + w / 2, y:y + 36, textAnchor:"middle", fill:dl.fg, style:{ fontFamily:FONT, fontSize:9.5, fontWeight:700 } }, dl.t)); };
+      h("rect", { x:x0, y:y + 33, width:w, height:16, rx:8, fill:dl.bg, stroke:dl.fg, strokeWidth:0.6 }),
+      h("text", { x:x0 + w / 2, y:y + 45, textAnchor:"middle", fill:dl.fg, style:{ fontFamily:FONT, fontSize:11.5, fontWeight:700 } }, dl.t)); };
   const NUDGE = { FL:[30, 35] };   
   const els = [];
   inside.forEach(o => { const n = NUDGE[o.code] || [0, 0];
     if (o.hi) { els.push(txt("l" + o.code, o.s.cx + 18, o.s.cy - 8, "start", o.lines, "#1F2A22", true)); els.push(pill("p" + o.code, o.s.cx + 18, o.s.cy - 8, "start", o.dl)); }
     else { els.push(txt("l" + o.code, o.s.cx + n[0], o.s.cy - 8 + n[1], "middle", o.lines, o.dark ? "#fff" : "#1F2A22", !o.dark)); els.push(pill("p" + o.code, o.s.cx + n[0], o.s.cy - 8 + n[1], "middle", o.dl)); } });
   out.sort((a, b) => a.s.cy - b.s.cy);
-  let prev = -1e9; const ys = out.map(o => { const y = Math.max(o.s.cy - 8, prev + 50); prev = y; return y; });
-  const over = ys.length ? Math.max(0, ys[ys.length - 1] + 42 - 606) : 0;
+  let prev = -1e9; const ys = out.map(o => { const y = Math.max(o.s.cy - 8, prev + 62); prev = y; return y; });
+  const over = ys.length ? Math.max(0, ys[ys.length - 1] + 54 - 606) : 0;
   out.forEach((o, i) => {
     const y = ys[i] - over;
     els.push(h("line", { key:"k" + o.code, x1:o.s.cx, y1:o.s.cy, x2:958, y2:y + 8, stroke:"#8A948C", strokeWidth:0.8, style:{ pointerEvents:"none" } }));
@@ -8760,6 +8760,304 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
   }
   window.crmOpenFeedback = function () { open(); };
 })();
+
+
+
+
+
+
+(function () {
+  var LIB = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+  var KINDS = [['problem', 'Problem'], ['idea', 'Idea'], ['confusing', 'Confusing']];
+  var HINT = { problem: 'What went wrong?', idea: 'What would make this better?', confusing: 'What was unclear?' };
+  var ORANGE = '#E8851A', INK = '#1F2A22', FONTS = '-apple-system,Helvetica,Arial,sans-serif';
+  var trail = [], pickOn = false, fab = null, banner = null, box = null, msgEl = null, back = null, card = null;
+  var st = fresh();
+  function fresh() { return { type: '', text: '', useShot: true, busy: false, msg: '', element: '', path: '', screen: '', actions: '', shot: '', thumb: '' }; }
+  function mk(tag, css, text) {
+    var e = document.createElement(tag);
+    e.setAttribute('data-pfb', '1');
+    if (css) e.style.cssText = css;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function inUi(e) { return !!(e && e.closest && e.closest('[data-pfb]')); }
+  function clean(s, n) {
+    s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    return s.length > n ? s.slice(0, n - 3) + '...' : s;
+  }
+  function label(el) {
+    if (!el || el.nodeType !== 1) return '';
+    var tg = el.tagName, t = el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('placeholder') || '';
+    var isField = tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT';
+    if (!t && !isField) t = el.innerText || el.textContent || '';
+    if (!t && isField) {
+      var pv = el.previousElementSibling;
+      if (pv && pv.tagName !== 'INPUT') t = pv.innerText || '';
+    }
+    return clean(t, 60);
+  }
+  function kindOf(el) {
+    var tg = el.tagName.toLowerCase();
+    if (tg === 'button' || el.getAttribute('role') === 'button') return 'button';
+    if (tg === 'a') return 'link';
+    if (tg === 'input' || tg === 'textarea' || tg === 'select') return 'field';
+    if (tg === 'svg' || tg === 'img') return 'icon';
+    if (/^h[1-6]$/.test(tg)) return 'heading';
+    if (tg === 'td' || tg === 'th') return 'table cell';
+    if (tg === 'tr') return 'table row';
+    return 'text';
+  }
+  function pickTarget(t) {
+    var el = t;
+    var hit = t.closest ? t.closest('button,a,input,select,textarea,[role=button],h1,h2,h3,th,td,tr') : null;
+    if (hit && !inUi(hit)) el = hit;
+    var i = 0;
+    while (el && el.parentElement && el !== document.body && !label(el) && el.tagName !== 'INPUT' && i++ < 4) el = el.parentElement;
+    return el;
+  }
+  function screenName() {
+    if (typeof __reportParam !== 'undefined' && __reportParam) return 'report: ' + __reportParam;
+    var h = document.querySelector('h1') || document.querySelector('h2');
+    return clean(h ? h.textContent : document.title, 60);
+  }
+  function pathOf(el) {
+    var out = [], a = el.parentElement, n = 0;
+    while (a && a !== document.body && n++ < 12 && out.length < 3) {
+      var cs = null;
+      try { cs = getComputedStyle(a); } catch (e) {}
+      var head = null, kids = a.children;
+      for (var i = 0; i < kids.length && i < 12; i++) {
+        if (/^H[1-4]$/.test(kids[i].tagName) && !inUi(kids[i])) { head = kids[i]; break; }
+      }
+      var tx = head ? clean(head.textContent, 40) : '';
+      if (tx && tx !== label(el) && out.indexOf(tx) < 0) out.push((cs && cs.position === 'fixed' ? 'Dialog: ' : '') + tx);
+      a = a.parentElement;
+    }
+    var row = el.closest ? el.closest('tr') : null;
+    if (row && row !== el) { var r = clean(row.innerText, 40); if (r) out.unshift('row "' + r + '"'); }
+    return out.reverse().join(' > ');
+  }
+  function describe(el) {
+    if (!el) return { element: 'Whole screen', path: '' };
+    var lb = label(el);
+    return { element: kindOf(el) + (lb ? ' "' + lb + '"' : ''), path: pathOf(el) };
+  }
+  document.addEventListener('click', function (e) {
+    if (pickOn || inUi(e.target)) return;
+    var el = pickTarget(e.target);
+    if (!el) return;
+    trail.push(clean(describe(el).element, 50));
+    if (trail.length > 6) trail.shift();
+  }, true);
+
+  var libState = 0, libWait = [];
+  function loadLib(cb) {
+    if (window.html2canvas) return cb(true);
+    libWait.push(cb);
+    if (libState === 1) return;
+    libState = 1;
+    var s = document.createElement('script');
+    s.src = LIB; s.async = true;
+    s.onload = function () { libState = 2; libWait.splice(0).forEach(function (f) { f(!!window.html2canvas); }); };
+    s.onerror = function () { libState = 0; libWait.splice(0).forEach(function (f) { f(false); }); };
+    document.head.appendChild(s);
+  }
+
+  function btnCss(filled) {
+    return 'padding:7px 13px;border-radius:999px;font:600 13px ' + FONTS + ';cursor:pointer;' +
+      (filled ? 'background:#fff;color:' + INK + ';border:none;' : 'background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);');
+  }
+  var STOP = ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend'];
+  function block(e) { if (!inUi(e.target)) e.stopPropagation(); }
+  function onMove(e) {
+    var t = document.elementFromPoint(e.clientX, e.clientY);
+    if (!t || inUi(t)) return;
+    var el = pickTarget(t);
+    drawBox(el);
+    if (msgEl) msgEl.textContent = 'Tap to choose: ' + describe(el).element;
+  }
+  function drawBox(el) {
+    if (!el || !box) return;
+    var r = el.getBoundingClientRect();
+    box.style.left = r.left + 'px'; box.style.top = r.top + 'px';
+    box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
+    box.style.display = 'block';
+  }
+  function onPickClick(e) {
+    if (inUi(e.target)) return;
+    e.preventDefault(); e.stopPropagation();
+    chosen(pickTarget(e.target));
+  }
+  function startPick() {
+    closeAll();
+    pickOn = true;
+    if (fab) fab.style.display = 'none';
+    banner = mk('div', 'position:fixed;left:0;right:0;top:0;z-index:2147483000;background:' + INK + ';color:#fff;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:14px/1.3 ' + FONTS + ';');
+    msgEl = mk('div', 'flex:1 1 180px;min-width:0;', 'Tap what your feedback is about');
+    var whole = mk('button', btnCss(true), 'Whole screen');
+    var cancel = mk('button', btnCss(false), 'Cancel');
+    whole.addEventListener('click', function (e) { e.stopPropagation(); chosen(null); });
+    cancel.addEventListener('click', function (e) { e.stopPropagation(); closeAll(); });
+    banner.appendChild(msgEl); banner.appendChild(whole); banner.appendChild(cancel);
+    box = mk('div', 'position:fixed;z-index:2147482990;pointer-events:none;display:none;border:2px solid ' + ORANGE + ';background:rgba(232,133,26,.15);border-radius:4px;');
+    document.body.appendChild(box); document.body.appendChild(banner);
+    document.addEventListener('mousemove', onMove, true);
+    document.addEventListener('click', onPickClick, true);
+    STOP.forEach(function (n) { document.addEventListener(n, block, true); });
+  }
+  function endPick() {
+    pickOn = false;
+    document.removeEventListener('mousemove', onMove, true);
+    document.removeEventListener('click', onPickClick, true);
+    STOP.forEach(function (n) { document.removeEventListener(n, block, true); });
+    if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+    if (box && box.parentNode) box.parentNode.removeChild(box);
+    banner = null; box = null; msgEl = null;
+  }
+  function closeAll() {
+    if (pickOn) endPick();
+    if (back && back.parentNode) back.parentNode.removeChild(back);
+    back = null; card = null;
+    if (fab) fab.style.display = '';
+  }
+  function chosen(el) {
+    var rc = el ? el.getBoundingClientRect() : null;
+    var d = describe(el);
+    endPick();
+    st.element = d.element; st.path = d.path; st.screen = screenName();
+    st.actions = trail.slice(-5).join(' > '); st.shot = ''; st.thumb = ''; st.msg = '';
+    setTimeout(function () { snap(rc, openForm); }, 80);
+  }
+  function snap(rc, done) {
+    var fin = false;
+    function end() { if (!fin) { fin = true; done(); } }
+    setTimeout(end, 15000);
+    loadLib(function (ok) {
+      if (!ok || !window.html2canvas) return end();
+      var sc = Math.min(1, 900 / Math.max(1, window.innerWidth));
+      try {
+        window.html2canvas(document.body, {
+          x: window.pageXOffset, y: window.pageYOffset, width: window.innerWidth, height: window.innerHeight,
+          scale: sc, useCORS: true, logging: false, backgroundColor: '#F5F6F1',
+          ignoreElements: function (n) { return !!(n.getAttribute && n.getAttribute('data-pfb')); }
+        }).then(function (cv) {
+          if (rc && rc.width > 2 && rc.height > 2) {
+            var g = cv.getContext('2d');
+            g.fillStyle = 'rgba(232,133,26,.18)'; g.strokeStyle = ORANGE; g.lineWidth = Math.max(3, 3 * sc);
+            g.fillRect(rc.left * sc, rc.top * sc, rc.width * sc, rc.height * sc);
+            g.strokeRect(rc.left * sc, rc.top * sc, rc.width * sc, rc.height * sc);
+          }
+          var url = cv.toDataURL('image/jpeg', 0.62);
+          st.shot = url.split(',')[1] || ''; st.thumb = url;
+          end();
+        }).catch(function () { end(); });
+      } catch (e) { end(); }
+    });
+  }
+  function openForm() {
+    closeAll();
+    if (fab) fab.style.display = 'none';
+    back = mk('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483001;background:rgba(0,0,0,.35);display:flex;align-items:' + (window.innerWidth > 600 ? 'center' : 'flex-end') + ';justify-content:center;padding:12px;box-sizing:border-box;font:14px/1.4 ' + FONTS + ';color:' + INK + ';');
+    card = mk('div', 'background:#fff;border-radius:14px;width:100%;max-width:480px;max-height:92vh;overflow:auto;padding:14px 16px;box-sizing:border-box;box-shadow:0 20px 40px rgba(0,0,0,.25);');
+    back.appendChild(card);
+    document.body.appendChild(back);
+    paint();
+  }
+  function line(k, v) {
+    var d = mk('div', 'font-size:13px;margin-top:2px;word-break:break-word;');
+    d.appendChild(mk('span', 'color:#6B746D;', k + ': '));
+    d.appendChild(mk('span', 'font-weight:600;', v));
+    return d;
+  }
+  function paint() {
+    if (!card) return;
+    while (card.firstChild) card.removeChild(card.firstChild);
+    var top = mk('div', 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;');
+    top.appendChild(mk('div', 'font-size:17px;font-weight:700;', 'Feedback'));
+    var x = mk('button', 'border:none;background:transparent;font-size:24px;line-height:1;padding:4px 8px;cursor:pointer;color:#6B746D;', '\u00d7');
+    x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', function () { closeAll(); st = fresh(); });
+    top.appendChild(x); card.appendChild(top);
+    var about = mk('div', 'background:#F5F6F1;border-radius:8px;padding:8px 10px;');
+    about.appendChild(line('Screen', st.screen || '-'));
+    if (st.path) about.appendChild(line('Where', st.path));
+    about.appendChild(line('About', st.element));
+    var again = mk('button', 'margin-top:6px;border:none;background:transparent;color:#2F6B4F;font:600 13px ' + FONTS + ';padding:2px 0;cursor:pointer;text-decoration:underline;', 'Pick something else');
+    again.addEventListener('click', function () { startPick(); });
+    about.appendChild(again);
+    card.appendChild(about);
+    var chips = mk('div', 'display:flex;gap:8px;margin:12px 0 8px;flex-wrap:wrap;');
+    KINDS.forEach(function (k) {
+      var on = st.type === k[0];
+      var b = mk('button', 'padding:8px 14px;border-radius:999px;font:600 14px ' + FONTS + ';cursor:pointer;border:1px solid ' + (on ? INK : '#C9CFC9') + ';background:' + (on ? INK : '#fff') + ';color:' + (on ? '#fff' : INK) + ';', k[1]);
+      b.addEventListener('click', function () { st.type = k[0]; paint(); });
+      chips.appendChild(b);
+    });
+    card.appendChild(chips);
+    var ta = mk('textarea', 'width:100%;box-sizing:border-box;min-height:84px;border:1px solid #C9CFC9;border-radius:8px;padding:9px 10px;font:15px/1.4 ' + FONTS + ';resize:vertical;');
+    ta.maxLength = 600; ta.value = st.text;
+    ta.placeholder = HINT[st.type] || 'Write one line: what happened, or what you would like';
+    card.appendChild(ta);
+    if (st.thumb) {
+      var sr = mk('label', 'display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;cursor:pointer;');
+      var cb = mk('input'); cb.type = 'checkbox'; cb.checked = st.useShot;
+      cb.addEventListener('change', function () { st.useShot = cb.checked; });
+      sr.appendChild(cb); sr.appendChild(mk('span', '', 'Send the screenshot (the thing you picked is outlined)'));
+      card.appendChild(sr);
+      var im = mk('img', 'display:block;max-width:100%;max-height:130px;margin-top:6px;border:1px solid #C9CFC9;border-radius:6px;');
+      im.src = st.thumb; card.appendChild(im);
+    } else {
+      card.appendChild(mk('div', 'margin-top:10px;font-size:12px;color:#6B746D;', 'No screenshot could be taken. The text still goes with the screen and what you tapped.'));
+    }
+    if (st.msg) card.appendChild(mk('div', 'margin-top:10px;font-size:13px;color:#B3261E;', st.msg));
+    var row = mk('div', 'display:flex;gap:10px;align-items:center;margin-top:12px;');
+    var send = mk('button', 'padding:10px 20px;border-radius:999px;border:none;font:700 14px ' + FONTS + ';cursor:pointer;background:' + INK + ';color:#fff;', st.busy ? 'Sending...' : 'Send');
+    function ready() { return !st.busy && st.type && st.text.trim().length >= 3; }
+    function sync() { send.disabled = !ready(); send.style.opacity = ready() ? '1' : '.4'; }
+    ta.addEventListener('input', function () { st.text = ta.value; sync(); });
+    send.addEventListener('click', function () { if (ready()) doSend(); });
+    row.appendChild(send);
+    row.appendChild(mk('div', 'font-size:12px;color:#6B746D;', 'Goes to the tech team. No name is sent.'));
+    card.appendChild(row);
+    sync();
+  }
+  function doSend() {
+    st.busy = true; st.msg = ''; paint();
+    var p = { type: st.type, text: st.text, screen: st.screen, element: st.element, path: st.path, actions: st.actions, photos: (st.useShot && st.shot) ? [st.shot] : [] };
+    try {
+      google.script.run
+        .withSuccessHandler(function () { st.busy = false; thanks(); })
+        .withFailureHandler(function (e) { st.busy = false; st.msg = 'Could not send: ' + ((e && e.message) || 'try again'); paint(); })
+        .submitPointFeedback(p);
+    } catch (e) { st.busy = false; st.msg = 'Could not send. Try again.'; paint(); }
+  }
+  function thanks() {
+    if (!card) return;
+    while (card.firstChild) card.removeChild(card.firstChild);
+    card.appendChild(mk('div', 'font-size:17px;font-weight:700;padding:14px 4px;text-align:center;', 'Thank you. Sent to the tech team.'));
+    setTimeout(function () { closeAll(); st = fresh(); }, 1600);
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (pickOn || back) { closeAll(); }
+  }, true);
+  window.crmPointFeedback = function () {
+    if (pickOn || back) return;
+    st = fresh();
+    loadLib(function () {});
+    startPick();
+  };
+  function addFab() {
+    if (fab || !document.body) return;
+    fab = mk('button', 'position:fixed;right:12px;bottom:12px;z-index:9000;padding:8px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:' + INK + ';color:#fff;font:600 13px ' + FONTS + ';box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;opacity:.92;', 'Feedback');
+    fab.title = 'Tap here, then tap the exact thing you want to give feedback about';
+    fab.addEventListener('click', function () { window.crmPointFeedback(); });
+    document.body.appendChild(fab);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addFab); else addFab();
+})();
+
 
 
 
