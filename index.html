@@ -8925,24 +8925,33 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
     var rc = el ? el.getBoundingClientRect() : null;
     var d = describe(el);
     endPick();
-    st.element = d.element; st.path = d.path; st.screen = screenName();
+    st.el = el; st.element = d.element; st.path = d.path; st.screen = screenName();
     st.actions = trail.slice(-5).join(' > '); st.shot = ''; st.thumb = ''; st.msg = '';
     setTimeout(function () { snap(rc, openForm); }, 80);
   }
   function snap(rc, done) {
     var fin = false;
-    function end() { if (!fin) { fin = true; done(); } }
+    function end() { if (!fin) { fin = true; try { if (st.el && st.el.removeAttribute) st.el.removeAttribute('data-pfb-t'); } catch (e) {} done(); } }
     setTimeout(end, 15000);
     loadLib(function (ok) {
       if (!ok || !window.html2canvas) return end();
       var sc = Math.min(1, 900 / Math.max(1, window.innerWidth));
       try {
+        if (st.el && st.el.setAttribute) st.el.setAttribute('data-pfb-t', '1');
         window.html2canvas(document.body, {
           x: window.pageXOffset, y: window.pageYOffset, width: window.innerWidth, height: window.innerHeight,
           scale: sc, useCORS: true, logging: false, backgroundColor: '#F5F6F1',
-          ignoreElements: function (n) { return !!(n.getAttribute && n.getAttribute('data-pfb')); }
+          ignoreElements: function (n) { return !!(n.getAttribute && n.getAttribute('data-pfb')); },
+          onclone: function (d) {
+            try {
+              var a = document.querySelectorAll('*'), b = d.querySelectorAll('*');
+              if (a.length === b.length) for (var i = 0; i < a.length; i++) { if (a[i].scrollTop || a[i].scrollLeft) { b[i].scrollTop = a[i].scrollTop; b[i].scrollLeft = a[i].scrollLeft; } }
+              var tg = d.querySelector('[data-pfb-t]');
+              if (tg) { tg.style.outline = '3px solid #E8851A'; tg.style.outlineOffset = '1px'; tg.style.background = 'rgba(232,133,26,.2)'; }
+            } catch (e) {}
+          }
         }).then(function (cv) {
-          if (rc && rc.width > 2 && rc.height > 2) {
+          if (false) {
             var g = cv.getContext('2d');
             g.fillStyle = 'rgba(232,133,26,.18)'; g.strokeStyle = ORANGE; g.lineWidth = Math.max(3, 3 * sc);
             g.fillRect(rc.left * sc, rc.top * sc, rc.width * sc, rc.height * sc);
