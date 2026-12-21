@@ -2263,9 +2263,18 @@ function TodayHome(p){
   var vS = useState(null), vd = vS[0], setVd = vS[1];
   var eS = useState(""), verr = eS[0], setVerr = eS[1];
   var tS = useState(""), term = tS[0], setTerm = tS[1];
+  var aS = useState(false), adding = aS[0], setAdding = aS[1];
+  var qS = useState(""), aq = qS[0], setAq = qS[1];
+  var bS = useState(false), busy = bS[0], setBusy = bS[1];
+  var mS = useState(""), note = mS[0], setNote = mS[1];
   useEffect(function(){
     gs("visitsInit").then(setVd).catch(function(e){ setVerr((e && e.message) || "Could not load today's visits."); });
   }, []);
+  useEffect(function(){
+    if (!note) return;
+    var t = setTimeout(function(){ setNote(""); }, 4000);
+    return function(){ clearTimeout(t); };
+  }, [note]);
   function num(v){
     if (v === null || v === undefined || v === "") return 0;
     var n = Number(v);
@@ -2281,92 +2290,147 @@ function TodayHome(p){
       var s12 = num(l.sales12 != null ? l.sales12 : l.sales12Disp);
       var due = l.followUpTs && Number(l.followUpTs) <= end.getTime();
       if (due) out.push({ l:l, score:1e9 + s12, why:"Follow-up due", tone:"red" });
-      else if (q != null && q >= 60 && s12 > 0) out.push({ l:l, score:s12 + q, why:"Quiet " + q + " d", tone:"amber" });
+      else if (q != null && q >= 60 && s12 > 0) out.push({ l:l, score:s12 + q, why:"Quiet " + q + " d", tone: q >= 120 ? "red" : "amber" });
     });
     out.sort(function(a, b){ return b.score - a.score; });
-    return out.slice(0, 5);
+    return out.slice(0, 60);
   }, [all, first]);
+  var repKey = vd ? String(vd.def || vd.me || "") : "";
   var visits = [];
   if (vd && vd.plan) {
-    var rep = String(vd.def || vd.me || "").toLowerCase();
-    visits = vd.plan.filter(function(x){ return String(x.rep || "").toLowerCase() === rep && x.date === vd.today; })
+    visits = vd.plan.filter(function(x){ return String(x.rep || "").toLowerCase() === repKey.toLowerCase() && x.date === vd.today; })
       .sort(function(a, b){ return (a.order || 0) - (b.order || 0); });
   }
-  var tones = { red:{ bg:"#F5E1DC", fg:"#C0533F" }, amber:{ bg:"#F7ECD3", fg:"#7A5A16" }, green:{ bg:"#E4ECE4", fg:"#2E5B44" } };
+  var matches = [];
+  if (vd && vd.customers && aq.trim().length >= 2) {
+    var nq = aq.trim().toLowerCase();
+    var mine = String(repKey).split(" ")[0].toLowerCase();
+    var hit = vd.customers.filter(function(c){ return (String(c[2]) + " " + String(c[1]) + " " + String(c[3]) + " " + String(c[4])).toLowerCase().indexOf(nq) > -1; });
+    matches = hit.filter(function(c){ return String(c[5]).toLowerCase().indexOf(mine) > -1; }).concat(hit.filter(function(c){ return String(c[5]).toLowerCase().indexOf(mine) === -1; })).slice(0, 8);
+  }
+  function addVisit(c){
+    if (busy) return;
+    setBusy(true);
+    gs("visitsAdd", vd.today, c[0], c[1], c[2], repKey).then(function(r){
+      setVd(function(d){ return Object.assign({}, d, { plan: d.plan.concat([r]) }); });
+      setBusy(false); setAdding(false); setAq(""); setNote("Added " + c[2] + " to today.");
+    }).catch(function(e){ setBusy(false); setNote((e && e.message) || "Could not add the visit."); });
+  }
+  var tones = { red:{ bg:"#F5E1DC", fg:"#B04A37" }, amber:{ bg:"#F7ECD3", fg:"#7A5A16" }, green:{ bg:"#E4ECE4", fg:"#2E5B44" }, gray:{ bg:"#EEF0EA", fg:"#5B655C" } };
   function tag(text, tone){
-    var t = tones[tone] || tones.green;
-    return h("span", { style:{ fontSize:11, fontWeight:600, padding:"2px 8px", borderRadius:999, background:t.bg, color:t.fg, whiteSpace:"nowrap" } }, text);
+    var t = tones[tone] || tones.gray;
+    return h("span", { style:{ fontSize:11.5, fontWeight:600, padding:"2px 9px", borderRadius:999, background:t.bg, color:t.fg, whiteSpace:"nowrap" } }, text);
   }
-  function pill(label, onClick, primary, href){
-    var st = { fontSize:13, fontWeight:600, padding:"8px 14px", minHeight:36, borderRadius:999, cursor:"pointer", whiteSpace:"nowrap", textDecoration:"none", display:"inline-flex", alignItems:"center",
-      border:"1px solid " + (primary ? C.green : C.border), background: primary ? C.green : "#fff", color: primary ? "#fff" : C.text };
-    if (href) return h("a", { href:href, style:st }, label);
-    return h("button", { onClick:onClick, style:st }, label);
+  function initials(s){
+    var w = String(s || "?").replace(/[^A-Za-z0-9 ]/g, " ").trim().split(/\s+/);
+    return ((w[0] || "?").charAt(0) + (w.length > 1 ? w[1].charAt(0) : "")).toUpperCase();
   }
-  function head(text, n){
-    return h("div", { style:{ fontSize:11, fontWeight:600, color:C.muted, textTransform:"uppercase", letterSpacing:".4px", margin:"0 0 6px" } }, text + (n != null ? " - " + n : ""));
+  function avatar(s){
+    return h("div", { "aria-hidden":"true", style:{ width:38, height:38, borderRadius:"50%", background:C.band, color:C.greenText, display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, flex:"none", border:"1px solid " + C.borderLight } }, initials(s));
   }
-  function card(children){
-    return h("div", { style:{ border:"1px solid " + C.border, borderRadius:12, background:"#fff", padding:"4px 14px" } }, children);
+  function btn(label, onClick, primary, icon){
+    return h("button", { onClick:onClick, style:{ fontSize:13.5, fontWeight:600, padding:"0 14px", minHeight:38, borderRadius:999, cursor:"pointer", whiteSpace:"nowrap", display:"inline-flex", alignItems:"center", gap:6,
+      border:"1px solid " + (primary ? C.green : C.border), background: primary ? C.green : "#fff", color: primary ? "#fff" : C.text } },
+      icon ? h(icon, { style:{ width:15, height:15 } }) : null, label);
   }
-  function row(key, main, sub, actions){
-    return h("div", { key:key, style:{ display:"flex", alignItems:"center", gap:10, padding:"12px 0", borderTop:"1px solid " + C.borderLight, flexWrap:"wrap" } },
-      h("div", { style:{ flex:"1 1 160px", minWidth:0 } }, main, sub),
-      h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap" } }, actions));
+  function chev(){
+    return h(ChevronLeft, { style:{ width:18, height:18, color:C.muted, flex:"none", transform:"rotate(180deg)" } });
   }
-  var nm = function(t, onClick){
-    return h("div", { onClick:onClick, style:{ fontSize:15, fontWeight:600, color:C.text, cursor: onClick ? "pointer" : "default", overflow:"hidden", textOverflow:"ellipsis" } }, t);
-  };
-  var visitCard;
-  if (verr) visitCard = card(h("div", { style:{ padding:"12px 0", fontSize:13, color:C.red } }, verr));
-  else if (!vd) visitCard = card(h("div", { style:{ padding:"12px 0", fontSize:13, color:C.muted } }, "Loading today's visits..."));
-  else if (!visits.length) visitCard = card(h("div", { style:{ padding:"12px 0", fontSize:13, color:C.muted } }, "No visits planned for today."));
-  else visitCard = card(visits.map(function(x, i){
+  function cardShell(title, count, right, body){
+    return h("section", { style:{ border:"1px solid " + C.border, borderRadius:16, background:"#fff", boxShadow:"0 1px 2px rgba(20,40,30,.05)", overflow:"hidden" } },
+      h("div", { style:{ display:"flex", alignItems:"center", gap:10, padding:"14px 16px", borderBottom:"1px solid " + C.borderLight } },
+        h("h2", { style:{ margin:0, fontSize:16, fontWeight:700, color:C.text, fontFamily:FONT_DISPLAY } }, title),
+        count != null ? h("span", { style:{ fontSize:12, fontWeight:700, color:C.greenText, background:C.chip, borderRadius:999, padding:"2px 9px" } }, count) : null,
+        h("div", { style:{ marginLeft:"auto", display:"flex", gap:8, flexWrap:"wrap", justifyContent:"flex-end" } }, right)),
+      body);
+  }
+  function listRow(key, onOpen, avatarText, title, sub, actions){
+    return h("div", { key:key, className:"lp-hover", onClick:onOpen, style:{ display:"flex", alignItems:"center", gap:12, padding:"12px 16px", borderTop:"1px solid " + C.borderLight, cursor: onOpen ? "pointer" : "default", minHeight:64 } },
+      avatar(avatarText),
+      h("div", { style:{ flex:1, minWidth:0 } },
+        h("div", { style:{ fontSize:15, fontWeight:600, color:C.text, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" } }, title),
+        h("div", { style:{ marginTop:3, display:"flex", gap:8, alignItems:"center", flexWrap:"wrap", fontSize:12.5, color:C.muted } }, sub.filter(Boolean).map(function(s, si){ return typeof s === "string" ? h("span", { key:si }, s) : React.cloneElement(s, { key:si }); }))),
+      actions, onOpen ? chev() : null);
+  }
+  function empty(text, actions){
+    return h("div", { style:{ padding:"26px 16px", textAlign:"center" } },
+      h("div", { style:{ fontSize:14, color:C.muted, marginBottom: actions ? 14 : 0 } }, text),
+      actions ? h("div", { style:{ display:"flex", gap:8, justifyContent:"center", flexWrap:"wrap" } }, actions) : null);
+  }
+  function stop(fn){ return function(e){ e.stopPropagation(); fn(); }; }
+  var openVisits = function(){ window.open(visitsUrl_(), "_blank"); };
+
+  var picker = adding ? h("div", { style:{ padding:"12px 16px", background:C.band, borderBottom:"1px solid " + C.borderLight } },
+    h("div", { style:{ display:"flex", alignItems:"center", gap:8, border:"2px solid " + C.green, borderRadius:10, padding:"2px 12px", background:"#fff" } },
+      h(Search, { style:{ width:16, height:16, color:C.muted, flex:"none" } }),
+      h("input", { autoFocus:true, value:aq, onChange:function(e){ setAq(e.target.value); }, placeholder:"Type a customer name to add to today", autoComplete:"off",
+        style:{ flex:1, padding:"11px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } }),
+      h("button", { onClick:function(){ setAdding(false); setAq(""); }, "aria-label":"Close", style:{ display:"flex", padding:6 } }, h(X, { style:{ width:16, height:16, color:C.muted } }))),
+    aq.trim().length >= 2 && !matches.length ? h("div", { style:{ fontSize:13, color:C.muted, padding:"10px 4px 0" } }, "No customer found.") : null,
+    matches.map(function(c, i){
+      return h("div", { key:"m" + i, className:"lp-hover", onClick:function(){ addVisit(c); }, style:{ display:"flex", alignItems:"center", gap:10, padding:"10px 8px", marginTop:4, borderRadius:8, cursor:"pointer", minHeight:44 } },
+        h("div", { style:{ flex:1, minWidth:0 } },
+          h("div", { style:{ fontSize:14.5, fontWeight:600, color:C.text } }, c[2]),
+          h("div", { style:{ fontSize:12, color:C.muted } }, [c[3], c[4]].filter(Boolean).join(", "))),
+        h("span", { style:{ fontSize:12.5, fontWeight:600, color:C.greenText } }, busy ? "Adding..." : "Add to today"));
+    })) : null;
+
+  var visitBody;
+  if (verr) visitBody = empty(verr);
+  else if (!vd) visitBody = empty("Loading today's visits...");
+  else if (!visits.length && !adding) visitBody = empty("No visits planned for today.", [btn("Plan a visit", function(){ setAdding(true); }, true, Plus), btn("Open Visits", openVisits, false, CalendarDays)]);
+  else visitBody = visits.map(function(x, i){
     var done = x.status === "Visited";
-    return row("v" + i, nm(x.cust, x.lead ? function(){ p.onOpenLead(x.lead); } : null),
-      h("div", { style:{ marginTop:3 } }, tag(done ? "Visited" : (x.follow ? "Follow-up" : "Planned"), done ? "green" : "amber")),
-      done ? null : pill("Log visit", function(){ window.open(visitsUrl_(), "_blank"); }, true));
-  }));
-  var callCard = !calls.length
-    ? card(h("div", { style:{ padding:"12px 0", fontSize:13, color:C.muted } }, "Nobody is overdue. Nice."))
-    : card(calls.map(function(c, i){
-        var l = c.l;
-        var sub = h("div", { style:{ marginTop:3, display:"flex", gap:8, alignItems:"center", flexWrap:"wrap", fontSize:12, color:C.muted } },
-          tag(c.why, c.tone), l.sales12Disp ? (l.sales12Disp + " last 12 mo") : null);
-        var acts = [];
-        if (l.phone) acts.push(pill("Call", null, false, "tel:" + String(l.phone).replace(/[^0-9+]/g, "")));
-        if (l.email) acts.push(pill("Email", null, false, "mailto:" + l.email));
-        acts.push(pill("Open", function(){ p.onOpenLead(l.leadId || l.id); }, false));
-        return row("c" + i, nm(l.company || l.name || "", function(){ p.onOpenLead(l.leadId || l.id); }), sub, acts);
+    var open = x.lead ? function(){ p.onOpenLead(x.lead); } : null;
+    return listRow("v" + i, open, x.cust, x.cust,
+      [tag(done ? "Visited" : (x.follow ? "Follow-up" : "Planned"), done ? "green" : "amber")],
+      done ? null : btn("Log visit", stop(openVisits), true));
+  });
+  var visitCard = cardShell("Today", vd && !verr ? visits.length : null,
+    [btn("Add visit", function(){ setAdding(!adding); }, false, Plus), btn("All visits", openVisits, false, CalendarDays)],
+    h("div", null, picker, visitBody));
+
+  var callBody = !calls.length
+    ? empty("Nobody is overdue. Nice.")
+    : h("div", { style:{ maxHeight:520, overflowY:"auto", WebkitOverflowScrolling:"touch" } }, calls.map(function(c, i){
+        var l = c.l, id = l.leadId || l.id;
+        return listRow("c" + i, function(){ p.onOpenLead(id); }, l.company || l.name, l.company || l.name,
+          [tag(c.why, c.tone), l.sales12Disp ? (l.sales12Disp + " last 12 mo") : null, [l.city, l.state].filter(Boolean).join(", ") || null], null);
       }));
-  var needs = [];
-  if (p.mergeTotal > 0) needs.push(row("n1", nm(p.mergeTotal + " possible merge" + (p.mergeTotal === 1 ? "" : "s")), null, pill("Review", function(){ (p.onOpenMergeReview || p.onMergeReview)(); }, false)));
-  if (p.addOrdersCount > 0) needs.push(row("n2", nm(p.addOrdersCount + " add-on order" + (p.addOrdersCount === 1 ? "" : "s")), null, pill("Open", p.onOpenAddOrders, false)));
+  var callCard = cardShell("Call or email", calls.length || null, [], callBody);
+
+  var needRows = [];
+  if (p.mergeTotal > 0) needRows.push(listRow("n1", function(){ (p.onOpenMergeReview || p.onMergeReview)(); }, "M", p.mergeTotal + " possible merge" + (p.mergeTotal === 1 ? "" : "s"), ["Lead and customer look like the same business"], null));
+  if (p.addOrdersCount > 0) needRows.push(listRow("n2", p.onOpenAddOrders, "A", p.addOrdersCount + " add-on order" + (p.addOrdersCount === 1 ? "" : "s"), ["Customers who may add to an open order"], null));
+
   var chips = HOME_PRIMARY.map(function(t){
     var n = t.id === "addOrders" ? p.addOrdersCount : (p.tabCounts || {})[t.id];
     if (!(n > 0) && t.id !== "all") return null;
     return h("button", { key:t.id, onClick:function(){ t.id === "addOrders" ? p.onOpenAddOrders() : p.onPick(t.id); },
-      style:{ fontSize:13, padding:"8px 12px", minHeight:36, borderRadius:999, border:"1px solid " + C.border, background:"#fff", color:C.text, cursor:"pointer" } },
-      t.name + (n != null ? " " + n : ""));
+      style:{ fontSize:13.5, padding:"0 14px", minHeight:38, borderRadius:999, border:"1px solid " + C.border, background:"#fff", color:C.text, cursor:"pointer" } },
+      t.name, n != null ? h("span", { style:{ marginLeft:6, fontWeight:700, color:C.greenText } }, n) : null);
   });
-  return h("div", { className:"lp-gutter", style:{ flex:1, overflowY:"auto", paddingTop:26, paddingBottom:32, WebkitOverflowScrolling:"touch" } },
+  var dateLine = new Date().toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric" });
+  return h("div", { className:"lp-gutter", style:{ flex:1, overflowY:"auto", paddingTop:28, paddingBottom:40, WebkitOverflowScrolling:"touch" } },
     h("div", { style:{ maxWidth:1040, margin:"0 auto" } },
-      h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:26, fontWeight:600, color:C.text, marginBottom:12 } }, myName ? (timeGreeting_() + ", " + first) : "Cascade Tropicals CRM"),
-      h("div", { style:{ display:"flex", alignItems:"center", gap:8, border:"2px solid " + (term ? C.green : C.border), borderRadius:8, padding:"2px 14px", background:"#fff", marginBottom:20 } },
-        h(Search, { style:{ width:17, height:17, color:C.muted, flex:"none" } }),
+      h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0 } }, myName ? (timeGreeting_() + ", " + first) : "Cascade Tropicals CRM"),
+      h("div", { style:{ fontSize:14, color:C.muted, margin:"4px 0 16px" } }, dateLine),
+      h("div", { style:{ display:"flex", alignItems:"center", gap:10, border:"2px solid " + (term ? C.green : C.border), borderRadius:12, padding:"2px 16px", background:"#fff", marginBottom:22 } },
+        h(Search, { style:{ width:18, height:18, color:C.muted, flex:"none" } }),
         h("input", { value:term, onChange:function(e){ setTerm(e.target.value); },
           onKeyDown:function(e){ if (e.key === "Enter" && term.trim()) p.onSearchGo(term); },
           placeholder:"Search company, contact or ID", autoComplete:"off",
-          style:{ flex:1, padding:"12px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } })),
-      h("div", { style:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(300px, 1fr))", gap:20, alignItems:"start" } },
-        h("div", null, head("Today", vd && !verr ? (visits.length + " visit" + (visits.length === 1 ? "" : "s")) : null), visitCard),
-        h("div", null, head("Call or email today"), callCard)),
-      needs.length ? h("div", { style:{ marginTop:20 } }, head("Needs you"), card(needs)) : null,
-      h("div", { style:{ marginTop:20 } }, head("All views"), h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap" } }, chips)),
-      h("div", { style:{ marginTop:24, display:"flex", gap:8, flexWrap:"wrap" } },
-        pill("Add lead", p.onAddLead, false), pill("Refresh data", p.onRefresh, false), pill("How this works", p.onHelp, false),
-        pill("Back to classic Home", p.onClassic, false))));
+          style:{ flex:1, padding:"13px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } })),
+      note ? h("div", { role:"status", style:{ marginBottom:14, padding:"10px 14px", borderRadius:10, background:"#E4ECE4", color:"#2E5B44", fontSize:14, fontWeight:600 } }, note) : null,
+      h("div", { style:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(320px, 1fr))", gap:20, alignItems:"start" } }, visitCard, callCard),
+      needRows.length ? h("div", { style:{ marginTop:20 } }, cardShell("Needs you", needRows.length, [], h("div", null, needRows))) : null,
+      h("div", { style:{ marginTop:26, fontSize:12, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", marginBottom:8 } }, "All views"),
+      h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap" } }, chips),
+      h("div", { style:{ marginTop:26, display:"flex", gap:8, flexWrap:"wrap" } },
+        btn("Add lead", p.onAddLead, false, Plus), btn("Refresh data", p.onRefresh, false, null), btn("How this works", p.onHelp, false, HelpCircle),
+        btn("Back to classic Home", p.onClassic, false, null))));
 }
+
 function HomeScreen(props){
   var h = React.createElement;
   var s = useState(function(){ try { return localStorage.getItem("crmToday") === "1"; } catch (e) { return false; } });
