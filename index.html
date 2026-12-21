@@ -2255,7 +2255,132 @@ function MergePickerModal({ record, onPick, onClose }){
   );
 }
 
-function HomeScreen({ tabCounts, status, errMsg, myName, all, routePlan, mergeSuggestions, mergeTotal, onMergeReview, onOpenMergeReview, addOrdersCount, onOpenAddOrders, onPick, onOpenLead, onSearchGo, onAddLead, onHelp, onRefresh, refreshing }){
+
+function TodayHome(p){
+  var h = React.createElement;
+  var all = p.all || [], myName = p.myName || "";
+  var first = myName.split(" ")[0] || "";
+  var vS = useState(null), vd = vS[0], setVd = vS[1];
+  var eS = useState(""), verr = eS[0], setVerr = eS[1];
+  var tS = useState(""), term = tS[0], setTerm = tS[1];
+  useEffect(function(){
+    gs("visitsInit").then(setVd).catch(function(e){ setVerr((e && e.message) || "Could not load today's visits."); });
+  }, []);
+  function num(v){
+    if (v === null || v === undefined || v === "") return 0;
+    var n = Number(v);
+    if (isFinite(n)) return n;
+    return Number(String(v).replace(/[^0-9.-]/g, "")) || 0;
+  }
+  var calls = useMemo(function(){
+    var end = new Date(); end.setHours(23, 59, 59, 999);
+    var out = [];
+    all.forEach(function(l){
+      if (first && String(l.salesRep || "").toLowerCase().indexOf(first.toLowerCase()) < 0) return;
+      var q = quietDays_(l);
+      var s12 = num(l.sales12 != null ? l.sales12 : l.sales12Disp);
+      var due = l.followUpTs && Number(l.followUpTs) <= end.getTime();
+      if (due) out.push({ l:l, score:1e9 + s12, why:"Follow-up due", tone:"red" });
+      else if (q != null && q >= 60 && s12 > 0) out.push({ l:l, score:s12 + q, why:"Quiet " + q + " d", tone:"amber" });
+    });
+    out.sort(function(a, b){ return b.score - a.score; });
+    return out.slice(0, 5);
+  }, [all, first]);
+  var visits = [];
+  if (vd && vd.plan) {
+    var rep = String(vd.def || vd.me || "").toLowerCase();
+    visits = vd.plan.filter(function(x){ return String(x.rep || "").toLowerCase() === rep && x.date === vd.today; })
+      .sort(function(a, b){ return (a.order || 0) - (b.order || 0); });
+  }
+  var tones = { red:{ bg:"#F5E1DC", fg:"#C0533F" }, amber:{ bg:"#F7ECD3", fg:"#7A5A16" }, green:{ bg:"#E4ECE4", fg:"#2E5B44" } };
+  function tag(text, tone){
+    var t = tones[tone] || tones.green;
+    return h("span", { style:{ fontSize:11, fontWeight:600, padding:"2px 8px", borderRadius:999, background:t.bg, color:t.fg, whiteSpace:"nowrap" } }, text);
+  }
+  function pill(label, onClick, primary, href){
+    var st = { fontSize:13, fontWeight:600, padding:"8px 14px", minHeight:36, borderRadius:999, cursor:"pointer", whiteSpace:"nowrap", textDecoration:"none", display:"inline-flex", alignItems:"center",
+      border:"1px solid " + (primary ? C.green : C.border), background: primary ? C.green : "#fff", color: primary ? "#fff" : C.text };
+    if (href) return h("a", { href:href, style:st }, label);
+    return h("button", { onClick:onClick, style:st }, label);
+  }
+  function head(text, n){
+    return h("div", { style:{ fontSize:11, fontWeight:600, color:C.muted, textTransform:"uppercase", letterSpacing:".4px", margin:"0 0 6px" } }, text + (n != null ? " - " + n : ""));
+  }
+  function card(children){
+    return h("div", { style:{ border:"1px solid " + C.border, borderRadius:12, background:"#fff", padding:"4px 14px" } }, children);
+  }
+  function row(key, main, sub, actions){
+    return h("div", { key:key, style:{ display:"flex", alignItems:"center", gap:10, padding:"12px 0", borderTop:"1px solid " + C.borderLight, flexWrap:"wrap" } },
+      h("div", { style:{ flex:"1 1 160px", minWidth:0 } }, main, sub),
+      h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap" } }, actions));
+  }
+  var nm = function(t, onClick){
+    return h("div", { onClick:onClick, style:{ fontSize:15, fontWeight:600, color:C.text, cursor: onClick ? "pointer" : "default", overflow:"hidden", textOverflow:"ellipsis" } }, t);
+  };
+  var visitCard;
+  if (verr) visitCard = card(h("div", { style:{ padding:"12px 0", fontSize:13, color:C.red } }, verr));
+  else if (!vd) visitCard = card(h("div", { style:{ padding:"12px 0", fontSize:13, color:C.muted } }, "Loading today's visits..."));
+  else if (!visits.length) visitCard = card(h("div", { style:{ padding:"12px 0", fontSize:13, color:C.muted } }, "No visits planned for today."));
+  else visitCard = card(visits.map(function(x, i){
+    var done = x.status === "Visited";
+    return row("v" + i, nm(x.cust, x.lead ? function(){ p.onOpenLead(x.lead); } : null),
+      h("div", { style:{ marginTop:3 } }, tag(done ? "Visited" : (x.follow ? "Follow-up" : "Planned"), done ? "green" : "amber")),
+      done ? null : pill("Log visit", function(){ window.open(visitsUrl_(), "_blank"); }, true));
+  }));
+  var callCard = !calls.length
+    ? card(h("div", { style:{ padding:"12px 0", fontSize:13, color:C.muted } }, "Nobody is overdue. Nice."))
+    : card(calls.map(function(c, i){
+        var l = c.l;
+        var sub = h("div", { style:{ marginTop:3, display:"flex", gap:8, alignItems:"center", flexWrap:"wrap", fontSize:12, color:C.muted } },
+          tag(c.why, c.tone), l.sales12Disp ? (l.sales12Disp + " last 12 mo") : null);
+        var acts = [];
+        if (l.phone) acts.push(pill("Call", null, false, "tel:" + String(l.phone).replace(/[^0-9+]/g, "")));
+        if (l.email) acts.push(pill("Email", null, false, "mailto:" + l.email));
+        acts.push(pill("Open", function(){ p.onOpenLead(l.leadId || l.id); }, false));
+        return row("c" + i, nm(l.company || l.name || "", function(){ p.onOpenLead(l.leadId || l.id); }), sub, acts);
+      }));
+  var needs = [];
+  if (p.mergeTotal > 0) needs.push(row("n1", nm(p.mergeTotal + " possible merge" + (p.mergeTotal === 1 ? "" : "s")), null, pill("Review", function(){ (p.onOpenMergeReview || p.onMergeReview)(); }, false)));
+  if (p.addOrdersCount > 0) needs.push(row("n2", nm(p.addOrdersCount + " add-on order" + (p.addOrdersCount === 1 ? "" : "s")), null, pill("Open", p.onOpenAddOrders, false)));
+  var chips = HOME_PRIMARY.map(function(t){
+    var n = t.id === "addOrders" ? p.addOrdersCount : (p.tabCounts || {})[t.id];
+    if (!(n > 0) && t.id !== "all") return null;
+    return h("button", { key:t.id, onClick:function(){ t.id === "addOrders" ? p.onOpenAddOrders() : p.onPick(t.id); },
+      style:{ fontSize:13, padding:"8px 12px", minHeight:36, borderRadius:999, border:"1px solid " + C.border, background:"#fff", color:C.text, cursor:"pointer" } },
+      t.name + (n != null ? " " + n : ""));
+  });
+  return h("div", { className:"lp-gutter", style:{ flex:1, overflowY:"auto", paddingTop:26, paddingBottom:32, WebkitOverflowScrolling:"touch" } },
+    h("div", { style:{ maxWidth:1040, margin:"0 auto" } },
+      h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:26, fontWeight:600, color:C.text, marginBottom:12 } }, myName ? (timeGreeting_() + ", " + first) : "Cascade Tropicals CRM"),
+      h("div", { style:{ display:"flex", alignItems:"center", gap:8, border:"2px solid " + (term ? C.green : C.border), borderRadius:8, padding:"2px 14px", background:"#fff", marginBottom:20 } },
+        h(Search, { style:{ width:17, height:17, color:C.muted, flex:"none" } }),
+        h("input", { value:term, onChange:function(e){ setTerm(e.target.value); },
+          onKeyDown:function(e){ if (e.key === "Enter" && term.trim()) p.onSearchGo(term); },
+          placeholder:"Search company, contact or ID", autoComplete:"off",
+          style:{ flex:1, padding:"12px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } })),
+      h("div", { style:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(300px, 1fr))", gap:20, alignItems:"start" } },
+        h("div", null, head("Today", vd && !verr ? (visits.length + " visit" + (visits.length === 1 ? "" : "s")) : null), visitCard),
+        h("div", null, head("Call or email today"), callCard)),
+      needs.length ? h("div", { style:{ marginTop:20 } }, head("Needs you"), card(needs)) : null,
+      h("div", { style:{ marginTop:20 } }, head("All views"), h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap" } }, chips)),
+      h("div", { style:{ marginTop:24, display:"flex", gap:8, flexWrap:"wrap" } },
+        pill("Add lead", p.onAddLead, false), pill("Refresh data", p.onRefresh, false), pill("How this works", p.onHelp, false),
+        pill("Back to classic Home", p.onClassic, false))));
+}
+function HomeScreen(props){
+  var h = React.createElement;
+  var s = useState(function(){ try { return localStorage.getItem("crmToday") === "1"; } catch (e) { return false; } });
+  var today = s[0], setToday = s[1];
+  function flip(v){ try { localStorage.setItem("crmToday", v ? "1" : "0"); } catch (e) {} setToday(v); }
+  if (today) return h(TodayHome, Object.assign({}, props, { onClassic:function(){ flip(false); } }));
+  return h("div", { style:{ flex:1, display:"flex", flexDirection:"column", minHeight:0 } },
+    h("div", { style:{ padding:"8px 16px", background:C.band, borderBottom:"1px solid " + C.border, fontSize:13, display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" } },
+      h("span", { style:{ color:C.muted } }, "New preview: a Today screen with your visits and who to call."),
+      h("button", { onClick:function(){ flip(true); }, style:{ fontSize:13, fontWeight:600, padding:"6px 12px", borderRadius:999, border:"1px solid " + C.green, background:"#fff", color:C.green, cursor:"pointer" } }, "Try Today view")),
+    h(HomeScreenClassic, props));
+}
+
+function HomeScreenClassic({ tabCounts, status, errMsg, myName, all, routePlan, mergeSuggestions, mergeTotal, onMergeReview, onOpenMergeReview, addOrdersCount, onOpenAddOrders, onPick, onOpenLead, onSearchGo, onAddLead, onHelp, onRefresh, refreshing }){
   const [term, setTerm] = useState("");
   
   
