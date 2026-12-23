@@ -9398,7 +9398,7 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
   };
   function addFab() {
     if (fab || !document.body) return;
-    fab = mk('button', 'position:fixed;right:12px;bottom:12px;z-index:9000;padding:8px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:' + INK + ';color:#fff;font:600 13px ' + FONTS + ';box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;opacity:.92;', 'Feedback');
+    fab = mk('button', 'position:fixed;right:12px;bottom:var(--ct-fab,12px);z-index:9000;padding:8px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:' + INK + ';color:#fff;font:600 13px ' + FONTS + ';box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;opacity:.92;', 'Feedback');
     fab.title = 'Tap here, then tap the exact thing you want to give feedback about';
     fab.addEventListener('click', function () { window.crmPointFeedback(); });
     document.body.appendChild(fab);
