@@ -8846,7 +8846,7 @@ function VisitsReport() {
         return h("div", { key: d, id: "ct-day-" + d, className: "ct-vcard", style: { border: "1px solid " + (d === today ? C.green : C.border) } },
           items.length ? h("div", { className: "ct-vhead" },
             h("div", null, title, h("span", { style: { color: C.muted, marginLeft: 8, fontSize: 12.5 } }, items.length + (items.length === 1 ? " visit" : " visits"))),
-            h("div", { className: "ct-vchk" }, "Visited"), h("div", { className: "ct-vchk" }, "Buyer"), h("div", { className: "ct-vact" }, add))
+            h("div", { className: "ct-vchk" }, "Visited"), h("div", { className: "ct-vchk" }, "Talked to buyer"), h("div", { className: "ct-vact" }, add))
           : h("div", { className: "ct-vempty" }, h("div", null, title, h("span", { style: { color: C.muted, marginLeft: 10, fontSize: 13 } }, "Nothing planned")), add),
           items.map((p, i) => visitRow(p, i, items)),
           items.length && add ? h("div", { className: "ct-vaddm" }, add) : null);
@@ -9648,7 +9648,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (min-width:701px){.ct-list .lp-tbl tbody tr.lp-row{background:#fff !important}.ct-list .lp-tbl tbody tr.lp-row.lp-rowhover:hover{background:#F5F8F2 !important}.ct-list .lp-tbl tr.lp-over>td:first-child{box-shadow:inset 3px 0 0 #B4553F}.ct-list .lp-tbl tr.lp-over>td:first-child>div:first-child>span:first-child:not(:only-child){display:none !important}}",
     "@media (min-width:701px){.ct-list .lp-tbl th svg[style*='opacity: 0.3']{display:none !important}.ct-list .lp-tbl tr.lp-over .ct-name>:first-child:not(.ct-nm)+.ct-nm::before{content:none !important}.ct-list .lp-tbl td:nth-child(2){padding-left:6px !important;padding-right:4px !important}}",
     ".ct-vcard{background:#fff;border-radius:12px;padding:12px 16px;margin-bottom:10px;scroll-margin-top:12px}",
-    ".ct-vrow,.ct-vhead{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px 270px;column-gap:8px;align-items:center}",
+    ".ct-vrow,.ct-vhead{display:grid;grid-template-columns:minmax(0,1fr) 64px 112px 270px;column-gap:8px;align-items:center}",
     ".ct-vrow{padding:12px 0;border-top:1px solid #ECEEE7}",
     ".ct-vhead{padding-bottom:10px}",
     ".ct-vhead .ct-vchk{font-size:12px;font-weight:600;color:#6B7368}",
@@ -9669,7 +9669,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-vday b{font-size:14px}",
     ".ct-vday.on{border-color:#2E5B44;background:#E4ECE4}",
     ".ct-vday.empty{color:#9aa093}",
-    "@media (max-width:700px){.ct-vrow,.ct-vhead{grid-template-columns:minmax(0,1fr) 44px 44px}.ct-vhead .ct-vact,.ct-vrow .ct-vact{display:none}.ct-vrow{cursor:pointer}.ct-vaddm{display:block !important;padding-top:10px;border-top:1px solid #ECEEE7}.ct-vday{min-width:0;flex:1}.ct-vnav{display:grid !important;grid-template-columns:40px minmax(0,1fr) 40px auto;gap:6px !important;margin:10px 0 !important}.ct-vnav>button:nth-child(1){order:1}.ct-vnav>.ct-vweek{order:2;text-align:center;margin:0 !important;font-size:15px !important;white-space:nowrap}.ct-vnav>button:nth-child(3){order:3}.ct-vnav>button:nth-child(2){order:4;white-space:nowrap}.ct-vlbl{display:none}}",
+    "@media (max-width:700px){.ct-vrow,.ct-vhead{grid-template-columns:minmax(0,1fr) 46px 58px}.ct-vhead .ct-vact,.ct-vrow .ct-vact{display:none}.ct-vrow{cursor:pointer}.ct-vaddm{display:block !important;padding-top:10px;border-top:1px solid #ECEEE7}.ct-vday{min-width:0;flex:1}.ct-vnav{display:grid !important;grid-template-columns:40px minmax(0,1fr) 40px auto;gap:6px !important;margin:10px 0 !important}.ct-vnav>button:nth-child(1){order:1}.ct-vnav>.ct-vweek{order:2;text-align:center;margin:0 !important;font-size:15px !important;white-space:nowrap}.ct-vnav>button:nth-child(3){order:3}.ct-vnav>button:nth-child(2){order:4;white-space:nowrap}.ct-vlbl{display:none}}",
     ".ct-dash{display:none}",
     "@media (max-width:700px){.ct-vinfo{display:none}}",
     ".ct-vaddm{display:none}",
