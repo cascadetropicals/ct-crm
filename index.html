@@ -444,7 +444,7 @@ const salesTrendChip_ = (trend, deltaDisp, pctDisp) => {
       borderRadius:999, padding:"1px 7px 1px 5px", whiteSpace:"nowrap", flex:"none" }
   },
     React.createElement(up ? ArrowUp : ArrowDown, { style:{ width:11, height:11, flex:"none" } }),
-    deltaDisp + (pctDisp ? " · " + pctDisp : "")
+    React.createElement("span", { className:"ct-chtx" }, React.createElement("span", null, deltaDisp), pctDisp ? React.createElement("span", { className:"ct-sep" }, " · ") : null, pctDisp ? React.createElement("span", null, pctDisp) : null)
   );
 };
 
@@ -1094,7 +1094,7 @@ function Tooltips(){
   return React.createElement("div", {
     role:"tooltip",
     style:{
-      position:"fixed", left, width:W, zIndex:100,
+      position:"fixed", left, width:W, zIndex:10050,
       [flip ? "bottom" : "top"]: flip ? vh - tip.top + 8 : below,
       background:"#2F2F2F", color:"#fff", padding:"8px 10px", borderRadius:6,
       fontSize:12, lineHeight:1.45, boxShadow:"0 6px 18px rgba(0,0,0,.20)", pointerEvents:"none"
@@ -3199,7 +3199,7 @@ function SbmMultiSelect({ label, selected, onChange, options, allLabel, tip }){
   return React.createElement("div", { ref:boxRef, style:{ position:"relative", display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" } },
     React.createElement("span", { style:{ fontSize:12, color:C.muted }, title:tip }, label),
     React.createElement("button", {
-      type:"button", onClick:() => setOpen(o => !o), title: tip + " Tick as many as you like.",
+      type:"button", className:"ct-ms-btn", onClick:() => setOpen(o => !o), title: tip + " Tick as many as you like.",
       style:{ fontSize:13, padding:"6px 8px", borderRadius:4, display:"flex", alignItems:"center", gap:6,
         border:`1px solid ${on ? "#C9DDCB" : C.border}`, background: on ? "#E4ECE4" : "#fff",
         color: on ? C.greenDark : "#5B655C", maxWidth:190 }
@@ -3207,7 +3207,7 @@ function SbmMultiSelect({ label, selected, onChange, options, allLabel, tip }){
       React.createElement("span", { style:{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" } }, text),
       React.createElement(ArrowDown, { style:{ width:11, height:11, flex:"none" } })
     ),
-    open ? React.createElement("div", {
+    open ? React.createElement("div", { className:"ct-ms-menu",
       style:{ position:"absolute", top:"100%", left:0, marginTop:4, zIndex:20, minWidth:210, maxHeight:300,
         overflowY:"auto", background:"#fff", border:`1px solid ${C.border}`, borderRadius:6,
         boxShadow:"0 6px 20px rgba(0,0,0,.14)", padding:"4px 0" }
@@ -3218,7 +3218,7 @@ function SbmMultiSelect({ label, selected, onChange, options, allLabel, tip }){
           color: on ? C.greenText : C.muted, fontWeight:600, borderBottom:`1px solid ${C.borderLight}` }
       }, on ? "Clear (show " + allLabel.toLowerCase() + ")" : allLabel),
       options.map(o => React.createElement("label", {
-        key:o.v, className:"lp-hover",
+        key:o.v, className:"lp-hover ct-row",
         style:{ display:"flex", alignItems:"center", gap:8, padding:"6px 12px", fontSize:13,
           cursor: o.disabled ? "default" : "pointer", color: o.disabled ? C.muted : C.text }
       },
@@ -3227,7 +3227,8 @@ function SbmMultiSelect({ label, selected, onChange, options, allLabel, tip }){
           onChange:() => toggle(o.v), style:{ flex:"none" }
         }),
         React.createElement("span", { style:{ flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis" } }, o.label != null ? o.label : o.v),
-        React.createElement("span", { style:{ fontSize:11, color:C.muted, flex:"none" } }, o.note != null ? o.note : "(" + o.n + ")")
+        React.createElement("span", { style:{ fontSize:11, color:C.muted, flex:"none" } }, o.note != null ? o.note : "(" + o.n + ")"),
+        o.disabled ? null : React.createElement("button", { type:"button", className:"ct-only", onClick:e => { e.preventDefault(); e.stopPropagation(); onChange([o.v]); } }, "Only")
       ))
     ) : null
   );
@@ -4743,7 +4744,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
         className:"lp-hover lp-hid2",
         style:{ padding:"4px 8px", border:`1px solid ${C.border}`, borderRadius:4 }
       }, React.createElement(RefreshCw, { className:(status !== "ok" ? "lp-spin" : ""), style:{ width:14, height:14 } })),
-      ctNewBtn_("?view=customers&list=" + encodeURIComponent(filter)),
+      null,
       React.createElement(CtMore, { links:links, onHelp:function(){ setHelp(true); } })
     ),
 
@@ -5468,7 +5469,7 @@ function ColHead({ label, sortKey, sort, onSort, vals, hidden, nOff, open, setOp
       )
     ),
 
-    open ? React.createElement("div", {
+    open ? React.createElement("div", { className:"ct-menu",
       style:{ position:"absolute", top:"100%", left:8, zIndex:40, marginTop:4,
         minWidth:230, maxWidth:320, maxHeight:340, overflowY:"auto",
         background:"#fff", border:`1px solid ${C.border}`, borderRadius:4,
@@ -5503,7 +5504,7 @@ function ColHead({ label, sortKey, sort, onSort, vals, hidden, nOff, open, setOp
         : vals.map(({ v, n }) => {
             const on = !hidden[v];
             return React.createElement("div", {
-              key:v, className:"lp-hover",
+              key:v, className:"lp-hover ct-row",
               style:{ display:"flex", alignItems:"center", gap:8, padding:"6px 10px",
                 fontSize:13, fontWeight:400, textTransform:"none", letterSpacing:"normal",
                 color: on ? C.text : C.muted, cursor:"pointer" },
@@ -5521,11 +5522,11 @@ function ColHead({ label, sortKey, sort, onSort, vals, hidden, nOff, open, setOp
               }, valLabel ? valLabel(v) : v),
               React.createElement("span", { style:{ fontSize:11, color:C.muted, flex:"none" } }, n),
               React.createElement("button", {
-                onClick:e => { e.stopPropagation(); onOnly(v); },
+                className:"ct-only", onClick:e => { e.stopPropagation(); onOnly(v); },
                 title:`Show only ${v}`,
                 style:{ fontSize:11, color:C.greenDark, fontWeight:600, flex:"none",
                   textTransform:"none", letterSpacing:"normal" }
-              }, "only")
+              }, "Only")
             );
           })
     ) : null
@@ -5576,7 +5577,7 @@ function PickHead({ label, sortKey, sort, onSort, vals, selected, open, setOpen,
         }, nOn) : null
       )
     ),
-    open ? React.createElement("div", {
+    open ? React.createElement("div", { className:"ct-menu",
       style:Object.assign({ position:"absolute", top:"100%", zIndex:40, marginTop:4,
         minWidth:230, maxWidth:320, maxHeight:360, overflowY:"auto",
         background:"#fff", border:`1px solid ${C.border}`, borderRadius:4,
@@ -5612,7 +5613,7 @@ function PickHead({ label, sortKey, sort, onSort, vals, selected, open, setOpen,
         : shown.map(({ v, label:lab, n }) => {
             const on = sel.indexOf(v) > -1;
             return React.createElement("div", {
-              key:v, className:"lp-hover", onClick:() => toggle(v),
+              key:v, className:"lp-hover ct-row", onClick:() => toggle(v),
               style:{ display:"flex", alignItems:"center", gap:8, padding:"6px 10px", fontSize:13, fontWeight:400,
                 textTransform:"none", letterSpacing:"normal", cursor:"pointer",
                 color: n === 0 && !on ? C.muted : C.text }
@@ -5625,9 +5626,9 @@ function PickHead({ label, sortKey, sort, onSort, vals, selected, open, setOpen,
               React.createElement("span", { style:{ flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }, title:lab }, lab),
               React.createElement("span", { style:{ fontSize:11, color:C.muted, flex:"none" } }, n),
               React.createElement("button", {
-                onClick:e => { e.stopPropagation(); onChange([v]); }, title:`Show only ${lab}`,
+                className:"ct-only", onClick:e => { e.stopPropagation(); onChange([v]); },
                 style:Object.assign({ flex:"none" }, linkBtn)
-              }, "only")
+              }, "Only")
             );
           })
     ) : null
@@ -5689,7 +5690,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
   },
     React.createElement("td", null,
       React.createElement("div", {
-        style:{ fontWeight:700, fontSize:15, lineHeight:1.3, color:"#1C1F1B",
+        className:"ct-name", style:{ fontWeight:700, fontSize:15, lineHeight:1.3, color:"#1C1F1B",
           display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" }
       },
         
@@ -5703,7 +5704,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
         (isWinbackRow && rk !== "winback") ? React.createElement(Chip, { s:REASON.winback,
           title:REASON_TIP.winback }, "Winback") : null,
         React.createElement("span", {
-          title: l.name || ("Record #" + l.id),
+          className:"ct-nm", title: l.name || ("Record #" + l.id),
           style:{ minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
             maxWidth:"100%" }
         }, l.name || ("Record #" + l.id)),
@@ -5818,7 +5819,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
       React.createElement("span", { className:"lp-lab", title:COL_ABOUT.sales12 }, "12 mo sales"),
       l.sales12Disp
         ? React.createElement("span", {
-            style:{ display:"inline-flex", alignItems:"center", gap:6, flexWrap:"wrap" },
+            className:"ct-sale", style:{ display:"inline-flex", alignItems:"center", gap:6, flexWrap:"wrap" },
             title:`${l.sales12Disp} invoiced over the last 12 months${l.orders12 ? ` across ${l.orders12} order${l.orders12 == 1 ? "" : "s"}` : ""}`
               + (l.sales12PrevYear ? ` — vs ${l.sales12PrevYear} in the same 12 months last year.` : ".")
           },
@@ -5834,7 +5835,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
       React.createElement("span", { className:"lp-lab", title:COL_ABOUT.sales3 }, "3 mo sales"),
       l.sales3Disp
         ? React.createElement("span", {
-            style:{ display:"inline-flex", alignItems:"center", gap:6, flexWrap:"wrap" },
+            className:"ct-sale", style:{ display:"inline-flex", alignItems:"center", gap:6, flexWrap:"wrap" },
             title:`${l.sales3Disp} invoiced over the last 3 months${l.orders3 ? ` across ${l.orders3} order${l.orders3 == 1 ? "" : "s"}` : ""}`
               + (l.sales3PrevYear ? ` — vs ${l.sales3PrevYear} in the same 3 months last year.` : ".")
           },
@@ -5850,7 +5851,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
       React.createElement("span", { className:"lp-lab", title:COL_ABOUT.salesThisMonth }, "This month"),
       l.salesThisMonthDisp
         ? React.createElement("span", {
-            style:{ display:"inline-flex", alignItems:"center", gap:6, flexWrap:"wrap" },
+            className:"ct-sale", style:{ display:"inline-flex", alignItems:"center", gap:6, flexWrap:"wrap" },
             title:`${l.salesThisMonthDisp} invoiced so far this month`
               + (l.salesThisMonthPrevYear ? ` — vs ${l.salesThisMonthPrevYear} in the same month last year.` : ".")
           },
@@ -9565,6 +9566,10 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".lp-head .ct-newwin{margin-left:0}",
     ".ct-newrow{display:flex;justify-content:flex-end;padding:8px 20px 0;flex:none}",
     "@media (max-width:760px){.ct-newwin,.ct-newrow{display:none !important}}",
+    ".ct-fbody button.lp-filt{justify-content:center !important}",
+    "@media (min-width:701px){.ct-list .lp-tbl{min-width:1000px}.ct-list .lp-tbl col:nth-child(1){width:auto !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(2){width:86px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(3){width:76px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(4){width:80px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(5){width:86px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(6){width:72px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(7){width:92px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(8){width:92px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(9){width:92px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(10){width:90px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(11){width:68px !important;min-width:0 !important}.ct-list .lp-tbl th{padding:10px 8px !important;vertical-align:middle;letter-spacing:0;border-radius:0 !important}.ct-list .lp-tbl th button{text-align:left}.ct-list .lp-tbl td{padding:10px 8px !important;vertical-align:middle !important}.ct-list .lp-tbl td:nth-child(2) span{white-space:normal !important;max-width:100%}.ct-list .lp-tbl td:nth-child(5)>span:last-child{max-width:100% !important;white-space:normal !important;text-align:center;line-height:1.3;border-radius:10px !important}.ct-list .lp-tbl .ct-sale{display:flex !important;flex-direction:column;align-items:flex-start !important;gap:4px !important;white-space:nowrap}.ct-list .lp-tbl .ct-sale>span:first-child{display:flex;flex-direction:column;font-size:14px}.ct-list .lp-tbl .ct-sale>span:first-child>span+span{margin-left:0 !important;font-size:11.5px !important}.ct-list .lp-tbl .ct-sale>span+span[title]{border-radius:8px !important;padding:2px 7px 2px 5px !important;font-size:11px !important;align-items:flex-start !important}.ct-list .lp-tbl .ct-sale>span+span[title] svg{margin-top:2px}.ct-list .lp-tbl .ct-sale .ct-chtx{display:flex;flex-direction:column;line-height:1.3;text-align:left}.ct-list .lp-tbl .ct-sale .ct-sep{display:none}.ct-list .lp-tbl .ct-name{display:block !important}.ct-list .lp-tbl .ct-name>*{vertical-align:middle;margin-right:6px}.ct-list .lp-tbl .ct-name>:not(.ct-nm)+.ct-nm::before{content:\"\\A\";white-space:pre}.ct-list .lp-tbl td:nth-child(6),.ct-list .lp-tbl td:nth-child(7) span{text-wrap:balance;line-height:1.35}.ct-list .lp-tbl .ct-name{font-size:14px !important}.ct-list .lp-tbl .ct-nm{white-space:normal !important;overflow:visible !important;max-width:none !important}}",
+    "@media (min-width:701px) and (max-width:1499px){.ct-list .lp-tbl td:nth-child(3)>span:last-child{display:flex !important;flex-wrap:wrap;width:56px;gap:4px !important}}",
+    "@media (min-width:1500px){.ct-list .lp-tbl col:nth-child(2){width:104px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(3){width:124px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(4){width:96px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(5){width:104px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(6){width:76px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(7){width:96px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(8){width:112px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(9){width:112px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(10){width:108px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(11){width:72px !important;min-width:0 !important}.ct-list .lp-tbl th,.ct-list .lp-tbl td{padding-left:10px !important;padding-right:10px !important}}",
     ".ct-temp,.ct-next{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap;background:#EEF0EA;color:#5B655C}",
     ".ct-temp-hot{background:#F5E1DC;color:#8A2C1C}",
     ".ct-temp-warm{background:#F7ECD3;color:#6E5210}",
@@ -9654,6 +9659,94 @@ setTimeout(function(){var g=document.getElementById("diag");
   }, true);
   window.addEventListener("resize", close);
   document.addEventListener("scroll", function(e){ if (box && !box.contains(e.target)) close(); }, true);
+})();
+</script>
+<script>
+(function(){
+  var css = [
+    "select{-webkit-appearance:none;appearance:none;border-radius:10px !important;padding-right:30px !important;cursor:pointer;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231F3D2E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\") !important;background-repeat:no-repeat !important;background-position:right 10px center !important}",
+    "select:disabled{cursor:default}",
+    "select:focus-visible,.ct-ms-btn:focus-visible{outline:2px solid #1F3D2E !important;outline-offset:1px}",
+    ".ct-sel{position:fixed;z-index:10060;box-sizing:border-box;overflow-y:auto;background:#fff;border:1px solid #DDE2D8;border-radius:12px;box-shadow:0 12px 32px rgba(20,40,30,.18);padding:6px;font-family:'IBM Plex Sans',-apple-system,sans-serif;color:#1C1F1B;-webkit-overflow-scrolling:touch}",
+    ".ct-sel button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;color:inherit;cursor:pointer}",
+    ".ct-sel button:hover:not([disabled]),.ct-sel button:focus{background:#EEF0EA;outline:none}",
+    ".ct-sel button.on{background:#E4ECE4;font-weight:600}",
+    ".ct-sel button.on::after{content:'\\2713';margin-left:auto;color:#1F3D2E}",
+    ".ct-sel button[disabled]{color:#B5BBB3;cursor:default}",
+    ".ct-sel .gl{padding:8px 10px 2px;font-size:11px;font-weight:700;color:#5B655C;text-transform:uppercase}",
+    ".ct-ms-btn{border-radius:10px !important}",
+    ".ct-ms-menu,.ct-menu{border-radius:12px !important;box-shadow:0 12px 32px rgba(20,40,30,.18) !important}",
+    ".ct-ms-menu input[type=checkbox]{accent-color:#1F3D2E;width:15px;height:15px}",
+    ".ct-only{visibility:hidden;flex:none;border:1px solid #DDE2D8 !important;background:#fff !important;border-radius:6px;padding:1px 9px !important;font-size:12px;font-weight:700;color:#1F6B3A;cursor:pointer;box-shadow:0 1px 2px rgba(20,40,30,.08);text-transform:none;letter-spacing:normal}",
+    ".ct-row:hover .ct-only,.ct-only:focus-visible{visibility:visible}",
+    "@media (hover:none){.ct-only{visibility:visible}}"
+  ].join("");
+  var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+  var box = null, sel = null, moved = false, sx = 0, sy = 0;
+  function close(){ if (box) box.remove(); box = null; sel = null; }
+  function pick(v){
+    var s = sel; close(); if (!s) return;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, v);
+    s.dispatchEvent(new Event("input", { bubbles:true })); s.dispatchEvent(new Event("change", { bubbles:true }));
+  }
+  function item(o){
+    var b = document.createElement("button"); b.type = "button"; b.textContent = o.text;
+    if (o.selected) b.className = "on";
+    if (o.disabled) b.disabled = true;
+    b.onclick = function(e){ e.preventDefault(); e.stopPropagation(); pick(o.value); };
+    return b;
+  }
+  function open(s){
+    close(); sel = s;
+    box = document.createElement("div"); box.className = "ct-sel"; box.setAttribute("role", "listbox");
+    Array.prototype.forEach.call(s.children, function(c){
+      if (c.tagName === "OPTGROUP") {
+        var h = document.createElement("div"); h.className = "gl"; h.textContent = c.label; box.appendChild(h);
+        Array.prototype.forEach.call(c.children, function(o){ box.appendChild(item(o)); });
+      } else box.appendChild(item(c));
+    });
+    document.body.appendChild(box);
+    var r = s.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+    var w = Math.min(Math.max(r.width, 200), vw - 16);
+    var below = vh - r.bottom - 12, above = r.top - 12, up = below < 220 && above > below;
+    box.style.width = w + "px";
+    box.style.maxHeight = Math.max(120, Math.min(360, up ? above : below)) + "px";
+    box.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + "px";
+    if (up) box.style.bottom = (vh - r.top + 4) + "px"; else box.style.top = (r.bottom + 4) + "px";
+    var on = box.querySelector("button.on"); if (on) { box.scrollTop = on.offsetTop - box.clientHeight / 2; on.focus({ preventScroll:true }); }
+  }
+  function target(e){ var s = e.target && e.target.closest ? e.target.closest("select") : null; return s && !s.disabled && !s.multiple ? s : null; }
+  document.addEventListener("mousedown", function(e){
+    var s = target(e);
+    if (s) { e.preventDefault(); if (sel === s) close(); else { s.focus(); open(s); } return; }
+    if (box && !box.contains(e.target)) close();
+  }, true);
+  document.addEventListener("touchstart", function(e){
+    moved = false; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    if (box && !box.contains(e.target) && !target(e)) close();
+  }, { capture:true, passive:true });
+  document.addEventListener("touchmove", function(e){ if (Math.abs(e.touches[0].clientX - sx) + Math.abs(e.touches[0].clientY - sy) > 10) moved = true; }, { capture:true, passive:true });
+  document.addEventListener("touchend", function(e){
+    var s = target(e); if (!s || moved) return;
+    e.preventDefault(); if (sel === s) close(); else open(s);
+  }, { capture:true, passive:false });
+  window.addEventListener("keydown", function(e){
+    if (box) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); var s = sel; close(); if (s) s.focus(); }
+      else if (e.key === "Tab") close();
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        var all = Array.prototype.slice.call(box.querySelectorAll("button:not([disabled])"));
+        var i = all.indexOf(document.activeElement);
+        i = e.key === "ArrowDown" ? Math.min(all.length - 1, i + 1) : Math.max(0, i - 1);
+        e.preventDefault(); if (all[i]) all[i].focus();
+      }
+      return;
+    }
+    var t = target(e);
+    if (t && (e.key === "Enter" || e.key === " " || e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); open(t); }
+  }, true);
+  window.addEventListener("scroll", function(e){ if (box && !box.contains(e.target)) close(); }, true);
+  window.addEventListener("resize", close);
 })();
 </script>
 </body>
