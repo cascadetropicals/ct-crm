@@ -1150,6 +1150,8 @@ function AccountMenu(p){
 
 
 function TabBar(){
+  var admS = React.useState(!!window.__ctAdmin), isAdm = admS[0], setIsAdm = admS[1];
+  React.useEffect(function(){ if (window.__ctAdmin !== undefined) return; gs("getMyMessages").then(function(d){ window.__ctAdmin = !!(d && d.admin); setIsAdm(window.__ctAdmin); }).catch(function(){}); }, []);
   var nav = window.__ctNav;
   if (!nav) return null;
   var tabs = [
@@ -1158,12 +1160,13 @@ function TabBar(){
     ["visits","Visits","<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>"],
     ["sales","Sales","<path d=\"M4 20V11M10 20V4M16 20v-7M22 20H2\"/>"]
   ];
+  if (isAdm) tabs.push(["admin","Admin","<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>"]);
   return React.createElement(React.Fragment, null,
-    React.createElement("style", null, ".ct-tabs{position:fixed;left:0;top:calc(64px + env(safe-area-inset-top));bottom:0;width:184px;box-sizing:border-box;z-index:40;display:flex;flex-direction:column;gap:4px;padding:12px 10px;background:#EEF0EA;border-right:1px solid #DDE2D8}.ct-tabs button{border:0;background:none;cursor:pointer;text-align:left;font-size:15px;font-weight:600;color:#1C1F1B;padding:11px 12px;border-radius:8px}.ct-tabs button:hover{background:#fff}.ct-tabs button[aria-current=page]{background:#1F3D2E;color:#fff}.ct-tabs svg{display:none}.lp-topbar{box-sizing:border-box;min-height:calc(64px + env(safe-area-inset-top))}@media (min-width:761px){.lp-shell{box-sizing:border-box;padding-left:184px}.lp-topbar{margin-left:-184px}}@media (max-width:760px){:root{--ct-fab:76px}.lp-shell{box-sizing:border-box;padding-bottom:calc(60px + env(safe-area-inset-bottom))}.ct-tabs{top:auto;right:0;width:auto;flex-direction:row;gap:0;padding:0 0 env(safe-area-inset-bottom);background:#fff;border-right:0;border-top:1px solid #DDE2D8;z-index:900}.ct-tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:#5B655C;padding:8px 2px 10px;border-radius:0}.ct-tabs button:hover{background:none}.ct-tabs button[aria-current=page]{background:none;color:#1F3D2E}.ct-tabs svg{display:block;width:22px;height:22px}}.ct-embed .ct-rhead{background:transparent!important;color:#1C1F1B!important;padding:4px 20px 10px!important;max-width:1100px;margin:0 auto}.ct-embed .ct-rhead *{color:#1C1F1B!important}.ct-embed .ct-maphead{display:none}"),
+    React.createElement("style", null, ".ct-tabs{position:fixed;left:0;top:calc(64px + env(safe-area-inset-top));bottom:0;width:184px;box-sizing:border-box;z-index:40;display:flex;flex-direction:column;gap:4px;padding:12px 10px;background:#EEF0EA;border-right:1px solid #DDE2D8}.ct-tabs button{border:0;background:none;cursor:pointer;text-align:left;font-size:15px;font-weight:600;color:#1C1F1B;padding:11px 12px;border-radius:8px}.ct-tabs button:hover{background:#fff}.ct-tabs button[aria-current=page]{background:#1F3D2E;color:#fff}.ct-tabs svg{display:none}.lp-topbar{box-sizing:border-box;min-height:calc(64px + env(safe-area-inset-top))}@media (min-width:761px){.lp-shell{box-sizing:border-box;padding-left:184px}.lp-topbar{margin-left:-184px}}@media (max-width:760px){:root{--ct-fab:76px}.lp-shell{box-sizing:border-box;padding-bottom:calc(60px + env(safe-area-inset-bottom))}.ct-tabs{top:auto;right:0;width:auto;flex-direction:row;gap:0;padding:0 0 env(safe-area-inset-bottom);background:#fff;border-right:0;border-top:1px solid #DDE2D8;z-index:900}.ct-tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:#5B655C;padding:8px 2px 10px;border-radius:0}.ct-tabs button:hover{background:none}.ct-tabs button[aria-current=page]{background:none;color:#1F3D2E}.ct-tabs svg{display:block;width:22px;height:22px}}.ct-embed .ct-rhead{background:transparent!important;color:#1C1F1B!important;padding:4px 20px 10px!important;max-width:1100px;margin:0 auto}.ct-embed .ct-rhead *{color:#1C1F1B!important}.ct-embed .ct-maphead{display:none}@media (max-width:760px){.ct-cl{display:block;text-align:center;line-height:1.15}.ct-cl .ct-slash{display:none}.ct-cl .ct-l{display:block}.ct-ltitle{font-size:17px !important}:has(>.ct-ltitle){gap:6px !important;padding-left:12px !important;padding-right:12px !important}}"),
     React.createElement("nav", { className:"ct-tabs" }, tabs.map(function(t){
       return React.createElement("button", { key:t[0], "aria-current": nav.tab === t[0] ? "page" : undefined, onClick:function(){ nav.go(t[0]); } },
         React.createElement("svg", { viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", strokeWidth:2, strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":true, dangerouslySetInnerHTML:{ __html:t[2] } }),
-        t[1]);
+        t[0] === "customers" ? React.createElement("span", { className:"ct-cl" }, "Customers", React.createElement("span", { className:"ct-slash" }, "/"), React.createElement("span", { className:"ct-l" }, "Leads")) : t[1]);
     })));
 }
 function TopBar(props){ return React.createElement(React.Fragment, null, React.createElement(TopBarHead, props), React.createElement(TabBar, null)); }
@@ -2323,6 +2326,71 @@ function MergePickerModal({ record, onPick, onClose }){
 }
 
 
+function AdminScreen(){
+  var h = React.createElement;
+  var gS = React.useState(null), msgs = gS[0], setMsgs = gS[1];
+  var toS = React.useState(""), mTo = toS[0], setMTo = toS[1];
+  var txS = React.useState(""), mText = txS[0], setMText = txS[1];
+  var frS = React.useState(""), mFrom = frS[0], setMFrom = frS[1];
+  var unS = React.useState(""), mUntil = unS[0], setMUntil = unS[1];
+  var bzS = React.useState(false), mBusy = bzS[0], setMBusy = bzS[1];
+  var ntS = React.useState(""), note = ntS[0], setNote = ntS[1];
+  var axS = React.useState(null), acc = axS[0], setAcc = axS[1];
+  React.useEffect(function(){ gs("getAccessSettings").then(setAcc).catch(function(e){ setAcc({ error: (e && e.message) || "Could not load the access list." }); }); }, []);
+  React.useEffect(function(){ gs("getMyMessages").then(setMsgs).catch(function(){ setMsgs({ list:[], admin:false, reps:[] }); }); }, []);
+  function btn(label, onClick, primary, icon){
+    return h("button", { onClick:onClick, style:{ fontSize:13.5, fontWeight:600, padding:"0 14px", minHeight:38, borderRadius:999, cursor:"pointer", whiteSpace:"nowrap", display:"inline-flex", alignItems:"center", gap:6,
+      border:"1px solid " + (primary ? C.green : C.border), background: primary ? C.green : "#fff", color: primary ? "#fff" : C.text } },
+      icon ? h(icon, { style:{ width:15, height:15 } }) : null, label);
+  }
+  function sendMsg(){
+    if (mBusy) return;
+    setMBusy(true);
+    gs("sendRepMessage", mTo, mText, vFrom, vUntil).then(function(r){
+      setMBusy(false); setMText(""); setNote("Message sent to " + r.to + ". Shows from " + r.from + " to " + r.until + ".");
+      setMFrom(""); setMUntil("");
+      gs("getMyMessages").then(setMsgs);
+    }).catch(function(e){ setMBusy(false); setNote((e && e.message) || "Could not send the message."); });
+  }
+  var composing = true;
+  var durs = [[1, "1 day"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"]];
+  var today = (msgs && msgs.today) || new Date().toISOString().slice(0, 10);
+  var addDays = function(d, n){ var x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  var vFrom = mFrom || today;
+  var vUntil = mUntil && mUntil >= vFrom ? mUntil : addDays(vFrom, 2);
+  var dateBox = function(label, value, min, set){ return h("label", { style:{ flex:"1 1 150px", fontSize:12.5, color:C.muted } }, label, h("input", { type:"date", value:value, min:min, onChange:function(e){ set(e.target.value); }, style:{ display:"block", width:"100%", marginTop:4, fontSize:16, padding:"8px 10px", borderRadius:10, border:"1px solid " + C.border, background:"#fff", color:C.text } })); };
+  var composer = composing ? h("div", { style:{ padding:"16px", marginBottom:16, borderRadius:14, background:"#fff", border:"2px solid " + C.green } },
+    h("div", { style:{ fontSize:16, fontWeight:700, color:C.text, fontFamily:FONT_DISPLAY, marginBottom:10 } }, "Send a message"),
+    h("select", { value:mTo, onChange:function(e){ setMTo(e.target.value); }, style:{ width:"100%", fontSize:16, padding:"11px 10px", borderRadius:10, border:"1px solid " + C.border, background:"#fff", marginBottom:10, minHeight:44 } },
+      h("option", { value:"" }, "Who is it for?"), h("option", { value:"Everyone" }, "Everyone"),
+      ((msgs && msgs.reps) || []).map(function(n){ return h("option", { key:n, value:n }, n); })),
+    h("textarea", { value:mText, maxLength:400, rows:3, onChange:function(e){ setMText(e.target.value); }, placeholder:"For example: Happy birthday, Emily!", style:{ width:"100%", fontSize:16, padding:"10px 12px", borderRadius:10, border:"1px solid " + C.border, marginBottom:10, resize:"vertical" } }),
+    h("div", { style:{ display:"flex", gap:10, flexWrap:"wrap", marginBottom:10 } }, dateBox("Show from", vFrom, today, setMFrom), dateBox("Until", vUntil, vFrom, setMUntil)),
+    h("div", { style:{ fontSize:12.5, color:C.muted, marginBottom:6 } }, "Quick pick"),
+    h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:14 } }, durs.map(function(d){
+      var on = vUntil === addDays(vFrom, d[0] - 1);
+      return h("button", { key:d[0], onClick:function(){ setMUntil(addDays(vFrom, d[0] - 1)); }, style:{ fontSize:13.5, padding:"0 14px", minHeight:38, borderRadius:999, cursor:"pointer", border:"1px solid " + (on ? C.green : C.border), background: on ? C.green : "#fff", color: on ? "#fff" : C.text } }, d[1]);
+    })),
+    h("div", { style:{ display:"flex", gap:8 } }, btn(mBusy ? "Sending..." : "Send", sendMsg, true))) : null;
+  var pill = function(text, on){ return h("span", { style:{ flex:"none", fontSize:12, fontWeight:700, padding:"2px 10px", borderRadius:999, border:"1px solid " + (on ? C.green : C.border), background: on ? C.green : "#fff", color: on ? "#fff" : C.text } }, text); };
+  var accessCard = h("div", { style:{ padding:"16px", marginBottom:16, borderRadius:14, background:"#fff", border:"1px solid " + C.border } },
+    h("div", { style:{ fontSize:16, fontWeight:700, color:C.text, fontFamily:FONT_DISPLAY, marginBottom:4 } }, "Who has access"),
+    h("div", { style:{ fontSize:12.5, color:C.muted, marginBottom:8 } }, "Admins can open this tab and view the app as a rep. To sign in, a person needs the CRM tick and their email on the DD tab."),
+    !acc ? h("div", { style:{ color:C.muted } }, "Loading...") : acc.error ? h("div", { style:{ color:C.red } }, acc.error) :
+    h("div", null, acc.rows.map(function(x){ return h("div", { key:x.email, style:{ display:"flex", alignItems:"center", gap:10, padding:"9px 0", borderTop:"1px solid " + C.borderLight } },
+      h("div", { style:{ flex:1, minWidth:0 } },
+        h("div", { style:{ fontSize:14, fontWeight:600, color:C.text } }, x.name || "(no name)"),
+        h("div", { style:{ fontSize:12.5, color:C.muted, wordBreak:"break-all" } }, x.email),
+        x.onDd ? null : h("div", { style:{ fontSize:12, color:C.red } }, "Not on the DD tab, cannot sign in")),
+      pill(x.admin ? "Admin" : "User", x.admin)); }),
+      h("a", { href:acc.url, target:"_blank", rel:"noopener noreferrer", style:{ display:"inline-block", marginTop:10, fontSize:13.5, fontWeight:600, color:C.greenText } }, "Change in the sheet ↗")));
+  return h("div", { className:"lp-gutter", style:{ flex:1, overflowY:"auto", paddingTop:20, paddingBottom:40, WebkitOverflowScrolling:"touch" } },
+    h("div", { style:{ maxWidth:640 } },
+      h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:"0 0 14px" } }, "Admin"),
+      note ? h("div", { role:"status", style:{ marginBottom:14, padding:"10px 14px", borderRadius:10, background:C.sagePale, color:C.greenText, fontSize:14 } }, note) : null,
+      !msgs ? h("div", { style:{ color:C.muted } }, "Loading...") : (msgs.admin ? h("div", null, composer, accessCard) : h("div", { style:{ color:C.muted } }, "This page is for admins."))));
+}
+
 function TodayHome(p){
   var h = React.createElement;
   var all = p.all || [], myName = p.myName || "";
@@ -2337,12 +2405,6 @@ function TodayHome(p){
   var acS = useState(null), acct = acS[0], setAcct = acS[1];
   useEffect(function(){ gs("getAccount").then(setAcct).catch(function(){}); }, []);
   var gS = useState(null), msgs = gS[0], setMsgs = gS[1];
-  var cS = useState(false), composing = cS[0], setComposing = cS[1];
-  var toS = useState(""), mTo = toS[0], setMTo = toS[1];
-  var txS = useState(""), mText = txS[0], setMText = txS[1];
-  var frS = useState(""), mFrom = frS[0], setMFrom = frS[1];
-  var unS = useState(""), mUntil = unS[0], setMUntil = unS[1];
-  var bzS = useState(false), mBusy = bzS[0], setMBusy = bzS[1];
   useEffect(function(){
     gs("getMyMessages").then(setMsgs).catch(function(){ setMsgs({ list:[], admin:false, reps:[] }); });
   }, []);
@@ -2500,15 +2562,6 @@ function TodayHome(p){
     setMsgs(function(d){ return Object.assign({}, d, { list: d.list.filter(function(x){ return x.id !== m.id; }) }); });
     gs("markMessageRead", m.id, m.fp).catch(function(){});
   }
-  function sendMsg(){
-    if (mBusy) return;
-    setMBusy(true);
-    gs("sendRepMessage", mTo, mText, vFrom, vUntil).then(function(r){
-      setMBusy(false); setComposing(false); setMText(""); setNote("Message sent to " + r.to + ". Shows from " + r.from + " to " + r.until + ".");
-      setMFrom(""); setMUntil("");
-      gs("getMyMessages").then(setMsgs);
-    }).catch(function(e){ setMBusy(false); setNote((e && e.message) || "Could not send the message."); });
-  }
   var msgCards = ((msgs && msgs.list) || []).map(function(m){
     return h("div", { key:"msg" + m.id, role:"status", style:{ display:"flex", gap:12, alignItems:"flex-start", padding:"14px 16px", marginBottom:12, borderRadius:14, background:"#FFF8E8", border:"1px solid #F0DCA8", borderLeft:"5px solid " + C.amber } },
       h("div", { style:{ flex:1, minWidth:0 } },
@@ -2517,25 +2570,6 @@ function TodayHome(p){
       m.canAck ? btn("Thanks", function(){ readMsg(m); }, true) : h("span", { style:{ fontSize:12.5, color:C.muted, whiteSpace:"nowrap" } }, "To " + m.to));
   });
   var isAdminUser = !!(msgs && msgs.admin);
-  var durs = [[1, "1 day"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"]];
-  var today = (msgs && msgs.today) || new Date().toISOString().slice(0, 10);
-  var addDays = function(d, n){ var x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-  var vFrom = mFrom || today;
-  var vUntil = mUntil && mUntil >= vFrom ? mUntil : addDays(vFrom, 2);
-  var dateBox = function(label, value, min, set){ return h("label", { style:{ flex:"1 1 150px", fontSize:12.5, color:C.muted } }, label, h("input", { type:"date", value:value, min:min, onChange:function(e){ set(e.target.value); }, style:{ display:"block", width:"100%", marginTop:4, fontSize:16, padding:"8px 10px", borderRadius:10, border:"1px solid " + C.border, background:"#fff", color:C.text } })); };
-  var composer = composing ? h("div", { style:{ padding:"16px", marginBottom:16, borderRadius:14, background:"#fff", border:"2px solid " + C.green } },
-    h("div", { style:{ fontSize:16, fontWeight:700, color:C.text, fontFamily:FONT_DISPLAY, marginBottom:10 } }, "Send a message"),
-    h("select", { value:mTo, onChange:function(e){ setMTo(e.target.value); }, style:{ width:"100%", fontSize:16, padding:"11px 10px", borderRadius:10, border:"1px solid " + C.border, background:"#fff", marginBottom:10, minHeight:44 } },
-      h("option", { value:"" }, "Who is it for?"), h("option", { value:"Everyone" }, "Everyone"),
-      ((msgs && msgs.reps) || []).map(function(n){ return h("option", { key:n, value:n }, n); })),
-    h("textarea", { value:mText, maxLength:400, rows:3, onChange:function(e){ setMText(e.target.value); }, placeholder:"For example: Happy birthday, Emily!", style:{ width:"100%", fontSize:16, padding:"10px 12px", borderRadius:10, border:"1px solid " + C.border, marginBottom:10, resize:"vertical" } }),
-    h("div", { style:{ display:"flex", gap:10, flexWrap:"wrap", marginBottom:10 } }, dateBox("Show from", vFrom, today, setMFrom), dateBox("Until", vUntil, vFrom, setMUntil)),
-    h("div", { style:{ fontSize:12.5, color:C.muted, marginBottom:6 } }, "Quick pick"),
-    h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:14 } }, durs.map(function(d){
-      var on = vUntil === addDays(vFrom, d[0] - 1);
-      return h("button", { key:d[0], onClick:function(){ setMUntil(addDays(vFrom, d[0] - 1)); }, style:{ fontSize:13.5, padding:"0 14px", minHeight:38, borderRadius:999, cursor:"pointer", border:"1px solid " + (on ? C.green : C.border), background: on ? C.green : "#fff", color: on ? "#fff" : C.text } }, d[1]);
-    })),
-    h("div", { style:{ display:"flex", gap:8 } }, btn(mBusy ? "Sending..." : "Send", sendMsg, true), btn("Cancel", function(){ setComposing(false); }, false))) : null;
   var dateLine = new Date().toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric" });
   return h("div", { className:"lp-gutter", style:{ flex:1, overflowY:"auto", paddingTop:28, paddingBottom:40, WebkitOverflowScrolling:"touch" } },
     h("div", { style:{ maxWidth:1040, margin:"0 auto" } },
@@ -2552,8 +2586,6 @@ function TodayHome(p){
       btn("Add lead", p.onAddLead, true, Plus)),
       h("div", { style:{ fontSize:12, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", marginBottom:8 } }, "All views"),
       h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:22 } }, chips),
-      isAdminUser && !composing ? h("div", { style:{ marginBottom:14 } }, btn("Send message to a rep", function(){ setComposing(true); }, false)) : null,
-      composer,
       msgCards,
       note ? h("div", { role:"status", style:{ marginBottom:14, padding:"10px 14px", borderRadius:10, background:"#E4ECE4", color:"#2E5B44", fontSize:14, fontWeight:600 } }, note) : null,
       h("div", { style:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(320px, 1fr))", gap:20, alignItems:"start" } }, visitCard, callCard),
@@ -4577,7 +4609,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   }
 
   window.__ctNav = {
-    tab: screen === "list" ? "customers" : (screen === "visits" || screen === "sales" ? screen : "home"),
+    tab: screen === "list" ? "customers" : (screen === "visits" || screen === "sales" || screen === "admin" ? screen : "home"),
     go: function(t){
       setQ(""); clearOpenId();
       if (t === "customers") { setFilter("all"); setScreen("list"); } else setScreen(t);
@@ -4612,6 +4644,10 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     React.createElement(Tooltips, null),
     React.createElement(Toast, { msg: toast })
   );
+
+  if (screen === "admin") return React.createElement(Shell, null,
+    React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
+    React.createElement(AdminScreen, null));
 
   if (screen === "visits" || screen === "sales") return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
@@ -4707,7 +4743,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       style:{ paddingTop:12, paddingBottom:12, borderBottom:`1px solid ${C.borderLight}`,
         display:"flex", alignItems:"center", gap:12, flex:"none", flexWrap:"wrap" }
     },
-      React.createElement("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600, color:C.text } }, "Customers"),
+      React.createElement("h1", { className:"ct-ltitle", style:{ fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600, color:C.text } }, "Customers/Leads"),
       React.createElement("div", {
         style:{ marginLeft:"auto", display:"flex", alignItems:"center", gap:8, fontSize:12, color:C.muted }
       },
