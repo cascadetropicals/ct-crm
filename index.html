@@ -107,6 +107,13 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CT CRM">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#1F3D2E;z-index:9999;pointer-events:none}html.ct-home .lp-shell{height:100vh !important}@media (max-width:700px){.ct-sheet-wrap{padding-top:calc(20px + env(safe-area-inset-top)) !important}}</style>
+<script>(function(){if(navigator.standalone!==true)return;var f=function(){if(!document.body)return;var d=document.createElement("div");d.style.cssText="position:fixed;top:0;width:0;height:env(safe-area-inset-top)";document.body.appendChild(d);var h=d.offsetHeight;d.remove();document.documentElement.classList.toggle("ct-home",h>0)};document.addEventListener("DOMContentLoaded",f);window.addEventListener("resize",f)})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&amp;family=IBM&#43;Plex&#43;Sans:wght@400;500;600;700&amp;family=IBM&#43;Plex&#43;Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
 <style>
@@ -1134,7 +1141,7 @@ function AccountMenu(p){
     h("button", { onClick:function(){ setOpen(!open); setMsg(""); }, "aria-label":"Account menu", "aria-expanded":open, title: name ? ("Signed in as " + name) : "Account", style:{ width:40, height:40, borderRadius:"50%", background:C.sage, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, cursor:"pointer", border:"2px solid rgba(255,255,255,.5)" } }, ini),
     open ? h("div", null,
       h("div", { onClick:function(){ setOpen(false); }, style:{ position:"fixed", top:0, left:0, right:0, bottom:0, zIndex:9500 } }),
-      h("div", { role:"menu", style:{ position:"fixed", top:58, right:10, width:270, maxWidth:"calc(100vw - 20px)", maxHeight:"calc(100vh - 80px)", overflowY:"auto", background:"#fff", color:C.text, borderRadius:14, border:"1px solid " + C.border, boxShadow:"0 10px 30px rgba(20,40,30,.22)", zIndex:9501, paddingBottom:6, textAlign:"left" } },
+      h("div", { role:"menu", style:{ position:"fixed", top:"calc(58px + env(safe-area-inset-top))", right:10, width:270, maxWidth:"calc(100vw - 20px)", maxHeight:"calc(100vh - 80px)", overflowY:"auto", background:"#fff", color:C.text, borderRadius:14, border:"1px solid " + C.border, boxShadow:"0 10px 30px rgba(20,40,30,.22)", zIndex:9501, paddingBottom:6, textAlign:"left" } },
         h("div", { style:{ padding:"14px 16px", borderBottom:"1px solid " + C.borderLight } },
           h("div", { style:{ fontSize:16, fontWeight:700 } }, name || "Loading..."),
           h("div", { style:{ fontSize:13, color:C.muted, wordBreak:"break-all", marginTop:2 } }, (acct && acct.email) || "")),
@@ -2807,7 +2814,7 @@ function SalesByMonthMonthStrip({ months, values }){
 
   return React.createElement("div", { style:{ padding:"8px 2px 4px" } },
     React.createElement("div", {
-      style:{ display:"flex", gap:8, padding:"0 8px 4px", fontSize:10, fontWeight:600,
+      className:"ct-colhead", style:{ display:"flex", gap:8, padding:"0 8px 4px", fontSize:10, fontWeight:600,
         color:C.muted, textTransform:"uppercase", letterSpacing:".3px" }
     },
       React.createElement("div", { style:{ flex:"0 0 42px" } }, "Month"),
@@ -2854,7 +2861,7 @@ function SalesByYearStrip({ yearLabels, values }){
   }
   return React.createElement("div", { style:{ padding:"8px 2px 4px" } },
     React.createElement("div", {
-      style:{ display:"flex", gap:8, padding:"0 8px 4px", fontSize:10, fontWeight:600,
+      className:"ct-colhead", style:{ display:"flex", gap:8, padding:"0 8px 4px", fontSize:10, fontWeight:600,
         color:C.muted, textTransform:"uppercase", letterSpacing:".3px" }
     },
       React.createElement("div", { style:{ flex:"0 0 90px" } }, "Year"),
@@ -3007,7 +3014,7 @@ function SbmMoneySortHead({ label, sortKey, pctSortKey, sort, onSort, about }){
     }, label, React.createElement(SortMark, { on:onMain, dir:sort.dir })),
     React.createElement("button", {
       onClick:() => onSort(pctSortKey), title:sbmSortTitle(pctSortKey, sort, label + " % change", about),
-      style:{ display:"flex", alignItems:"center", gap:3, font:"inherit", fontSize:9.5,
+      style:{ display:"flex", alignItems:"center", gap:3, font:"inherit", fontSize:11,
         textTransform:"none", letterSpacing:"normal", justifyContent:"flex-end",
         width:"100%", marginTop:1, color: onPct ? C.greenDark : "#8B968C", fontWeight:600 }
     }, "% change", React.createElement(SortMark, { on:onPct, dir:sort.dir }))
@@ -3648,7 +3655,8 @@ function SalesByMonthReport(){
         React.createElement("div", { className:"sbm-head", style:{ position:"sticky", top:0, zIndex:2, background:"#fff", borderTopLeftRadius:8, borderTopRightRadius:8 } },
         React.createElement(SbmTotalsRow, { rows:filtered, thisMonthLabel:data.thisMonthLabel, filtersActive }),
         React.createElement("div", {
-          style:{ display:"flex", alignItems:"flex-end", gap:12, padding:"8px 14px",
+          className:"ct-colhead",
+          style:{ display:"flex", alignItems:"flex-end", gap:12, padding:"12px 14px",
             fontSize:10.5, fontWeight:600, color:C.muted, textTransform:"uppercase",
             letterSpacing:".3px", borderBottom:`1px solid ${C.borderLight}`, background:C.band }
         },
@@ -5489,9 +5497,9 @@ function ColHead({ label, sortKey, sort, onSort, vals, hidden, nOff, open, setOp
     if (!open) return;
     const away = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     const esc  = e => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", away);
+    document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [open, setOpen]);
 
   const active = nOff > 0;
@@ -5604,9 +5612,9 @@ function PickHead({ label, sortKey, sort, onSort, vals, selected, open, setOpen,
     if (!open) { setQ(""); return; }
     const away = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     const esc  = e => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", away);
+    document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [open, setOpen]);
 
   const sel = selected || [];
@@ -6051,8 +6059,6 @@ function journeyTip_(d, stepId, inferred){
 
 
 function JourneySteps({ d, onSetMilestoneDate, savingStep }){
-  const [editingId, setEditingId] = useState("");
-  const [draft, setDraft] = useState("");
   const rawDone = JOURNEY_STEPS.map(s => journeyDone_(d, s.id));
   
   
@@ -6070,19 +6076,8 @@ function JourneySteps({ d, onSetMilestoneDate, savingStep }){
   const doneFlags = JOURNEY_STEPS.map((s, i) => s.manual ? journeyEffectiveDone_(d, s.id) : rawDone[i]);
   const currentIdx = doneFlags.indexOf(false);
 
-  function openEditor(step){
-    if (editingId === step.id) { setEditingId(""); return; }
-    setEditingId(step.id);
-    setDraft(d[step.field + "Iso"] || isoInDays(0));
-  }
-  function save(step){
-    if (!draft) return;
-    onSetMilestoneDate(step, draft);
-    setEditingId("");
-  }
-  function clear(step){
-    onSetMilestoneDate(step, "");
-    setEditingId("");
+  function openEditor(step, anchor){
+    window.__ctPickDate(anchor, { title: step.label.replace(/\n/g, " "), value: d[step.field + "Iso"] || "", onPick: v => onSetMilestoneDate(step, v) });
   }
 
   return React.createElement("div", {
@@ -6097,12 +6092,11 @@ function JourneySteps({ d, onSetMilestoneDate, savingStep }){
       const fg = done ? (inferred ? C.greenDark : "#fff") : (isCurrent ? "#fff" : C.muted);
       const clickable = !!s.manual;
       const saving = savingStep === s.id;
-      const editing = editingId === s.id;
       
       
       const shortDate = s.manual ? (d[s.field + "Short"] || "") : "";
       const circle = React.createElement(clickable ? "button" : "div", {
-        onClick: clickable && !saving ? () => openEditor(s) : undefined,
+        onClick: clickable && !saving ? e => openEditor(s, e.currentTarget) : undefined,
         title: journeyTip_(d, s.id, inferred),
         className:"lp-journeycircle lp-nogrow",
         style:{ width:28, height:28, borderRadius:"50%", flex:"none",
@@ -6115,7 +6109,7 @@ function JourneySteps({ d, onSetMilestoneDate, savingStep }){
       );
       return React.createElement(React.Fragment, { key:s.id },
         React.createElement("div", {
-          style:{ display:"flex", flexDirection:"column", alignItems:"center", flex:"none", width: editing ? 116 : 70 }
+          style:{ display:"flex", flexDirection:"column", alignItems:"center", flex:"none", width: 70 }
         },
           circle,
           React.createElement("div", {
@@ -6123,42 +6117,11 @@ function JourneySteps({ d, onSetMilestoneDate, savingStep }){
               color: done ? C.greenText : (isCurrent ? C.amberDark : C.muted),
               textAlign:"center", lineHeight:1.25, whiteSpace:"pre-line" }
           }, s.label),
-          (shortDate && !editing) ? React.createElement("div", {
+          shortDate ? React.createElement("div", {
             title: s.id === "welcome" ? `Welcome email sent ${d.welcomeEmail}.` : `Confirmation call done ${d.confirmationCall}.`,
             style:{ marginTop:2, fontSize:10, color:C.muted, textAlign:"center", fontFamily:FONT_MONO }
           }, shortDate) : null,
-          editing ? React.createElement("div", {
-            style:{ display:"flex", flexDirection:"column", alignItems:"center", gap:3, marginTop:5 }
-          },
-            React.createElement("input", {
-              type:"date", value: draft, autoFocus: true,
-              onChange: e => setDraft(e.target.value),
-              title:"Defaults to today — pick a different date if this happened earlier.",
-              onClick: e => { try { if (e.target.showPicker) e.target.showPicker(); } catch (err) {   } },
-              style:{ fontSize:10.5, width:116, padding:"2px 3px", borderRadius:3, cursor:"pointer",
-                border:`1px solid ${C.border}`, outline:"none" }
-            }),
-            React.createElement("div", { style:{ display:"flex", gap:4 } },
-              React.createElement("button", {
-                onClick: () => save(s), disabled: !draft || saving,
-                title:"Save this date.", className:"lp-hover",
-                style:{ fontSize:10, padding:"2px 7px", borderRadius:3, fontWeight:600,
-                  border:`1px solid ${C.greenDark}`, background:C.green, color:"#fff",
-                  opacity: !draft ? .5 : 1 }
-              }, "Save"),
-              done ? React.createElement("button", {
-                onClick: () => clear(s), disabled: saving,
-                title:"Clear the date — unmarks this step.", className:"lp-hover",
-                style:{ fontSize:10, padding:"2px 7px", borderRadius:3,
-                  border:`1px solid ${C.border}`, background:"#fff", color:C.red }
-              }, "Clear") : null,
-              React.createElement("button", {
-                onClick: () => setEditingId(""), title:"Cancel.", className:"lp-hover",
-                style:{ fontSize:10, padding:"2px 7px", borderRadius:3,
-                  border:`1px solid ${C.border}`, background:"#fff", color:C.muted }
-              }, "×")
-            )
-          ) : null
+          null
         ),
         i < JOURNEY_STEPS.length - 1 ? React.createElement("div", {
           className:"lp-journeyline",
@@ -7182,7 +7145,6 @@ title:"Back",
 
   const head = React.createElement("div", {
     style:{ padding:"8px 16px", borderBottom:`1px solid ${C.borderLight}`,
-      paddingTop:"calc(8px + env(safe-area-inset-top))",
       display:"flex", alignItems:"center", gap:12, flex:"none" }
   }, Back);
 
@@ -8355,7 +8317,7 @@ title:"Back",
                     
                     
                     
-                    onClick: e => { try { if (e.target.showPicker) e.target.showPicker(); } catch (err) {   } },
+                    onKeyUp: e => { try {} catch (err) {   } },
                     style:{ fontSize:11, padding:"3px 4px", borderRadius:5, border:`1px solid ${C.border}`,
                       fontFamily:FONT, color:C.text, background:"#fff", width:132, flex:"none", cursor:"pointer" }
                   }),
@@ -8714,7 +8676,7 @@ function SalesMapReport(){
       React.createElement("h2", { style:{ fontFamily:FONT_DISPLAY, fontSize:18, fontWeight:600, margin:"22px 0 8px" } }, "Sales by state"),
       React.createElement("div", { className:"sm-note", style:{ fontSize:12, color:C.muted, margin:"-4px 0 8px" } }, "Click a column heading to sort. $ per 1,000 residents uses the US Census Bureau 2025 state population estimates."),
       React.createElement("table", { className:"sm-table", style:{ width:"100%", borderCollapse:"collapse", background:"#fff", border:"1px solid " + C.border, borderRadius:10, overflow:"hidden", fontSize:13 } },
-        React.createElement("thead", null, React.createElement("tr", { style:{ background:C.band, textAlign:"left" } },
+        React.createElement("thead", null, React.createElement("tr", { className:"ct-colhead", style:{ textAlign:"left" } },
           COLS.map((cc, i) => React.createElement("th", { key:cc[0], onClick:() => setSort(o => ({ k:cc[0], dir: o.k === cc[0] ? -o.dir : (cc[0] === "state" ? 1 : -1) })),
             title:"Sort by " + cc[1], style:{ padding:"8px 12px", fontWeight:600, textAlign: i ? "right" : "left", cursor:"pointer", userSelect:"none" } },
             (phone && cc[0] === "chgAmt" ? "Change" : cc[1]) + (sort.k === cc[0] ? (sort.dir > 0 ? " \u25B2" : " \u25BC") : ""))))),
@@ -8755,7 +8717,7 @@ function VisitsModal({ title, onClose, children, wide, footer }) {
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
-  return ReactDOM.createPortal(React.createElement("div", { className: "ct-sheet-wrap", onClick: onClose, style: { position: "fixed", left: 0, right: 0, top: vv ? vv.t : 0, height: vv ? vv.h : "100%", zIndex: 950, display: "flex", justifyContent: "center", background: "rgba(0,0,0,.45)", fontFamily: FONT, color: C.text } },
+  return ReactDOM.createPortal(React.createElement("div", { className: "ct-sheet-wrap", onClick: onClose, style: { position: "fixed", left: 0, right: 0, top: vv && window.innerHeight - vv.h > 80 ? vv.t : 0, height: vv && window.innerHeight - vv.h > 80 ? vv.h : "100%", zIndex: 950, display: "flex", justifyContent: "center", background: "rgba(0,0,0,.45)", fontFamily: FONT, color: C.text } },
     React.createElement("div", { className: "ct-sheet", role: "dialog", "aria-modal": true, onClick: e => e.stopPropagation(), style: { background: "#fff", boxShadow: "0 20px 25px -5px rgba(0,0,0,.15)", maxWidth: wide ? 560 : 460, width: "100%", maxHeight: "100%", minHeight: 0, display: "flex", flexDirection: "column" } },
       React.createElement("div", { style: { flex: "none", padding: "14px 18px", borderBottom: "1px solid " + C.border, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
         React.createElement("h2", { style: { fontFamily: FONT_DISPLAY, fontSize: 17, fontWeight: 600, minWidth: 0 } }, title),
@@ -8855,7 +8817,7 @@ function VisitsReport() {
       ? smallBtn("Remove?", () => removeVisit(p), { key: "x", style: { padding: "5px 10px", border: "1px solid " + C.red, borderRadius: 6, fontSize: 12.5, fontWeight: 700, color: C.red, background: "#fff" } })
       : smallBtn(txt, () => askSure(p.pid), { key: "x", title: "Remove from the plan" });
     const moreActions = p => h("div", { className: "ct-vmore" },
-      p.lead ? h("a", { href: leadDetailUrl_(p.lead), target: "_blank", rel: "noopener", className: "ct-vlink" }, "Open customer") : null,
+      p.lead ? h("a", { href: leadDetailUrl_(p.lead), target: "_blank", rel: "noopener", className: "ct-vbtn" }, "Open customer") : null,
       topBtn(p, "Top 100 list"),
       p.date < data.today ? null : smallBtn("Move", () => setModal({ t: "move", v: p }), { key: "m" }),
       p.date < data.today ? null : removeBtn(p, "Remove"));
@@ -9695,6 +9657,8 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-newrow{display:flex;justify-content:flex-end;padding:8px 20px 0;flex:none}",
     "@media (max-width:760px){.ct-newwin,.ct-newrow{display:none !important}}",
     ".ct-fbody button.lp-filt{justify-content:center !important}",
+    ".ct-colhead{background:#fff !important;text-transform:none !important;letter-spacing:0 !important;font-size:12px !important;font-weight:600;color:#5B655C;border-bottom:1px solid #D5DACF !important}.ct-colhead th{font-size:12px;font-weight:600;color:#5B655C}",
+    "@media (hover:hover){.ct-colhead svg[style*='opacity: 0.3']{display:none !important}.ct-colhead>div:first-child button+button:not(:has(span)){opacity:0}.ct-colhead>div:first-child:hover button+button,.ct-colhead>div:first-child button+button:focus-visible{opacity:1}}",
     "@media (min-width:701px){.ct-list .lp-tbl{min-width:1000px}.ct-list .lp-tbl col:nth-child(1){width:auto !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(2){width:86px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(3){width:76px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(4){width:80px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(5){width:86px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(6){width:72px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(7){width:92px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(8){width:92px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(9){width:92px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(10){width:90px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(11){width:68px !important;min-width:0 !important}.ct-list .lp-tbl th{padding:10px 8px !important;vertical-align:middle;letter-spacing:0;border-radius:0 !important}.ct-list .lp-tbl th button{text-align:left}.ct-list .lp-tbl td{padding:10px 8px !important;vertical-align:middle !important}.ct-list .lp-tbl td:nth-child(2) span{white-space:normal !important;max-width:100%}.ct-list .lp-tbl td:nth-child(5)>span:last-child{max-width:100% !important;white-space:normal !important;text-align:center;line-height:1.3;border-radius:10px !important}.ct-list .lp-tbl .ct-sale{display:flex !important;flex-direction:column;align-items:flex-start !important;gap:4px !important;white-space:nowrap}.ct-list .lp-tbl .ct-sale>span:first-child{display:flex;flex-direction:column;font-size:14px}.ct-list .lp-tbl .ct-sale>span:first-child>span+span{margin-left:0 !important;font-size:11.5px !important}.ct-list .lp-tbl .ct-sale>span+span[title]{border-radius:8px !important;padding:2px 7px 2px 5px !important;font-size:11px !important;align-items:flex-start !important}.ct-list .lp-tbl .ct-sale>span+span[title] svg{margin-top:2px}.ct-list .lp-tbl .ct-sale .ct-chtx{display:flex;flex-direction:column;line-height:1.3;text-align:left}.ct-list .lp-tbl .ct-sale .ct-sep{display:none}.ct-list .lp-tbl .ct-name{display:block !important}.ct-list .lp-tbl .ct-name>*{vertical-align:middle;margin-right:6px}.ct-list .lp-tbl .ct-name>:not(.ct-nm)+.ct-nm::before{content:\"\\A\";white-space:pre}.ct-list .lp-tbl td:nth-child(6),.ct-list .lp-tbl td:nth-child(7) span{text-wrap:balance;line-height:1.35}.ct-list .lp-tbl .ct-name{font-size:14px !important}.ct-list .lp-tbl .ct-nm{white-space:normal !important;overflow:visible !important;max-width:none !important}}",
     "@media (min-width:701px) and (max-width:1499px){.ct-list .lp-tbl td:nth-child(3)>span:last-child{display:flex !important;flex-wrap:wrap;width:56px;gap:4px !important}}",
     "@media (min-width:1500px){.ct-list .lp-tbl col:nth-child(2){width:104px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(3){width:124px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(4){width:96px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(5){width:104px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(6){width:76px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(7){width:96px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(8){width:112px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(9){width:112px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(10){width:108px !important;min-width:0 !important}.ct-list .lp-tbl col:nth-child(11){width:72px !important;min-width:0 !important}.ct-list .lp-tbl th,.ct-list .lp-tbl td{padding-left:10px !important;padding-right:10px !important}}",
@@ -9735,6 +9699,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-sheet-wrap{box-sizing:border-box;align-items:center;padding:12px}.ct-sheet{border-radius:16px;overflow:hidden}.ct-clear{flex:none;width:34px;height:38px;border:1px solid #DDE1D6;border-radius:6px;background:#fff;color:#6B7368;font-size:20px;line-height:1;cursor:pointer}",
     "@media (max-width:700px){.ct-sheet-wrap{align-items:flex-end;padding:20px 0 0}.ct-sheet{border-radius:16px 16px 0 0;max-width:none !important}.ct-sheet input:not([type=checkbox]),.ct-sheet textarea,.ct-sheet select{font-size:16px !important}.ct-sheet input[type=time],.ct-sheet input[type=date]{-webkit-appearance:none;appearance:none;min-height:40px;background:#fff;text-align:left}.ct-sheet-foot .ct-fbtn{flex:1;min-height:44px}}",
     "@media (max-width:700px){.ct-vempty{gap:8px}.ct-vempty>div{min-width:0}.ct-vempty>div>span:nth-child(2){display:block;margin-left:0 !important}.ct-vempty>button{flex:none;white-space:nowrap}}",
+    ".ct-vmore>a.ct-vbtn,.ct-vmore>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:40px}.ct-vmore>a.ct-vbtn{padding:0 10px;border:1px solid #DDE1D6;border-radius:6px;background:#fff;color:#6B7368;font-size:12.5px;font-weight:500;text-decoration:none}",
     ".ct-vaddm{display:none}",
     ".ct-list .ct-dupf{display:none !important}",
     "@media (min-width:701px){.ct-list .lp-tbl .ct-dup{display:none !important}.ct-list .lp-tbl .ct-dash{display:inline}.ct-list .lp-tbl .ct-name>.ct-dup:first-child+.ct-nm::before,.ct-list .lp-tbl .ct-name>.ct-dup:first-child+.ct-dup+.ct-nm::before{content:none !important}.ct-list .lp-tbl td:nth-child(5),.ct-list .lp-tbl td:nth-child(5) *,.ct-list .lp-tbl td:nth-child(6),.ct-list .lp-tbl td:nth-child(6) *,.ct-list .lp-tbl td:nth-child(7),.ct-list .lp-tbl td:nth-child(7) *{white-space:nowrap !important}.ct-list .lp-tbl td:nth-child(7),.ct-list .lp-tbl td:nth-child(7) *{font-family:inherit !important}.ct-list .lp-tbl td:nth-child(5),.ct-list .lp-tbl td:nth-child(6),.ct-list .lp-tbl td:nth-child(7){padding-left:6px !important;padding-right:4px !important}.ct-list .lp-tbl col:nth-child(2){width:104px !important}.ct-list .lp-tbl col:nth-child(5){width:108px !important}.ct-list .lp-tbl col:nth-child(6){width:80px !important}.ct-list .lp-tbl col:nth-child(7){width:110px !important}}",
@@ -9764,15 +9729,19 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-dp .gr button.s{background:#1F3D2E !important;color:#fff}",
     ".ct-dp .gr button[disabled]{color:#C3C9C1;cursor:default}",
     ".ct-dp .ft{display:flex;justify-content:space-between;margin-top:8px}",
-    ".ct-dp .ft button{color:#1F3D2E;font-weight:600;font-size:13px;padding:6px 10px;border-radius:999px}"
+    ".ct-dp .ft button{color:#1F3D2E;font-weight:600;font-size:13px;padding:6px 10px;border-radius:999px}",
+    ".ct-dp .ttl{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#5B655C;margin:0 0 6px}",
+    ".ct-dp-bg{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;cursor:pointer}",
+    "@media (max-width:700px){.ct-dp-bg{background:rgba(0,0,0,.4)}.ct-dp{left:0 !important;right:0;top:auto !important;bottom:0;width:auto;box-sizing:border-box;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.ct-dp .gr button{height:44px;font-size:16px}.ct-dp .nav{width:44px;height:44px}.ct-dp .ft button{font-size:15px;padding:12px 16px}}"
   ].join("");
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-  var box = null, inp = null, view = null;
+  var box = null, inp = null, view = null, bg = null;
   var coarse = window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
   function iso(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
-  function close(){ if (box) box.remove(); box = null; inp = null; }
+  function close(){ if (box) box.remove(); if (bg) bg.remove(); box = null; bg = null; inp = null; }
   function set(v){
     var i = inp; if (!i) return;
+    if (i.__pick) { var f = i.__pick, old = i.value; close(); if (v !== old) f(v); return; }
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, v);
     i.dispatchEvent(new Event("input", { bubbles:true })); i.dispatchEvent(new Event("change", { bubbles:true }));
     close();
@@ -9780,6 +9749,7 @@ setTimeout(function(){var g=document.getElementById("diag");
   function el(tag, cls, text){ var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (tag === "button") n.type = "button"; return n; }
   function draw(){
     box.textContent = "";
+    if (inp.ctTitle) box.appendChild(el("div", "ttl", inp.ctTitle));
     var hd = el("div", "hd");
     hd.appendChild(el("b", "", view.toLocaleDateString("en-US", { month:"long", year:"numeric" })));
     [[-1, "\u2039", "Previous month"], [1, "\u203A", "Next month"]].forEach(function(n){
@@ -9802,6 +9772,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     var ft = el("div", "ft");
     var c = el("button", "", "Clear"); c.onclick = function(){ set(""); };
     var t = el("button", "", "Today"); t.onclick = function(){ if (!(inp.min && today < inp.min) && !(inp.max && today > inp.max)) set(today); };
+    if (!inp.value) c.style.visibility = "hidden";
     ft.appendChild(c); ft.appendChild(t);
     box.appendChild(hd); box.appendChild(gr); box.appendChild(ft);
   }
@@ -9811,6 +9782,9 @@ setTimeout(function(){var g=document.getElementById("diag");
     var base = i.value || (i.min && i.min > iso(new Date()) ? i.min : iso(new Date()));
     view = new Date(Number(base.slice(0, 4)), Number(base.slice(5, 7)) - 1, 1);
     box = el("div", "ct-dp"); box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Choose a date");
+    bg = el("div", "ct-dp-bg");
+    bg.onclick = function(e){ e.preventDefault(); e.stopPropagation(); close(); };
+    document.body.appendChild(bg);
     document.body.appendChild(box); draw();
     var r = i.getBoundingClientRect(), w = box.offsetWidth, hh = box.offsetHeight;
     var top = r.bottom + 6; if (top + hh > window.innerHeight - 8) top = Math.max(8, r.top - hh - 6);
@@ -9820,12 +9794,13 @@ setTimeout(function(){var g=document.getElementById("diag");
   document.addEventListener("touchstart", function(e){ if (isDate(e.target)) e.target.readOnly = true; }, true);
   document.addEventListener("focusin", function(e){ if (coarse && isDate(e.target)) e.target.readOnly = true; }, true);
   document.addEventListener("click", function(e){ if (isDate(e.target)) { e.preventDefault(); open(e.target); } }, true);
-  document.addEventListener("mousedown", function(e){ if (box && !box.contains(e.target) && e.target !== inp) close(); }, true);
+  window.__ctPickDate = function(anchor, o){ open({ value:o.value || "", min:o.min || "", max:o.max || "", ctTitle:o.title || "", __pick:o.onPick, getBoundingClientRect:function(){ return anchor.getBoundingClientRect(); } }); };
   document.addEventListener("keydown", function(e){
     if (e.key === "Escape" && box) { e.stopPropagation(); close(); }
     else if ((e.key === "Enter" || e.key === " ") && isDate(e.target)) { e.preventDefault(); open(e.target); }
   }, true);
-  window.addEventListener("resize", close);
+  var lastW = window.innerWidth;
+  window.addEventListener("resize", function(){ if (window.innerWidth !== lastW) { lastW = window.innerWidth; close(); } });
   document.addEventListener("scroll", function(e){ if (box && !box.contains(e.target)) close(); }, true);
 })();
 </script>
