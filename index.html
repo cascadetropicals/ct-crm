@@ -2564,11 +2564,9 @@ function TodayHome(p){
     gs("markMessageRead", m.id, m.fp).catch(function(){});
   }
   var msgCards = ((msgs && msgs.list) || []).map(function(m){
-    return h("div", { key:"msg" + m.id, role:"status", style:{ display:"flex", gap:12, alignItems:"flex-start", padding:"14px 16px", marginBottom:12, borderRadius:14, background:"#FFF8E8", border:"1px solid #F0DCA8", borderLeft:"5px solid " + C.amber } },
-      h("div", { style:{ flex:1, minWidth:0 } },
-        h("div", { style:{ fontSize:15.5, lineHeight:1.45, color:C.text, whiteSpace:"pre-wrap", wordBreak:"break-word" } }, m.text),
-        h("div", { style:{ marginTop:6, fontSize:12.5, color:C.muted } }, (m.from ? "From " + m.from : "Message") + (m.sent ? " - " + m.sent : ""))),
-      m.canAck ? btn("Thanks", function(){ readMsg(m); }, true) : h("span", { style:{ fontSize:12.5, color:C.muted, whiteSpace:"nowrap" } }, "To " + m.to));
+    return h("div", { key:"msg" + m.id, role:"status", style:{ display:"flex", gap:12, alignItems:"center", flexWrap:"wrap", marginTop:8, marginBottom:4 } },
+      h("div", { style:{ flex:"1 1 220px", minWidth:0, fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600, lineHeight:1.35, color:C.text, whiteSpace:"pre-wrap", wordBreak:"break-word" } }, m.text),
+      m.canAck ? btn("Thanks", function(){ readMsg(m); }, true) : null);
   });
   var isAdminUser = !!(msgs && msgs.admin);
   var dateLine = new Date().toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric" });
@@ -2576,6 +2574,7 @@ function TodayHome(p){
     h("div", { style:{ maxWidth:1040, margin:"0 auto" } },
       h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0 } }, myName ? (timeGreeting_() + ", " + (acct && acct.admin ? acct.name : first)) : "Cascade Tropicals CRM"),
       acct && acct.admin && acct.viewing !== acct.name ? h("div", { style:{ display:"inline-block", marginTop:6, fontSize:13, fontWeight:700, padding:"4px 12px", borderRadius:999, background:"#F7ECD3", color:"#7A5A16" } }, "Viewing " + acct.viewing + "'s screen") : null,
+      msgCards,
       h("div", { style:{ fontSize:14, color:C.muted, margin:"4px 0 16px" } }, dateLine),
       h("div", { style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:14 } },
       h("div", { style:{ display:"flex", alignItems:"center", gap:10, border:"2px solid " + (term ? C.green : C.border), borderRadius:12, padding:"2px 16px", background:"#fff", flex:"1 1 200px", minWidth:0 } },
@@ -2587,7 +2586,6 @@ function TodayHome(p){
       btn("Add lead", p.onAddLead, true, Plus)),
       h("div", { style:{ fontSize:12, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", marginBottom:8 } }, "All views"),
       h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:22 } }, chips),
-      msgCards,
       note ? h("div", { role:"status", style:{ marginBottom:14, padding:"10px 14px", borderRadius:10, background:"#E4ECE4", color:"#2E5B44", fontSize:14, fontWeight:600 } }, note) : null,
       h("div", { style:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(320px, 1fr))", gap:20, alignItems:"start" } }, visitCard, callCard),
       needRows.length ? h("div", { style:{ marginTop:20 } }, cardShell("Needs you", needRows.length, [], h("div", null, needRows))) : null,
