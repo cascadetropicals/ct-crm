@@ -1134,7 +1134,27 @@ function AccountMenu(p){
         msg ? h("div", { role:"status", style:{ padding:"8px 16px", fontSize:13, color:C.greenText, fontWeight:600 } }, msg) : null)) : null);
 }
 
-function TopBar({ myName, showAllReps, onToggleAllReps, onHome }){
+
+
+function TabBar(){
+  var nav = window.__ctNav;
+  if (!nav) return null;
+  var tabs = [
+    ["home","Home","<path d=\"M3 11l9-8 9 8\"/><path d=\"M5 10v10h14V10\"/>"],
+    ["customers","Customers","<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6\"/><path d=\"M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c1.9 1 3 3 3 5.5\"/>"],
+    ["visits","Visits","<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>"],
+    ["sales","Sales","<path d=\"M4 20V11M10 20V4M16 20v-7M22 20H2\"/>"]
+  ];
+  return React.createElement(React.Fragment, null,
+    React.createElement("style", null, ".ct-tabs{position:fixed;left:0;top:calc(64px + env(safe-area-inset-top));bottom:0;width:184px;box-sizing:border-box;z-index:40;display:flex;flex-direction:column;gap:4px;padding:12px 10px;background:#EEF0EA;border-right:1px solid #DDE2D8}.ct-tabs button{border:0;background:none;cursor:pointer;text-align:left;font-size:15px;font-weight:600;color:#1C1F1B;padding:11px 12px;border-radius:8px}.ct-tabs button:hover{background:#fff}.ct-tabs button[aria-current=page]{background:#1F3D2E;color:#fff}.ct-tabs svg{display:none}.lp-topbar{box-sizing:border-box;min-height:calc(64px + env(safe-area-inset-top))}@media (min-width:761px){.lp-shell{box-sizing:border-box;padding-left:184px}.lp-topbar{margin-left:-184px}}@media (max-width:760px){:root{--ct-fab:76px}.lp-shell{box-sizing:border-box;padding-bottom:calc(60px + env(safe-area-inset-bottom))}.ct-tabs{top:auto;right:0;width:auto;flex-direction:row;gap:0;padding:0 0 env(safe-area-inset-bottom);background:#fff;border-right:0;border-top:1px solid #DDE2D8;z-index:900}.ct-tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:#5B655C;padding:8px 2px 10px;border-radius:0}.ct-tabs button:hover{background:none}.ct-tabs button[aria-current=page]{background:none;color:#1F3D2E}.ct-tabs svg{display:block;width:22px;height:22px}}.ct-embed .ct-rhead{background:transparent!important;color:#1C1F1B!important;padding:4px 20px 10px!important;max-width:1100px;margin:0 auto}.ct-embed .ct-rhead *{color:#1C1F1B!important}.ct-embed .ct-maphead{display:none}"),
+    React.createElement("nav", { className:"ct-tabs" }, tabs.map(function(t){
+      return React.createElement("button", { key:t[0], "aria-current": nav.tab === t[0] ? "page" : undefined, onClick:function(){ nav.go(t[0]); } },
+        React.createElement("svg", { viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", strokeWidth:2, strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":true, dangerouslySetInnerHTML:{ __html:t[2] } }),
+        t[1]);
+    })));
+}
+function TopBar(props){ return React.createElement(React.Fragment, null, React.createElement(TopBarHead, props), React.createElement(TabBar, null)); }
+function TopBarHead({ myName, showAllReps, onToggleAllReps, onHome }){
   const initials = (myName || "?").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
   const brandStyle = { fontFamily:FONT_DISPLAY, fontWeight:600, fontSize:19, letterSpacing:.2,
     color:"#fff", background:"none", border:"none", padding:0, textAlign:"left" };
@@ -2405,7 +2425,7 @@ function TodayHome(p){
       actions ? h("div", { style:{ display:"flex", gap:8, justifyContent:"center", flexWrap:"wrap" } }, actions) : null);
   }
   function stop(fn){ return function(e){ e.stopPropagation(); fn(); }; }
-  var openVisits = function(){ window.open(visitsUrl_(), "_blank"); };
+  var openVisits = function(){ window.__ctNav.go("visits"); };
 
   var picker = adding ? h("div", { style:{ padding:"12px 16px", background:C.band, borderBottom:"1px solid " + C.borderLight } },
     h("div", { style:{ display:"flex", alignItems:"center", gap:8, border:"2px solid " + C.green, borderRadius:10, padding:"2px 12px", background:"#fff" } },
@@ -3419,7 +3439,7 @@ function SalesByMonthReport(){
 
   return React.createElement("div", { style:{ fontFamily:FONT, background:C.bg, minHeight:"100vh" } },
     React.createElement("div", {
-      style:{ background:C.green, color:"#fff", padding:"14px 20px",
+      className:"ct-rhead", style:{ background:C.green, color:"#fff", padding:"14px 20px",
         display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }
     },
       React.createElement(BarChart3, { style:{ width:19, height:19, flex:"none" } }),
@@ -3660,7 +3680,7 @@ function AnnualProjectionReport(){
 
   return React.createElement("div", { style:{ fontFamily:FONT, background:C.bg, minHeight:"100vh" } },
     React.createElement("div", {
-      style:{ background:C.green, color:"#fff", padding:"14px 20px",
+      className:"ct-rhead", style:{ background:C.green, color:"#fff", padding:"14px 20px",
         display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }
     },
       React.createElement(Target, { style:{ width:19, height:19, flex:"none" } }),
@@ -3847,7 +3867,23 @@ function LeadActions(){
   
   
   
-  const [screen, setScreen]   = useState("home");
+  const [screen, setScreen]   = useState(__reportParam === "visits" ? "visits" : (__reportParam && __REPORT_COMPONENTS[__reportParam] ? "sales" : "home"));
+  const [salesView, setSalesView] = useState(__reportParam && __reportParam !== "visits" && __REPORT_COMPONENTS[__reportParam] ? __reportParam : "salesByMonth");
+  
+  useEffect(function(){
+    function onClick(e){
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      if (!a) return;
+      var u; try { u = new URL(a.href, window.location.href); } catch (x) { return; }
+      var r = u.searchParams.get("report"), lead = u.searchParams.get("lead");
+      var nav = window.__ctNav;
+      if (r && __REPORT_COMPONENTS[r]) { e.preventDefault(); setOpenId(null); if (r === "visits") setScreen("visits"); else { setSalesView(r); setScreen("sales"); } }
+      else if (lead && nav && (nav.tab === "sales" || nav.tab === "visits")) { e.preventDefault(); setOpenId(lead); }
+    }
+    document.addEventListener("click", onClick, true);
+    return function(){ document.removeEventListener("click", onClick, true); };
+  }, []);
   const [leadsOnly, setLeadsOnly] = useState(false);
   
   
@@ -4517,6 +4553,14 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
       .catch(() => { patchLead(id, { classification: was }); say("Save failed"); });
   }
 
+  window.__ctNav = {
+    tab: screen === "list" ? "customers" : (screen === "visits" || screen === "sales" ? screen : "home"),
+    go: function(t){
+      setQ(""); clearOpenId();
+      if (t === "customers") { setFilter("all"); setScreen("list"); } else setScreen(t);
+    }
+  };
+
   if (openId) return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
     React.createElement(Detail, {
@@ -4541,6 +4585,20 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
       onClose: () => setMergeConfirm(null)
     }) : null,
     help ? React.createElement(HelpModal, { onClose: () => setHelp(false), statusHelp, links, custMonths, newDays }) : null,
+    React.createElement(Tooltips, null),
+    React.createElement(Toast, { msg: toast })
+  );
+
+  if (screen === "visits" || screen === "sales") return React.createElement(Shell, null,
+    React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
+    screen === "sales" ? React.createElement("div", { style:{ padding:"12px 20px 8px", flex:"none" } },
+      React.createElement("div", { style:{ display:"inline-flex", border:"1px solid " + C.border, borderRadius:10, overflow:"hidden", background:"#fff" } },
+      [["salesByMonth","By month"],["annualProjection","Projection"],["salesMap","Map"]].map(function(v){
+        var on = salesView === v[0];
+        return React.createElement("button", { key:v[0], onClick:function(){ setSalesView(v[0]); }, style:{ fontSize:13.5, fontWeight:600, padding:"0 16px", minHeight:38, border:0, cursor:"pointer", background: on ? C.green : "#fff", color: on ? "#fff" : C.text } }, v[1]);
+      }))) : null,
+    React.createElement("div", { className:"ct-embed", key: screen === "visits" ? "visits" : salesView, style:{ flex:1, minHeight:0, overflow:"auto" } },
+      React.createElement(__REPORT_COMPONENTS[screen === "visits" ? "visits" : salesView])),
     React.createElement(Tooltips, null),
     React.createElement(Toast, { msg: toast })
   );
@@ -8530,7 +8588,7 @@ function SalesMapReport(){
   const COLS = [["state", "State"], ["dollars", "Sales $"], ["share", "% of CT sales"], ["chgAmt", "Change $ vs year before"], ["chgPct", "Change %"], ["perK", "$ per 1,000 residents"], ["customers", "Customers who bought"]];
 
   return React.createElement("div", { style:{ fontFamily:FONT, background:C.bg, minHeight:"100vh", color:C.text } },
-    React.createElement("div", { style:{ background:C.green, color:"#fff", padding:"14px 24px", fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600 } }, "Sales Map"),
+    React.createElement("div", { className:"ct-maphead", style:{ background:C.green, color:"#fff", padding:"14px 24px", fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600 } }, "Sales Map"),
     React.createElement("div", { style:{ maxWidth:1100, margin:"0 auto", padding:"18px 20px 40px" } },
       React.createElement("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:24, fontWeight:600, margin:"0 0 4px" } }, "CT sales by state"),
       React.createElement("div", { style:{ fontSize:13, color:C.muted, marginBottom:14 } },
@@ -8735,7 +8793,7 @@ function VisitsReport() {
       tab === "week" ? weekView : null,
       tab === "follow" ? followView : null,
       tab === "req" ? h(TaskRequests, { tasks, tasksErr, reload: loadTasks, setToast }) : null),
-    busy ? h("div", { style: { position: "fixed", right: 16, bottom: 16, background: C.green, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 13, display: "flex", gap: 8, alignItems: "center" } }, h(Loader2, { className: "lp-spin", style: { width: 14, height: 14 } }), "Saving…") : null,
+    busy ? h("div", { style: { position: "fixed", right: 16, bottom: "var(--ct-fab, 16px)", background: C.green, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 13, display: "flex", gap: 8, alignItems: "center" } }, h(Loader2, { className: "lp-spin", style: { width: 14, height: 14 } }), "Saving…") : null,
     toast ? h("div", { style: { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: 20, background: C.text, color: "#fff", padding: "10px 16px", borderRadius: 8, fontSize: 13.5, maxWidth: "90vw", zIndex: 80 } }, toast) : null,
     modal && modal.t === "add" ? h(VisitAddModal, { data, date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => setModal(null),
       onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); }) }) : null,
@@ -9427,7 +9485,7 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
 })();
 try{window.__perfMark&&window.__perfMark("react-render-called");}catch(e){}
 ReactDOM.createRoot(document.getElementById("root")).render(
-  React.createElement(__REPORT_COMPONENTS[__reportParam] || LeadActions)
+  React.createElement(LeadActions)
 );
 }catch(e){lpShowErr("threw synchronously",e&&e.message,e&&e.stack);throw e;}}
 </script>
