@@ -1096,6 +1096,44 @@ function Tooltips(){
 
 
 
+function AccountMenu(p){
+  var h = React.createElement;
+  var aS = useState(null), acct = aS[0], setAcct = aS[1];
+  var oS = useState(false), open = oS[0], setOpen = oS[1];
+  var mS = useState(""), msg = mS[0], setMsg = mS[1];
+  useEffect(function(){ gs("getAccount").then(setAcct).catch(function(){}); }, []);
+  var name = (acct && acct.name) || p.myName || "";
+  var ini = (name || "?").trim().split(/\s+/).map(function(w){ return w[0]; }).join("").slice(0, 2).toUpperCase();
+  var hosted = !!window.__CTCRM_HOSTED__;
+  function pick(v){
+    setMsg("Switching...");
+    gs("setViewAs", v).then(function(){
+      if (hosted) { window.location.reload(); return; }
+      setMsg("Saved. Reload the page to see it.");
+    }).catch(function(e){ setMsg((e && e.message) || "Could not switch."); });
+  }
+  function row(key, label, on, onClick){
+    return h("button", { key:key, onClick:onClick, className:"lp-hover", style:{ display:"flex", alignItems:"center", justifyContent:"space-between", width:"100%", textAlign:"left", padding:"0 16px", minHeight:44, fontSize:15, color:C.text, fontWeight: on ? 700 : 400, cursor:"pointer" } },
+      h("span", null, label), on ? h("span", { style:{ color:C.greenText } }, "\u2713") : null);
+  }
+  var viewKey = acct && acct.viewing === acct.name ? "me" : (acct && acct.viewing);
+  return h("div", { style:{ position:"relative", flex:"none" } },
+    h("button", { onClick:function(){ setOpen(!open); setMsg(""); }, "aria-label":"Account menu", "aria-expanded":open, title: name ? ("Signed in as " + name) : "Account", style:{ width:40, height:40, borderRadius:"50%", background:C.sage, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, cursor:"pointer", border:"2px solid rgba(255,255,255,.5)" } }, ini),
+    open ? h("div", null,
+      h("div", { onClick:function(){ setOpen(false); }, style:{ position:"fixed", top:0, left:0, right:0, bottom:0, zIndex:9500 } }),
+      h("div", { role:"menu", style:{ position:"fixed", top:58, right:10, width:270, maxWidth:"calc(100vw - 20px)", maxHeight:"calc(100vh - 80px)", overflowY:"auto", background:"#fff", color:C.text, borderRadius:14, border:"1px solid " + C.border, boxShadow:"0 10px 30px rgba(20,40,30,.22)", zIndex:9501, paddingBottom:6, textAlign:"left" } },
+        h("div", { style:{ padding:"14px 16px", borderBottom:"1px solid " + C.borderLight } },
+          h("div", { style:{ fontSize:16, fontWeight:700 } }, name || "Loading..."),
+          h("div", { style:{ fontSize:13, color:C.muted, wordBreak:"break-all", marginTop:2 } }, (acct && acct.email) || "")),
+        acct && acct.admin ? h("div", { style:{ padding:"6px 0", borderBottom:"1px solid " + C.borderLight } },
+          h("div", { style:{ fontSize:11.5, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", padding:"6px 16px" } }, "Viewing as"),
+          row("me", "Me (" + acct.name + ")", viewKey === "me", function(){ pick("me"); }),
+          acct.reps.map(function(n){ return row(n, n, viewKey === n, function(){ pick(n); }); })) : null,
+        hosted && window.ctcrmSignOut ? row("out", "Sign out / switch Google account", false, function(){ window.ctcrmSignOut(); })
+          : h("div", { style:{ padding:"12px 16px", fontSize:13, color:C.muted } }, "To switch account, change the Google account in your browser."),
+        msg ? h("div", { role:"status", style:{ padding:"8px 16px", fontSize:13, color:C.greenText, fontWeight:600 } }, msg) : null)) : null);
+}
+
 function TopBar({ myName, showAllReps, onToggleAllReps, onHome }){
   const initials = (myName || "?").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
   const brandStyle = { fontFamily:FONT_DISPLAY, fontWeight:600, fontSize:19, letterSpacing:.2,
@@ -1131,11 +1169,7 @@ function TopBar({ myName, showAllReps, onToggleAllReps, onHome }){
         style:{ fontSize:11, fontWeight:600, padding:"5px 11px", borderRadius:999, whiteSpace:"nowrap",
           background:"rgba(255,255,255,.12)", color:"#fff", border:"1px solid rgba(255,255,255,.4)", cursor:"pointer" }
       }, "Feedback"),
-      React.createElement("div", {
-        title: myName ? `Signed in as ${myName}` : "Not authorized",
-        style:{ width:32, height:32, borderRadius:"50%", background:C.sage, color:"#fff",
-          display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:600, flex:"none" }
-      }, initials)
+      React.createElement(AccountMenu, { myName: myName })
     )
   );
 }
@@ -2267,6 +2301,8 @@ function TodayHome(p){
   var qS = useState(""), aq = qS[0], setAq = qS[1];
   var bS = useState(false), busy = bS[0], setBusy = bS[1];
   var mS = useState(""), note = mS[0], setNote = mS[1];
+  var acS = useState(null), acct = acS[0], setAcct = acS[1];
+  useEffect(function(){ gs("getAccount").then(setAcct).catch(function(){}); }, []);
   var gS = useState(null), msgs = gS[0], setMsgs = gS[1];
   var cS = useState(false), composing = cS[0], setComposing = cS[1];
   var toS = useState(""), mTo = toS[0], setMTo = toS[1];
@@ -2293,8 +2329,9 @@ function TodayHome(p){
   var calls = useMemo(function(){
     var end = new Date(); end.setHours(23, 59, 59, 999);
     var out = [];
+    var mineAny = all.some(function(l){ return String(l.salesRep || "").toLowerCase().indexOf(first.toLowerCase()) > -1; });
     all.forEach(function(l){
-      if (first && String(l.salesRep || "").toLowerCase().indexOf(first.toLowerCase()) < 0) return;
+      if (first && mineAny && String(l.salesRep || "").toLowerCase().indexOf(first.toLowerCase()) < 0) return;
       var q = quietDays_(l);
       var s12 = num(l.sales12 != null ? l.sales12 : l.sales12Disp);
       var due = l.followUpTs && Number(l.followUpTs) <= end.getTime();
@@ -2436,7 +2473,7 @@ function TodayHome(p){
       h("div", { style:{ flex:1, minWidth:0 } },
         h("div", { style:{ fontSize:15.5, lineHeight:1.45, color:C.text, whiteSpace:"pre-wrap", wordBreak:"break-word" } }, m.text),
         h("div", { style:{ marginTop:6, fontSize:12.5, color:C.muted } }, (m.from ? "From " + m.from : "Message") + (m.sent ? " - " + m.sent : ""))),
-      btn("Thanks", function(){ readMsg(m); }, true));
+      m.canAck ? btn("Thanks", function(){ readMsg(m); }, true) : h("span", { style:{ fontSize:12.5, color:C.muted, whiteSpace:"nowrap" } }, "To " + m.to));
   });
   var isAdminUser = !!(msgs && msgs.admin);
   var durs = [[1, "Today"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"]];
@@ -2455,7 +2492,8 @@ function TodayHome(p){
   var dateLine = new Date().toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric" });
   return h("div", { className:"lp-gutter", style:{ flex:1, overflowY:"auto", paddingTop:28, paddingBottom:40, WebkitOverflowScrolling:"touch" } },
     h("div", { style:{ maxWidth:1040, margin:"0 auto" } },
-      h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0 } }, myName ? (timeGreeting_() + ", " + first) : "Cascade Tropicals CRM"),
+      h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0 } }, myName ? (timeGreeting_() + ", " + (acct && acct.admin ? acct.name : first)) : "Cascade Tropicals CRM"),
+      acct && acct.admin && acct.viewing !== acct.name ? h("div", { style:{ display:"inline-block", marginTop:6, fontSize:13, fontWeight:700, padding:"4px 12px", borderRadius:999, background:"#F7ECD3", color:"#7A5A16" } }, "Viewing " + acct.viewing + "'s screen") : null,
       h("div", { style:{ fontSize:14, color:C.muted, margin:"4px 0 16px" } }, dateLine),
       h("div", { style:{ display:"flex", alignItems:"center", gap:10, border:"2px solid " + (term ? C.green : C.border), borderRadius:12, padding:"2px 16px", background:"#fff", marginBottom:22 } },
         h(Search, { style:{ width:18, height:18, color:C.muted, flex:"none" } }),
