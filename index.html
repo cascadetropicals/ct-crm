@@ -457,7 +457,7 @@ const APPSHEET_URL = "https://www.appsheet.com/start/23aecf5d-aa30-46b2-8bd3-15d
 
 
 const salesByMonthUrl_ = () => {
-  const u = new URL(APP_URL || window.location.href);
+  const u = new URL(ctBase_());
   u.search = "?report=salesByMonth";
   u.hash = "";
   return u.toString();
@@ -466,7 +466,7 @@ const salesByMonthUrl_ = () => {
 
 
 const annualProjectionUrl_ = () => {
-  const u = new URL(APP_URL || window.location.href);
+  const u = new URL(ctBase_());
   u.search = "?report=annualProjection";
   u.hash = "";
   return u.toString();
@@ -475,7 +475,7 @@ const annualProjectionUrl_ = () => {
 
 
 const leadDetailUrl_ = (id) => {
-  const u = new URL(APP_URL || window.location.href);
+  const u = new URL(ctBase_());
   u.search = "?lead=" + encodeURIComponent(id);
   u.hash = "";
   return u.toString();
@@ -536,6 +536,7 @@ const FILTERS = [
   
   
   
+  { id:"call", name:"Call or email", tip:"The same list as Call or email on Home: follow-ups due first, then customers quiet 60+ days with sales in the last 12 months, biggest first." },
   { id:"stale", name:"Quiet",
     tip:"Customers who have ordered, but not in the last 30+ days (under 365), with no follow-up set. After 365 days with no order they move to Winback. Accounts that just crossed 30 days come first." },
   { id:"hot", name:"Hot",  tip:"Accounts marked Hot." },
@@ -643,6 +644,18 @@ function shortStatus(status){
   if (s.indexOf("lead again") > -1) return "Winback";
   if (s.indexOf("active")     > -1) return "Active";
   return String(status || "");
+}
+function callScore_(l){
+  var end = new Date(); end.setHours(23, 59, 59, 999);
+  var s12 = Number(l.sales12 != null ? l.sales12 : String(l.sales12Disp || "").replace(/[^0-9.-]/g, "")) || 0;
+  if (l.followUpTs && Number(l.followUpTs) <= end.getTime()) return 1e9 + s12;
+  var q = quietDays_(l);
+  return q != null && q >= 60 && s12 > 0 ? s12 + q : null;
+}
+function ctBase_(){ var h = window.location.href; return window.__CTCRM_HOSTED__ && h.indexOf("http") === 0 ? h.split("#")[0].split("?")[0] : (APP_URL || h); }
+function ctNewTab_(query){ var u = new URL(ctBase_()); u.search = query; u.hash = ""; window.open(u.toString(), "_blank", "noopener"); }
+function ctNewBtn_(query){
+  return React.createElement("button", { type:"button", className:"ct-newwin lp-hover", title:"Open this screen in a new browser tab", onClick:function(){ ctNewTab_(query); } }, "Open in new tab ↗");
 }
 function quietDays_(l){
   if (!l || l.lastOrderTs === null || l.lastOrderTs === undefined || !isFinite(Number(l.lastOrderTs))) return null;
@@ -2471,7 +2484,7 @@ function TodayHome(p){
         return listRow("c" + i, function(){ p.onOpenLead(id); }, l.company || l.name, l.company || l.name,
           [tag(c.why, c.tone), l.sales12Disp ? (l.sales12Disp + " last 12 mo") : null, [l.city, l.state].filter(Boolean).join(", ") || null], null);
       }));
-  var callCard = cardShell("Call or email", calls.length || null, [], callBody);
+  var callCard = cardShell("Call or email", calls.length || null, [btn("Open as list", function(){ p.onPick("call"); }, false, null)], callBody);
 
   var needRows = [];
   if (p.mergeTotal > 0) needRows.push(listRow("n1", function(){ (p.onOpenMergeReview || p.onMergeReview)(); }, "M", p.mergeTotal + " possible merge" + (p.mergeTotal === 1 ? "" : "s"), ["Lead and customer look like the same business"], null));
@@ -2529,7 +2542,7 @@ function TodayHome(p){
       h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0 } }, myName ? (timeGreeting_() + ", " + (acct && acct.admin ? acct.name : first)) : "Cascade Tropicals CRM"),
       acct && acct.admin && acct.viewing !== acct.name ? h("div", { style:{ display:"inline-block", marginTop:6, fontSize:13, fontWeight:700, padding:"4px 12px", borderRadius:999, background:"#F7ECD3", color:"#7A5A16" } }, "Viewing " + acct.viewing + "'s screen") : null,
       h("div", { style:{ fontSize:14, color:C.muted, margin:"4px 0 16px" } }, dateLine),
-      h("div", { style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:22 } },
+      h("div", { style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:14 } },
       h("div", { style:{ display:"flex", alignItems:"center", gap:10, border:"2px solid " + (term ? C.green : C.border), borderRadius:12, padding:"2px 16px", background:"#fff", flex:"1 1 200px", minWidth:0 } },
         h(Search, { style:{ width:18, height:18, color:C.muted, flex:"none" } }),
         h("input", { value:term, onChange:function(e){ setTerm(e.target.value); },
@@ -2537,14 +2550,14 @@ function TodayHome(p){
           placeholder:"Search company, contact or ID", autoComplete:"off",
           style:{ flex:1, padding:"13px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } })),
       btn("Add lead", p.onAddLead, true, Plus)),
+      h("div", { style:{ fontSize:12, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", marginBottom:8 } }, "All views"),
+      h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:22 } }, chips),
       isAdminUser && !composing ? h("div", { style:{ marginBottom:14 } }, btn("Send message to a rep", function(){ setComposing(true); }, false)) : null,
       composer,
       msgCards,
       note ? h("div", { role:"status", style:{ marginBottom:14, padding:"10px 14px", borderRadius:10, background:"#E4ECE4", color:"#2E5B44", fontSize:14, fontWeight:600 } }, note) : null,
       h("div", { style:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(320px, 1fr))", gap:20, alignItems:"start" } }, visitCard, callCard),
       needRows.length ? h("div", { style:{ marginTop:20 } }, cardShell("Needs you", needRows.length, [], h("div", null, needRows))) : null,
-      h("div", { style:{ marginTop:26, fontSize:12, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", marginBottom:8 } }, "All views"),
-      h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap" } }, chips),
       h("div", { style:{ marginTop:26, display:"flex", gap:8, flexWrap:"wrap" } },
         btn("Refresh data", p.onRefresh, false, null), btn("How this works", p.onHelp, false, HelpCircle),
         btn("Back to classic Home", p.onClassic, false, null))));
@@ -3870,11 +3883,11 @@ function LeadActions(){
   const [rep, setRep]         = useState("");
   const [classes, setClasses] = useState(["Hot","Warm","Cold"]);
   const [q, setQ]             = useState("");
-  const [filter, setFilter]   = useState("all");
+  const [filter, setFilter]   = useState(ctcrmParam_("view") === "customers" ? (ctcrmParam_("list") || "all") : "all");
   
   
   
-  const [screen, setScreen]   = useState(__reportParam === "visits" ? "visits" : (__reportParam && __REPORT_COMPONENTS[__reportParam] ? "sales" : "home"));
+  const [screen, setScreen]   = useState(ctcrmParam_("view") === "customers" ? "list" : (__reportParam === "visits" ? "visits" : (__reportParam && __REPORT_COMPONENTS[__reportParam] ? "sales" : "home")));
   const [salesView, setSalesView] = useState(__reportParam && __reportParam !== "visits" && __REPORT_COMPONENTS[__reportParam] ? __reportParam : "salesByMonth");
   
   useEffect(function(){
@@ -3912,7 +3925,7 @@ function LeadActions(){
   
   
   const [showFilt, setShowFilt] = useState(false);
-useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt); } catch (e) {} return function(){ try { document.body.classList.remove("lp-fo"); } catch (e) {} }; }, [showFilt]);
+useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt(false); }; try { document.body.classList.toggle("lp-fo", !!showFilt); if (showFilt) document.addEventListener("keydown", esc); } catch (e) {} return function(){ try { document.body.classList.remove("lp-fo"); document.removeEventListener("keydown", esc); } catch (e) {} }; }, [showFilt]);
   const [pick, setPick] = useState({ state:[], tz:"", ship:"", region:"", code:[] });
   const [menu, setMenu]       = useState("");
 
@@ -4349,6 +4362,7 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
       newCustomers: visibleAll.filter(isNewCustomer).length,
       winback: visibleAll.filter(isWinback).length,
       stale: visibleAll.filter(isStale).length,
+      call: visibleAll.filter(l => callScore_(l) != null).length,
       hot: visibleAll.filter(l => String(l.classification).toLowerCase() === "hot").length,
       warm: visibleAll.filter(l => String(l.classification).toLowerCase() === "warm").length,
       cold: visibleAll.filter(l => String(l.classification).toLowerCase() === "cold").length
@@ -4371,6 +4385,7 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
     
     if (filter === "stale") return sortLeads(visibleAll.filter(isStale), "lastOrder", "desc");
     if (filter === "new") return visibleAll.filter(isNewLead);
+    if (filter === "call") return visibleAll.filter(l => callScore_(l) != null).sort((a, b) => callScore_(b) - callScore_(a));
     
     
     
@@ -4570,6 +4585,7 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
 
   if (openId) return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
+    React.createElement("div", { className:"ct-newrow" }, ctNewBtn_("?lead=" + encodeURIComponent(openId))),
     React.createElement(Detail, {
       key: openId + ":" + detailVer,
       id: openId, ship: openShip, classes, say, myName, salesReps, sources,
@@ -4598,12 +4614,14 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
 
   if (screen === "visits" || screen === "sales") return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
-    screen === "sales" ? React.createElement("div", { style:{ padding:"12px 20px 8px", flex:"none" } },
+    React.createElement("div", { style:{ padding:"12px 20px 8px", flex:"none", display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" } },
+    screen === "sales" ? React.createElement("div", null,
       React.createElement("div", { style:{ display:"inline-flex", border:"1px solid " + C.border, borderRadius:10, overflow:"hidden", background:"#fff" } },
       [["salesByMonth","By month"],["annualProjection","Projection"],["salesMap","Map"]].map(function(v){
         var on = salesView === v[0];
         return React.createElement("button", { key:v[0], onClick:function(){ setSalesView(v[0]); }, style:{ fontSize:13.5, fontWeight:600, padding:"0 16px", minHeight:38, border:0, cursor:"pointer", background: on ? C.green : "#fff", color: on ? "#fff" : C.text } }, v[1]);
       }))) : null,
+    ctNewBtn_("?report=" + (screen === "visits" ? "visits" : salesView))),
     React.createElement("div", { className:"ct-embed", key: screen === "visits" ? "visits" : salesView, style:{ flex:1, minHeight:0, overflow:"auto" } },
       React.createElement(__REPORT_COMPONENTS[screen === "visits" ? "visits" : salesView])),
     React.createElement(Tooltips, null),
@@ -4725,6 +4743,7 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
         className:"lp-hover lp-hid2",
         style:{ padding:"4px 8px", border:`1px solid ${C.border}`, borderRadius:4 }
       }, React.createElement(RefreshCw, { className:(status !== "ok" ? "lp-spin" : ""), style:{ width:14, height:14 } })),
+      ctNewBtn_("?view=customers&list=" + encodeURIComponent(filter)),
       React.createElement(CtMore, { links:links, onHelp:function(){ setHelp(true); } })
     ),
 
@@ -4784,8 +4803,23 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
       ),
       React.createElement("button", { type:"button", className:"lp-filtbtn lp-hover", onClick:() => setShowFilt(v => !v),
         style:{ padding:"6px 12px", fontSize:13, border:`1px solid ${C.border}`, borderRadius:4, color:C.greenDark, background:"#fff", alignItems:"center", gap:6, whiteSpace:"nowrap" } },
-        showFilt ? "Close filters" : "Filters"),
-      React.createElement("div", {
+        (n => n ? "Filters (" + n + ")" : "Filters")([onlySource, onlySalesRep, leadsOnly, pick.tz, pick.state.length, pick.ship, pick.region, pick.code.length, filter !== "all" && (window.innerWidth <= 600 || ["due","winback","quiet","stale","hot","Hot"].indexOf(filter) < 0)].filter(Boolean).length)),
+      
+    ),
+
+    showFilt ? React.createElement("div", { className:"ct-fbg", onClick:e => { if (e.target === e.currentTarget) { setShowFilt(false); setMenu(""); } } },
+      React.createElement("aside", { className:"ct-fpanel lp-filtopen", role:"dialog", "aria-label":"Filters" },
+        React.createElement("div", { className:"ct-fhd" },
+          React.createElement("b", null, "Filters"),
+          React.createElement("button", { type:"button", onClick:() => { setShowFilt(false); setMenu(""); } }, "\u2715 Close")),
+        React.createElement("div", { className:"ct-fbody" },
+          React.createElement("div", { className:"ct-fchips" },
+            FILTERS.map(f => React.createElement("button", {
+              key:f.id, type:"button", title:f.tip,
+              className:(["all","due","winback","quiet","stale","hot","Hot"].indexOf(f.id) > -1 ? "ct-fmain" : "") + (filter === f.id ? " on" : ""),
+              onClick:() => pickFilter(f.id)
+            }, f.name, typeof tabCounts[f.id] === "number" ? React.createElement("span", null, tabCounts[f.id]) : null))),
+          React.createElement("div", {
         className:"lp-filt", style:{ display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
       },
         React.createElement("span", { style:{ fontSize:12, color:C.muted },
@@ -4887,10 +4921,8 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
           color: leadsOnly ? C.greenDark : "#5B655C",
           background: leadsOnly ? "#E4ECE4" : "#fff",
           display:"flex", alignItems:"center", justifyContent:"center" }
-      }, leadsOnly ? "Active customers hidden" : "Active customers shown")
-    ),
-
-    React.createElement("div", {
+      }, leadsOnly ? "Active customers hidden" : "Active customers shown"),
+          React.createElement("div", {
       className:"lp-gutter lp-hid ct-onb",
       style:{ paddingTop:8, paddingBottom:8, borderBottom:`1px solid ${C.borderLight}`,
         display:"flex", alignItems:"center", gap:8, flex:"none", flexWrap:"wrap" }
@@ -4994,7 +5026,12 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
           );
         })
       ) : null
-    ),
+    )
+        ),
+        React.createElement("div", { className:"ct-fft" },
+          React.createElement("button", { type:"button", onClick:() => { setShowFilt(false); setMenu(""); } }, "Show " + rows.length + " customers"))
+      )
+    ) : null,
 
     React.createElement("div", { className:"lp-gutter", ref: listScrollRef, onScroll: onListScroll,
       style:{ flex:1, overflowY:"auto", paddingBottom:"env(safe-area-inset-bottom)" } },
@@ -8630,9 +8667,9 @@ function SalesMapReport(){
 }
 
  
-const salesMapUrl_ = () => { const u = new URL(APP_URL || window.location.href); u.search = "?report=salesMap"; u.hash = ""; return u.toString(); };
+const salesMapUrl_ = () => { const u = new URL(ctBase_()); u.search = "?report=salesMap"; u.hash = ""; return u.toString(); };
  
-const visitsUrl_ = () => { const u = new URL(APP_URL || window.location.href); u.search = "?report=visits"; u.hash = ""; return u.toString(); };
+const visitsUrl_ = () => { const u = new URL(ctBase_()); u.search = "?report=visits"; u.hash = ""; return u.toString(); };
 const vIso_ = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const vParse_ = s => { const p = String(s).split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12, 0, 0); };
 const vAdd_ = (s, n) => { const d = vParse_(s); d.setDate(d.getDate() + n); return vIso_(d); };
@@ -9492,21 +9529,50 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".lp-filtopen .lp-filt{display:flex !important}",
     ".ct-onb{display:none !important}",
     "body.lp-fo .ct-onb{display:flex !important}",
-    "body:not(.lp-fo) .ct-v2{display:none !important}",
+    ".ct-v2{display:none !important}",
     ".ct-more{position:relative}",
     ".ct-more summary{list-style:none;cursor:pointer;border:1px solid #DDE2D8;background:#fff;border-radius:999px;padding:4px 14px;font-size:18px;line-height:22px;color:#1C1F1B}",
     ".ct-more summary::-webkit-details-marker{display:none}",
     ".ct-more>div{position:absolute;right:0;top:calc(100% + 6px);z-index:60;background:#fff;border:1px solid #DDE2D8;border-radius:12px;padding:6px;min-width:200px;box-shadow:0 8px 24px rgba(20,40,30,.14)}",
     ".ct-more a,.ct-more button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;border-radius:8px;font-size:14px;color:#1C1F1B;cursor:pointer;text-decoration:none}",
     ".ct-more a:hover,.ct-more button:hover{background:#EEF0EA}",
+    ".ct-fbg{position:fixed;inset:0;z-index:9000;background:rgba(20,30,24,.35);display:flex;justify-content:flex-end}",
+    ".ct-fpanel{width:360px;max-width:100%;height:100%;background:#fff;display:flex;flex-direction:column;box-shadow:-10px 0 32px rgba(20,40,30,.18)}",
+    ".ct-fhd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #DDE2D8}",
+    ".ct-fhd b{flex:1;font-family:Fraunces,Georgia,serif;font-size:19px;font-weight:600}",
+    ".ct-fhd button{border:1px solid #DDE2D8;background:#fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;cursor:pointer}",
+    ".ct-fbody{flex:1;overflow-y:auto;padding:14px 18px;display:flex;flex-direction:column;gap:12px}",
+    ".ct-fbody>*{flex:none}",
+    ".ct-fbody .lp-filt{justify-content:space-between}",
+    ".ct-fbody select{min-width:200px}",
+    ".ct-fbody .ct-onb,.ct-fbody .lp-mobfilt{padding-left:0 !important;padding-right:0 !important;border-bottom:0 !important}",
+    ".ct-fchips{display:flex;flex-wrap:wrap;gap:6px}",
+    ".ct-fchips button{border:1px solid #DDE2D8;background:#fff;color:#5B655C;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;display:flex;gap:6px;align-items:center}",
+    ".ct-fchips button.on{background:#1F3D2E;border-color:#1F3D2E;color:#fff}",
+    ".ct-fchips span{font-size:11px;opacity:.75}",
+    "@media (min-width:601px){.ct-fchips button.ct-fmain{display:none}}",
+    "@media (max-width:600px){body.lp-fo .lp-tabs.lp-hid{display:none !important}}",
+    "@media (min-width:701px){.ct-list .ct-temp{display:none}}",
+    ".ct-fft{padding:12px 18px;border-top:1px solid #DDE2D8}",
+    ".ct-fft button{width:100%;border:0;border-radius:999px;background:#1F3D2E;color:#fff;font-size:15px;font-weight:600;padding:11px;cursor:pointer}",
+    "body.lp-fo [style*=--ct-fab]{display:none !important}",
+    ".ct-fbody .lp-filt>div{flex:1;justify-content:space-between}",
+    ".ct-fbody .lp-filt>div>button{min-width:200px;justify-content:space-between}",
+    ".ct-fbody>div[style*=contents]{display:flex !important;justify-content:space-between;align-items:center}",
+    ".ct-fbody .lp-mobfilt>div{margin-left:0 !important;flex:1}",
+    ".ct-fbody .lp-mobfilt select{width:100%}",
+    ".ct-newwin{border:1px solid #DDE2D8;background:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;color:#1F3D2E;cursor:pointer;white-space:nowrap;margin-left:auto}",
+    ".lp-head .ct-newwin{margin-left:0}",
+    ".ct-newrow{display:flex;justify-content:flex-end;padding:8px 20px 0;flex:none}",
+    "@media (max-width:760px){.ct-newwin,.ct-newrow{display:none !important}}",
     ".ct-temp,.ct-next{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap;background:#EEF0EA;color:#5B655C}",
     ".ct-temp-hot{background:#F5E1DC;color:#8A2C1C}",
     ".ct-temp-warm{background:#F7ECD3;color:#6E5210}",
-    ".ct-list colgroup{display:none}",
-    ".ct-list .lp-tbl :is(th,td):nth-child(n+3):nth-child(-n+6),.ct-list .lp-tbl :is(th,td):nth-child(n+9):nth-child(-n+10){display:none !important}",
-    ".ct-list td:nth-child(11) a{display:none !important}",
+    "@media (max-width:700px){.ct-list colgroup{display:none}}",
+    "@media (max-width:700px){.ct-list .lp-tbl :is(th,td):nth-child(n+3):nth-child(-n+6),.ct-list .lp-tbl :is(th,td):nth-child(n+9):nth-child(-n+10){display:none !important}}",
+    "@media (max-width:700px){.ct-list td:nth-child(11) a{display:none !important}}",
     ".ct-list td:first-child [title^='Quiet \u2014']{display:none !important}",
-    "@media (min-width:901px){.ct-list th:nth-child(1){width:38%}.ct-list th:nth-child(2){width:24%}.ct-list th:nth-child(7){width:13%}.ct-list th:nth-child(8){width:18%}.ct-list th:nth-child(11){width:7%}.ct-list .lp-tbl td{vertical-align:middle}}",
+    "@media (min-width:701px){.ct-list .lp-tbl td{vertical-align:middle}}",
     "@media (max-width:900px){.ct-list td:nth-child(11){display:none !important}}",
     "@media (max-width:900px){.ct-list .lp-tbl td.lp-cell{display:inline-block;margin:8px 22px 0 0}}",
     "input[type=date]::-webkit-calendar-picker-indicator{display:none !important}",
