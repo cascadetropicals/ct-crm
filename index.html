@@ -2453,9 +2453,16 @@ function TodayHome(p){
       [tag(done ? "Visited" : (x.follow ? "Follow-up" : "Planned"), done ? "green" : "amber")],
       done ? null : btn("Log visit", stop(openVisits), true));
   });
-  var visitCard = cardShell("Today", vd && !verr ? visits.length : null,
+  var soon = (vd && vd.plan) ? vd.plan.filter(function(x){ return String(x.rep || "").toLowerCase() === repKey.toLowerCase() && x.date > vd.today && x.status !== "Visited"; })
+    .sort(function(a, b){ return String(a.date).localeCompare(String(b.date)) || (a.order || 0) - (b.order || 0); }).slice(0, 2) : [];
+  if (vd && !verr && !visits.length && !adding && soon.length) visitBody = h("div", { style:{ padding:"12px 16px", fontSize:13.5, color:C.muted } }, "Nothing planned today.");
+  var soonRows = soon.map(function(x, i){
+    var day = new Date(x.date + "T12:00:00").toLocaleDateString("en-US", { weekday:"short", month:"short", day:"numeric" });
+    return listRow("s" + i, x.lead ? function(){ p.onOpenLead(x.lead); } : null, x.cust, x.cust, [day], null);
+  });
+  var visitCard = cardShell("Visits", null,
     [btn("Add visit", function(){ setAdding(!adding); }, false, Plus), btn("All visits", openVisits, false, CalendarDays)],
-    h("div", null, picker, visitBody));
+    h("div", null, picker, visitBody, soonRows));
 
   var callBody = !calls.length
     ? empty("Nobody is overdue. Nice.")
@@ -4681,26 +4688,11 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
       style:{ paddingTop:12, paddingBottom:12, borderBottom:`1px solid ${C.borderLight}`,
         display:"flex", alignItems:"center", gap:12, flex:"none", flexWrap:"wrap" }
     },
-      React.createElement("button", {
-        onClick: goHome,
-        title:"Back to the home screen.",
-        className:"lp-hover",
-        style:{ padding:"6px 10px", border:`1px solid ${C.border}`, borderRadius:4, fontSize:13,
-          color:"#5B655C", display:"flex", alignItems:"center", gap:5, whiteSpace:"nowrap", flex:"none" }
-      }, React.createElement(ChevronLeft, { style:{ width:15, height:15 } }),
-         React.createElement("span", { className:"lp-linklab" }, "Home")),
       React.createElement("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600, color:C.text } }, "Customers"),
       React.createElement("div", {
         style:{ marginLeft:"auto", display:"flex", alignItems:"center", gap:8, fontSize:12, color:C.muted }
       },
-        React.createElement("span", null,
-          rows.length, " record", rows.length === 1 ? "" : "s",
-          links.leadsTab ? ` from ${links.leadsTab}` : "",
-          hiddenCount ? ` · ${hiddenCount} hidden by column filters` : "",
-          tabCounts.dueNow ? ` · ${tabCounts.dueNow} due` : "",
-          (status === "reloading" || status === "cached") ? " · refreshing…" : "",
-          errMsg ? React.createElement("span", { style:{ color:C.red } }, " · ", errMsg) : null
-        ),
+        errMsg ? React.createElement("span", { style:{ color:C.red } }, errMsg) : null,
         React.createElement("span", {
           title:"Signed in as this account — verified against the DD tab, not something you can change here.",
           style:{ display:"flex", alignItems:"center", gap:5, fontSize:11, padding:"2px 9px",
@@ -4733,38 +4725,7 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
         className:"lp-hover lp-hid2",
         style:{ padding:"4px 8px", border:`1px solid ${C.border}`, borderRadius:4 }
       }, React.createElement(RefreshCw, { className:(status !== "ok" ? "lp-spin" : ""), style:{ width:14, height:14 } })),
-      React.createElement("a", { href: visitsUrl_(), target:"_blank", rel:"noopener", title:"Plan your visits, log them, follow-ups and task requests.", className:"lp-hover lp-hid2", style:{ padding:"4px 10px", border:`1px solid ${C.green}`, borderRadius:4, fontSize:12, fontWeight:600, color:C.green, display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" } }, "Visits"),
-          React.createElement("a", {
-        href: APPSHEET_URL, target:"_blank", rel:"noopener",
-        title:"Open the sales rep app.",
-        className:"lp-hover lp-hid2",
-        style:{ padding:"4px 10px", border:`1px solid ${C.border}`, borderRadius:4, fontSize:12,
-          color:"#5B655C", display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
-      }, React.createElement(ExternalLink, { style:{ width:14, height:14 } }),
-         React.createElement("span", { className:"lp-linklab" }, "Open sales rep app")),
-      links.leads ? React.createElement("a", {
-        href: links.leads, target:"_blank", rel:"noopener",
-        title:`Open the ${links.leadsTab} tab.`,
-        className:"lp-hover lp-hid2",
-        style:{ padding:"4px 10px", border:`1px solid ${C.border}`, borderRadius:4, fontSize:12,
-          color:"#5B655C", display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
-      }, React.createElement(ExternalLink, { style:{ width:14, height:14 } }),
-         React.createElement("span", { className:"lp-linklab" }, "Data source")) : null,
-      links.notes ? React.createElement("a", {
-        href: links.notes, target:"_blank", rel:"noopener",
-        title:`Open the ${links.notesTab} tab.`,
-        className:"lp-hover lp-hid2",
-        style:{ padding:"4px 10px", border:`1px solid ${C.border}`, borderRadius:4, fontSize:12,
-          color:"#5B655C", display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
-      }, React.createElement(ExternalLink, { style:{ width:14, height:14 } }),
-         React.createElement("span", { className:"lp-linklab" }, "Notes log")) : null,
-      React.createElement("button", {
-        className:"lp-hid2", onClick: () => setHelp(true),
-        title:"How this queue works.",
-        style:{ padding:"4px 10px", border:`1px solid ${C.greenDark}`, borderRadius:4, fontSize:12,
-          color:"#fff", background:C.green, display:"flex", alignItems:"center", gap:6 }
-      }, React.createElement(HelpCircle, { style:{ width:14, height:14 } }),
-         React.createElement("span", { className:"lp-linklab" }, "How this works"))
+      React.createElement(CtMore, { links:links, onHelp:function(){ setHelp(true); } })
     ),
 
     React.createElement("div", {
@@ -4797,6 +4758,7 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
           const n  = tabCounts[f.id];
           const showDueDot = f.id === "due" && tabCounts.dueNow > 0;
           return React.createElement("button", {
+            className: (on || ["all","due","winback","quiet","stale","hot","Hot"].indexOf(f.id) > -1) ? "" : "ct-v2",
             key:f.id, onClick:() => pickFilter(f.id),
             title: showDueDot ? `${f.tip} ${tabCounts.dueNow} overdue or due today.` : f.tip,
             style:{ position:"relative", padding:"6px 13px", fontSize:13, fontWeight:on ? 500 : 400,
@@ -4822,7 +4784,7 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
       ),
       React.createElement("button", { type:"button", className:"lp-filtbtn lp-hover", onClick:() => setShowFilt(v => !v),
         style:{ padding:"6px 12px", fontSize:13, border:`1px solid ${C.border}`, borderRadius:4, color:C.greenDark, background:"#fff", alignItems:"center", gap:6, whiteSpace:"nowrap" } },
-        showFilt ? "Hide views & filters" : "Views & filters"),
+        showFilt ? "Close filters" : "Filters"),
       React.createElement("div", {
         className:"lp-filt", style:{ display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
       },
@@ -4929,7 +4891,7 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
     ),
 
     React.createElement("div", {
-      className:"lp-gutter lp-hid",
+      className:"lp-gutter lp-hid ct-onb",
       style:{ paddingTop:8, paddingBottom:8, borderBottom:`1px solid ${C.borderLight}`,
         display:"flex", alignItems:"center", gap:8, flex:"none", flexWrap:"wrap" }
     },
@@ -5045,7 +5007,7 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
       : (!rows.length && !hiddenCount)
         ? React.createElement("div", { style:{ padding:40, textAlign:"center", fontSize:13, color:C.muted } },
             q ? "No matches." : "Nothing here.")
-      : React.createElement("div", { className:"lp-tbl-card" },
+      : React.createElement("div", { className:"lp-tbl-card ct-list" },
           React.createElement("table", { className:"lp-tbl" },
           
           
@@ -5101,7 +5063,7 @@ useEffect(function(){ try { document.body.classList.toggle("lp-fo", !!showFilt);
               search:true
             }),
             React.createElement(PickHead, {
-              label:"Follow-up", sortKey:"followUp", sort, onSort:clickSort,
+              label:"Next step", sortKey:"followUp", sort, onSort:clickSort,
               vals:colVals.followUp, selected:colPick.followUp, onChange:setColFor("followUp"),
               open: menu === "c-followUp", setOpen: v => setMenu(v ? "c-followUp" : ""),
               tip:"Filter by when the next follow-up is: overdue, today, next 7 days, or specific months. Also: recurring only.",
@@ -5638,6 +5600,20 @@ function PickHead({ label, sortKey, sort, onSort, vals, selected, open, setOpen,
  
 
 
+function ctNext_(l){
+  var q = quietDays_(l), s = effStatus_(l);
+  if (q != null && q >= 60 && l.sales12Disp) return React.createElement("span", { className:"ct-next ct-temp-warm" }, "Quiet " + q + " days");
+  if (s) return React.createElement(Chip, { s:statusStyle(s), title:statusTip(s) }, shortStatus(s));
+  return React.createElement("span", { style:{ color:C.muted } }, "\u2014");
+}
+function CtMore(p){
+  var e = React.createElement, links = p.links || {};
+  function shut(ev){ var d = ev.currentTarget.closest("details"); if (d) d.open = false; }
+  function link(href, text){ return href ? e("a", { href:href, target:"_blank", rel:"noopener", onClick:shut }, text) : null; }
+  return e("details", { className:"ct-more" }, e("summary", { "aria-label":"More" }, "\u22EF"),
+    e("div", null, link(APPSHEET_URL, "Open sales rep app"), link(links.leads, "Data source"), link(links.notes, "Notes log"),
+      e("button", { type:"button", onClick:function(ev){ shut(ev); p.onHelp(); } }, "How this works")));
+}
 const LeadRow = React.memo(LeadRowInner);
 function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, staleDays, newDays, assignReps, onAssign }){
   const hintTimer = useRef(null);
@@ -5680,7 +5656,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
           display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" }
       },
         
-        (l.reason && !(l.reason === "Working" && !l.notInErp)) ? React.createElement(Chip, { s:rs, title:REASON_TIP[rk] || "" }, (rk === "winback" ? "Winback" : l.reason)) : null,
+        (l.reason && l.reason !== "Untouched" && !(l.reason === "Working" && !l.notInErp)) ? React.createElement(Chip, { s:rs, title:REASON_TIP[rk] || "" }, (rk === "winback" ? "Winback" : l.reason)) : null,
         
         
         
@@ -5694,6 +5670,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
           style:{ minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
             maxWidth:"100%" }
         }, l.name || ("Record #" + l.id)),
+        l.classification ? React.createElement("span", { className:"ct-temp ct-temp-" + String(l.classification).toLowerCase() }, l.classification) : null,
         l.noteCount ? React.createElement("span", {
           title:`${l.noteCount} note${l.noteCount === 1 ? "" : "s"} on this account. Open it to read them.`,
           style:{ display:"inline-flex", alignItems:"center", gap:2, fontSize:11,
@@ -5710,7 +5687,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
         style:{ fontSize:12, color:C.muted, marginTop:1 } }, place) : null
     ),
     React.createElement("td", { className:"lp-cell" },
-      React.createElement("span", { className:"lp-lab", title:COL_ABOUT.followUp }, "Follow-up"),
+      React.createElement("span", { className:"lp-lab", title:COL_ABOUT.followUp }, "Next step"),
       (l.followUp || l.recurFollowUp)
         ? React.createElement("span", {
             title: (l.followUp
@@ -5719,8 +5696,18 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
               (l.followUpCount > 1 ? ` ${l.followUpCount} follow-ups total on this account — open it to see them all.` : ""),
             style:{ color: due ? C.red : C.text, fontWeight: due ? 600 : 400, fontFamily:FONT_MONO, fontSize:12.5 } },
             (l.followUp ? l.followUp : ("↻ " + l.recurFollowUp)) + (l.followUpCount > 1 ? ` +${l.followUpCount - 1}` : ""))
-        : React.createElement("span", { title:"No follow-up date set.",
-            style:{ color:C.muted } }, "—")
+        : ctNext_(l),
+      (assignReps && assignReps.length && onAssign) ? React.createElement("select", {
+        value:"",
+        onClick: e => e.stopPropagation(),
+        onChange: e => { e.stopPropagation(); if (e.target.value) onAssign(l.id, e.target.value); },
+        title:"Give this lead to a sales rep. It then leaves this list and shows in that rep's own lists.",
+        style:{ display:"block", marginTop:5, fontSize:11, fontWeight:600, padding:"3px 8px", borderRadius:999,
+          background:C.chip, color:"#5B655C", border:`1px solid ${C.border}`, outline:"none", maxWidth:150 }
+      },
+        React.createElement("option", { value:"" }, "Assign to…"),
+        assignReps.map(name => React.createElement("option", { key:name, value:name }, name))
+      ) : null
     ),
     React.createElement("td", { className:"lp-cell" },
       React.createElement("span", { className:"lp-lab", title:COL_ABOUT.temp }, "Temp"),
@@ -5748,17 +5735,7 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
         })
       ),
       
-      (assignReps && assignReps.length && onAssign) ? React.createElement("select", {
-        value:"",
-        onClick: e => e.stopPropagation(),
-        onChange: e => { e.stopPropagation(); if (e.target.value) onAssign(l.id, e.target.value); },
-        title:"Give this lead to a sales rep. It then leaves this list and shows in that rep's own lists.",
-        style:{ display:"block", marginTop:5, fontSize:11, fontWeight:600, padding:"3px 8px", borderRadius:999,
-          background:C.chip, color:"#5B655C", border:`1px solid ${C.border}`, outline:"none", maxWidth:150 }
-      },
-        React.createElement("option", { value:"" }, "Assign to…"),
-        assignReps.map(name => React.createElement("option", { key:name, value:name }, name))
-      ) : null
+      null
     ),
     React.createElement("td", { className:"lp-cell" },
       React.createElement("span", { className:"lp-lab", title:COL_ABOUT.status }, "Status"),
@@ -9492,6 +9469,126 @@ ReactDOM.createRoot(document.getElementById("root")).render(
 <script>
 setTimeout(function(){var g=document.getElementById("diag");
   if(g){g.innerHTML+="<br><b>step 4: never mounted.</b>"+(window.__lperr.length?" See error above.":" No error thrown — tell Claude.");}},4000);
+</script>
+<script>
+(function(){
+  var css = [
+    ".lp-filtbtn{display:flex !important;align-items:center}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row.lp-over>td:first-child>div:first-child>span:first-child:not(:only-child){display:none !important}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:8px;row-gap:3px;align-items:center;padding:9px 12px;margin:0 8px 6px}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row>td:first-child{display:contents}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row>td:first-child>div:first-child{grid-column:1/3;grid-row:1;flex-wrap:nowrap !important;min-width:0;overflow:hidden;white-space:nowrap}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row>td:first-child>div:nth-child(2){grid-column:1;grid-row:2;margin:0 !important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}",
+    "@media (max-width:700px){.ct-list .lp-tbl td .lp-lab{display:none}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row>td.lp-cell{margin:0;white-space:nowrap;min-width:0}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row>td:nth-child(2){grid-column:3;grid-row:2;justify-self:end;font-size:12px}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row>td:nth-child(7){grid-column:2;grid-row:2;font-size:12px;color:#5B655C}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row>td:nth-child(7)::before{content:'Last: ';font-size:12px}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row>td:nth-child(8){grid-column:3;grid-row:1;justify-self:end}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row>td:nth-child(8)>span[title^=Nothing]{display:none}}",
+    "@media (max-width:700px){.ct-list .lp-tbl tr.lp-row>td:nth-child(8)>span>span:first-child>span:nth-child(2),.ct-list .lp-tbl tr.lp-row>td:nth-child(8)>span>span:nth-child(2){display:none !important}}",
+    "@media (max-width:700px){.lp-head h1+div{gap:8px}}",
+    ".lp-filt{display:none !important}",
+    ".lp-filtopen .lp-filt{display:flex !important}",
+    ".ct-onb{display:none !important}",
+    "body.lp-fo .ct-onb{display:flex !important}",
+    "body:not(.lp-fo) .ct-v2{display:none !important}",
+    ".ct-more{position:relative}",
+    ".ct-more summary{list-style:none;cursor:pointer;border:1px solid #DDE2D8;background:#fff;border-radius:999px;padding:4px 14px;font-size:18px;line-height:22px;color:#1C1F1B}",
+    ".ct-more summary::-webkit-details-marker{display:none}",
+    ".ct-more>div{position:absolute;right:0;top:calc(100% + 6px);z-index:60;background:#fff;border:1px solid #DDE2D8;border-radius:12px;padding:6px;min-width:200px;box-shadow:0 8px 24px rgba(20,40,30,.14)}",
+    ".ct-more a,.ct-more button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;border-radius:8px;font-size:14px;color:#1C1F1B;cursor:pointer;text-decoration:none}",
+    ".ct-more a:hover,.ct-more button:hover{background:#EEF0EA}",
+    ".ct-temp,.ct-next{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap;background:#EEF0EA;color:#5B655C}",
+    ".ct-temp-hot{background:#F5E1DC;color:#8A2C1C}",
+    ".ct-temp-warm{background:#F7ECD3;color:#6E5210}",
+    ".ct-list colgroup{display:none}",
+    ".ct-list .lp-tbl :is(th,td):nth-child(n+3):nth-child(-n+6),.ct-list .lp-tbl :is(th,td):nth-child(n+9):nth-child(-n+10){display:none !important}",
+    ".ct-list td:nth-child(11) a{display:none !important}",
+    ".ct-list td:first-child [title^='Quiet \u2014']{display:none !important}",
+    "@media (min-width:901px){.ct-list th:nth-child(1){width:38%}.ct-list th:nth-child(2){width:24%}.ct-list th:nth-child(7){width:13%}.ct-list th:nth-child(8){width:18%}.ct-list th:nth-child(11){width:7%}.ct-list .lp-tbl td{vertical-align:middle}}",
+    "@media (max-width:900px){.ct-list td:nth-child(11){display:none !important}}",
+    "@media (max-width:900px){.ct-list .lp-tbl td.lp-cell{display:inline-block;margin:8px 22px 0 0}}",
+    "input[type=date]::-webkit-calendar-picker-indicator{display:none !important}",
+    "input[type=date]{cursor:pointer;padding-right:36px !important;background-repeat:no-repeat !important;background-position:right 11px center !important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231F3D2E' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E\") !important}",
+    ".ct-dp{position:fixed;z-index:10000;width:272px;background:#fff;border:1px solid #DDE2D8;border-radius:14px;box-shadow:0 12px 32px rgba(20,40,30,.18);padding:12px;color:#1C1F1B;font-family:'IBM Plex Sans',-apple-system,sans-serif}",
+    ".ct-dp button{border:0;background:none;cursor:pointer;color:inherit;font:inherit;min-height:0 !important}",
+    ".ct-dp .hd{display:flex;align-items:center;margin-bottom:8px}",
+    ".ct-dp .hd b{flex:1;font-family:Fraunces,Georgia,serif;font-size:17px;font-weight:600}",
+    ".ct-dp .nav{width:32px;height:32px;border-radius:999px;font-size:18px}",
+    ".ct-dp .gr{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}",
+    ".ct-dp .gr span{font-size:11px;font-weight:600;color:#5B655C;padding:4px 0}",
+    ".ct-dp .gr button{height:34px;border-radius:9px;font-size:13.5px}",
+    ".ct-dp .gr button:hover:not([disabled]),.ct-dp .nav:hover,.ct-dp .ft button:hover{background:#E4ECE4}",
+    ".ct-dp .gr button.o{color:#8A938B}",
+    ".ct-dp .gr button.t{box-shadow:inset 0 0 0 1px #1F3D2E}",
+    ".ct-dp .gr button.s{background:#1F3D2E !important;color:#fff}",
+    ".ct-dp .gr button[disabled]{color:#C3C9C1;cursor:default}",
+    ".ct-dp .ft{display:flex;justify-content:space-between;margin-top:8px}",
+    ".ct-dp .ft button{color:#1F3D2E;font-weight:600;font-size:13px;padding:6px 10px;border-radius:999px}"
+  ].join("");
+  var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+  var box = null, inp = null, view = null;
+  var coarse = window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
+  function iso(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function close(){ if (box) box.remove(); box = null; inp = null; }
+  function set(v){
+    var i = inp; if (!i) return;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, v);
+    i.dispatchEvent(new Event("input", { bubbles:true })); i.dispatchEvent(new Event("change", { bubbles:true }));
+    close();
+  }
+  function el(tag, cls, text){ var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (tag === "button") n.type = "button"; return n; }
+  function draw(){
+    box.textContent = "";
+    var hd = el("div", "hd");
+    hd.appendChild(el("b", "", view.toLocaleDateString("en-US", { month:"long", year:"numeric" })));
+    [[-1, "\u2039", "Previous month"], [1, "\u203A", "Next month"]].forEach(function(n){
+      var b = el("button", "nav", n[1]); b.setAttribute("aria-label", n[2]);
+      b.onclick = function(){ view = new Date(view.getFullYear(), view.getMonth() + n[0], 1); draw(); };
+      hd.appendChild(b);
+    });
+    var gr = el("div", "gr");
+    ["S", "M", "T", "W", "T", "F", "S"].forEach(function(d){ gr.appendChild(el("span", "", d)); });
+    var start = new Date(view.getFullYear(), view.getMonth(), 1); start.setDate(1 - start.getDay());
+    var today = iso(new Date());
+    for (var k = 0; k < 42; k++) (function(d){
+      var v = iso(d);
+      var b = el("button", (d.getMonth() !== view.getMonth() ? "o " : "") + (v === today ? "t " : "") + (v === inp.value ? "s" : ""), d.getDate());
+      if ((inp.min && v < inp.min) || (inp.max && v > inp.max)) b.disabled = true;
+      b.setAttribute("aria-label", v);
+      b.onclick = function(){ set(v); };
+      gr.appendChild(b);
+    })(new Date(start.getFullYear(), start.getMonth(), start.getDate() + k));
+    var ft = el("div", "ft");
+    var c = el("button", "", "Clear"); c.onclick = function(){ set(""); };
+    var t = el("button", "", "Today"); t.onclick = function(){ if (!(inp.min && today < inp.min) && !(inp.max && today > inp.max)) set(today); };
+    ft.appendChild(c); ft.appendChild(t);
+    box.appendChild(hd); box.appendChild(gr); box.appendChild(ft);
+  }
+  function open(i){
+    if (i.disabled) return;
+    close(); inp = i;
+    var base = i.value || (i.min && i.min > iso(new Date()) ? i.min : iso(new Date()));
+    view = new Date(Number(base.slice(0, 4)), Number(base.slice(5, 7)) - 1, 1);
+    box = el("div", "ct-dp"); box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Choose a date");
+    document.body.appendChild(box); draw();
+    var r = i.getBoundingClientRect(), w = box.offsetWidth, hh = box.offsetHeight;
+    var top = r.bottom + 6; if (top + hh > window.innerHeight - 8) top = Math.max(8, r.top - hh - 6);
+    box.style.top = top + "px"; box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + "px";
+  }
+  function isDate(t){ return t && t.tagName === "INPUT" && t.type === "date"; }
+  document.addEventListener("touchstart", function(e){ if (isDate(e.target)) e.target.readOnly = true; }, true);
+  document.addEventListener("focusin", function(e){ if (coarse && isDate(e.target)) e.target.readOnly = true; }, true);
+  document.addEventListener("click", function(e){ if (isDate(e.target)) { e.preventDefault(); open(e.target); } }, true);
+  document.addEventListener("mousedown", function(e){ if (box && !box.contains(e.target) && e.target !== inp) close(); }, true);
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" && box) { e.stopPropagation(); close(); }
+    else if ((e.key === "Enter" || e.key === " ") && isDate(e.target)) { e.preventDefault(); open(e.target); }
+  }, true);
+  window.addEventListener("resize", close);
+  document.addEventListener("scroll", function(e){ if (box && !box.contains(e.target)) close(); }, true);
+})();
 </script>
 </body>
 </html>
