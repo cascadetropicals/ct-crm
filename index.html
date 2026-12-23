@@ -5677,7 +5677,7 @@ function PickHead({ label, sortKey, sort, onSort, vals, selected, open, setOpen,
 function ctNext_(l){
   var q = quietDays_(l), s = effStatus_(l);
   if (q != null && q >= 60 && l.sales12Disp) return React.createElement("span", { className:"ct-next ct-temp-warm" }, "Quiet " + q + " days");
-  if (s) return React.createElement(Chip, { s:statusStyle(s), title:statusTip(s) }, shortStatus(s));
+  if (s) return React.createElement(React.Fragment, null, React.createElement("span", { className:"ct-dup" }, React.createElement(Chip, { s:statusStyle(s), title:statusTip(s) }, shortStatus(s))), React.createElement("span", { className:"ct-dash", style:{ color:C.muted } }, "\u2014"));
   return React.createElement("span", { style:{ color:C.muted } }, "\u2014");
 }
 function CtMore(p){
@@ -5730,15 +5730,15 @@ function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, st
           display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" }
       },
         
-        (l.reason && l.reason !== "Untouched" && !(l.reason === "Working" && !l.notInErp)) ? React.createElement(Chip, { s:rs, title:REASON_TIP[rk] || "" }, (rk === "winback" ? "Winback" : l.reason)) : null,
+        (l.reason && l.reason !== "Untouched" && !(l.reason === "Working" && !l.notInErp)) ? React.createElement("span", { className:/^(overdue|due|scheduled)/i.test(rk) ? "ct-dup ct-dupf" : /^(hot|warm|cold|winback)$/.test(rk) ? "ct-dup" : "ct-tag" }, React.createElement(Chip, { s:rs, title:REASON_TIP[rk] || "" }, (rk === "winback" ? "Winback" : l.reason))) : null,
         
         
         
         
         (isNewCustRow) ? React.createElement(Chip, { s:REASON.newinbound,
           title:"New customer: set up in the ERP in the last " + newDays + " days" + (l.added ? " (" + l.added + ")" : "") + ". This tag only depends on that date." }, "New customer") : null,
-        (isWinbackRow && rk !== "winback") ? React.createElement(Chip, { s:REASON.winback,
-          title:REASON_TIP.winback }, "Winback") : null,
+        (isWinbackRow && rk !== "winback") ? React.createElement("span", { className:"ct-dup" }, React.createElement(Chip, { s:REASON.winback,
+          title:REASON_TIP.winback }, "Winback")) : null,
         React.createElement("span", {
           className:"ct-nm", title: l.name || ("Record #" + l.id),
           style:{ minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
@@ -9612,6 +9612,9 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (min-width:701px) and (hover:hover){.ct-list .lp-tbl th svg[style*='opacity: 0.3']{display:none}.ct-list .lp-tbl th>div>button+button:not(:has(span)){position:absolute;right:-6px;top:50%;transform:translateY(-50%);background:#fff;padding:4px;border-radius:6px;opacity:0;box-shadow:0 0 0 1px #D5DACF}.ct-list .lp-tbl th:hover>div>button+button,.ct-list .lp-tbl th>div>button+button:focus-visible{opacity:1}}",
     "@media (min-width:701px){.ct-list .lp-tbl tbody tr.lp-row{background:#fff !important}.ct-list .lp-tbl tbody tr.lp-row.lp-rowhover:hover{background:#F5F8F2 !important}.ct-list .lp-tbl tr.lp-over>td:first-child{box-shadow:inset 3px 0 0 #B4553F}.ct-list .lp-tbl tr.lp-over>td:first-child>div:first-child>span:first-child:not(:only-child){display:none !important}}",
     "@media (min-width:701px){.ct-list .lp-tbl th svg[style*='opacity: 0.3']{display:none !important}.ct-list .lp-tbl tr.lp-over .ct-name>:first-child:not(.ct-nm)+.ct-nm::before{content:none !important}.ct-list .lp-tbl td:nth-child(2){padding-left:6px !important;padding-right:4px !important}}",
+    ".ct-dash{display:none}",
+    ".ct-list .ct-dupf{display:none !important}",
+    "@media (min-width:701px){.ct-list .lp-tbl .ct-dup{display:none !important}.ct-list .lp-tbl .ct-dash{display:inline}.ct-list .lp-tbl .ct-name>.ct-dup:first-child+.ct-nm::before,.ct-list .lp-tbl .ct-name>.ct-dup:first-child+.ct-dup+.ct-nm::before{content:none !important}.ct-list .lp-tbl td:nth-child(5),.ct-list .lp-tbl td:nth-child(5) *,.ct-list .lp-tbl td:nth-child(6),.ct-list .lp-tbl td:nth-child(6) *,.ct-list .lp-tbl td:nth-child(7),.ct-list .lp-tbl td:nth-child(7) *{white-space:nowrap !important}.ct-list .lp-tbl td:nth-child(7),.ct-list .lp-tbl td:nth-child(7) *{font-family:inherit !important}.ct-list .lp-tbl td:nth-child(5),.ct-list .lp-tbl td:nth-child(6),.ct-list .lp-tbl td:nth-child(7){padding-left:6px !important;padding-right:4px !important}.ct-list .lp-tbl col:nth-child(2){width:104px !important}.ct-list .lp-tbl col:nth-child(5){width:108px !important}.ct-list .lp-tbl col:nth-child(6){width:80px !important}.ct-list .lp-tbl col:nth-child(7){width:110px !important}}",
     ".ct-temp,.ct-next{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap;background:#EEF0EA;color:#5B655C}",
     ".ct-temp-hot{background:#F5E1DC;color:#8A2C1C}",
     ".ct-temp-warm{background:#F7ECD3;color:#6E5210}",
