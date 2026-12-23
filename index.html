@@ -1260,7 +1260,7 @@ function Toast({ msg }){
 function LoadingOverlay({ show, label }){
   if (!show) return null;
   return React.createElement("div", {
-    style:{ position:"fixed", inset:0, zIndex:130, display:"flex",
+    style:{ position:"fixed", inset:0, zIndex:960, display:"flex",
       alignItems:"center", justifyContent:"center", background:"rgba(255,255,255,.55)" }
   },
     React.createElement("div", {
@@ -1329,7 +1329,7 @@ function AddLeadModal({ sources, say, onClose, onCreated }){
 
   return React.createElement("div", {
     onClick: saving ? undefined : onClose,
-    style:{ position:"fixed", inset:0, zIndex:60, display:"flex", alignItems:"center",
+    style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.45)" }
   },
     React.createElement("div", {
@@ -1455,7 +1455,7 @@ function VisitedModal({ lead, onClose, onSaved }){
 
   return React.createElement("div", {
     onClick: saving ? undefined : onClose,
-    style:{ position:"fixed", inset:0, zIndex:60, display:"flex", alignItems:"center",
+    style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.45)" }
   },
     React.createElement("div", {
@@ -2164,7 +2164,7 @@ function MergeConfirmModal({ sug, busy, onMerge, onDismiss, onClose }){
 
   return React.createElement("div", {
     onClick: busy ? undefined : onClose,
-    style:{ position:"fixed", inset:0, zIndex:60, display:"flex", alignItems:"center",
+    style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.45)" }
   },
     React.createElement("div", {
@@ -2271,7 +2271,7 @@ function MergePickerModal({ record, onPick, onClose }){
 
   return React.createElement("div", {
     onClick: onClose,
-    style:{ position:"fixed", inset:0, zIndex:60, display:"flex", alignItems:"center",
+    style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.45)" }
   },
     React.createElement("div", {
@@ -2395,7 +2395,7 @@ function TodayHome(p){
   var h = React.createElement;
   var all = p.all || [], myName = p.myName || "";
   var first = myName.split(" ")[0] || "";
-  var vS = useState(null), vd = vS[0], setVd = vS[1];
+  var vS = useState(window.__ctVC.data), vd = vS[0], setVd = vS[1];
   var eS = useState(""), verr = eS[0], setVerr = eS[1];
   var tS = useState(""), term = tS[0], setTerm = tS[1];
   var aS = useState(false), adding = aS[0], setAdding = aS[1];
@@ -2408,7 +2408,8 @@ function TodayHome(p){
   useEffect(function(){
     gs("getMyMessages").then(setMsgs).catch(function(){ setMsgs({ list:[], admin:false, reps:[] }); });
   }, []);
-  useEffect(function(){
+  useEffect(function(){ if (vd) window.__ctVC.data = vd; }, [vd]);
+      useEffect(function(){
     gs("visitsInit").then(setVd).catch(function(e){ setVerr((e && e.message) || "Could not load today's visits."); });
   }, []);
   useEffect(function(){
@@ -3351,11 +3352,12 @@ function SbmTotalsRow({ rows, thisMonthLabel, filtersActive }){
   );
 }
 
+window.__ctSC = window.__ctSC || {};
 function SalesByMonthReport(){
   const [scopeInfo, setScopeInfo] = useState(false);
   const scopeBtnRef = useRef(null), scopePanelRef = useRef(null);
   useClickAway_([scopeBtnRef, scopePanelRef], scopeInfo, () => setScopeInfo(false));
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(window.__ctSC.sales || null);
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   
@@ -3375,7 +3377,7 @@ function SalesByMonthReport(){
   const [custMenu, setCustMenu] = useState(false);
   
   
-  const [quietIds, setQuietIds] = useState(null);
+  const [quietIds, setQuietIds] = useState(window.__ctSC.quiet || null);
   
   
   
@@ -3384,19 +3386,19 @@ function SalesByMonthReport(){
   useEffect(() => {
     document.title = "Sales by Month — Cascade Tropicals CRM";
     gs("getSalesByMonth")
-      .then(setData)
-      .catch(e => setErr((e && e.message) || "Couldn't load this report."));
+      .then(r => { window.__ctSC.sales = r; setData(r); })
+      .catch(e => { if (!window.__ctSC.sales) setErr((e && e.message) || "Couldn't load this report."); });
     
     
     let gotFresh = false;
     try {
       (window.__listCacheRead || Promise.resolve(null)).then(rec => {
         if (!rec || gotFresh) return;
-        setQuietIds(sbmQuietIds_(rec.leads, (rec.bootstrap && rec.bootstrap.staleDays) || 30));
+        setQuietIds(window.__ctSC.quiet = sbmQuietIds_(rec.leads, (rec.bootstrap && rec.bootstrap.staleDays) || 30));
       }).catch(() => {});
     } catch (e) {}
     gs("getBootstrapAndLeads")
-      .then(res => { gotFresh = true; setQuietIds(sbmQuietIds_((res && res.leads) || [], (res && res.bootstrap && res.bootstrap.staleDays) || 30)); })
+      .then(res => { gotFresh = true; setQuietIds(window.__ctSC.quiet = sbmQuietIds_((res && res.leads) || [], (res && res.bootstrap && res.bootstrap.staleDays) || 30)); })
       .catch(() => {});
   }, []);
 
@@ -3680,7 +3682,7 @@ function AnnualProjectionReport(){
   const [scopeInfo, setScopeInfo] = useState(false);
   const scopeBtnRef = useRef(null), scopePanelRef = useRef(null);
   useClickAway_([scopeBtnRef, scopePanelRef], scopeInfo, () => setScopeInfo(false));
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(window.__ctSC.proj || null);
   const [err, setErr] = useState("");
   
   
@@ -3694,8 +3696,8 @@ function AnnualProjectionReport(){
   useEffect(() => {
     document.title = "Annual Projections — Cascade Tropicals CRM";
     gs("getAnnualProjection")
-      .then(setData)
-      .catch(e => setErr((e && e.message) || "Couldn't load this report."));
+      .then(r => { window.__ctSC.proj = r; setData(r); })
+      .catch(e => { if (!window.__ctSC.proj) setErr((e && e.message) || "Couldn't load this report."); });
   }, []);
 
   if (err) {
@@ -3837,7 +3839,7 @@ function AnnualProjectionReport(){
     ),
     (showPacingInfo && data.pacing) ? React.createElement("div", {
       onClick:() => setShowPacingInfo(false),
-      style:{ position:"fixed", inset:0, zIndex:50, display:"flex", alignItems:"center",
+      style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
         justifyContent:"center", padding:16, background:"rgba(0,0,0,.4)" }
     },
       React.createElement("div", {
@@ -5298,7 +5300,7 @@ function HelpModal({ onClose, statusHelp, links, custMonths, newDays }){
 
   return React.createElement("div", {
     onClick:onClose,
-    style:{ position:"fixed", inset:0, zIndex:50, display:"flex", alignItems:"center",
+    style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.4)" }
   },
     React.createElement("div", {
@@ -8553,9 +8555,9 @@ function salesMapLabels_(shapes, calc) {
   return h("g", { key:"labels" }, els);
 }
 function SalesMapReport(){
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(window.__ctSC.map || null);
   const [err, setErr] = useState("");
-  const [shapes, setShapes] = useState(null);
+  const [shapes, setShapes] = useState(window.__ctSC.shapes || null);
   const [shapeErr, setShapeErr] = useState("");
   const [period, setPeriod] = useState("12m");
   const [rep, setRep] = useState("");
@@ -8563,8 +8565,8 @@ function SalesMapReport(){
   const [sort, setSort] = useState({ k:"dollars", dir:-1 });
   useEffect(() => {
     document.title = "Sales Map — Cascade Tropicals CRM";
-    gs("getSalesMap").then(setData).catch(e => setErr((e && e.message) || "Couldn't load this report."));
-    fetch(SALES_MAP_ATLAS_).then(r => r.json()).then(t => setShapes(salesMapTopo_(t)))
+    gs("getSalesMap").then(r => { window.__ctSC.map = r; setData(r); }).catch(e => { if (!window.__ctSC.map) setErr((e && e.message) || "Couldn't load this report."); });
+    fetch(SALES_MAP_ATLAS_).then(r => r.json()).then(t => setShapes(window.__ctSC.shapes = salesMapTopo_(t)))
       .catch(() => setShapeErr("The map outline could not be loaded. The table below still shows every state."));
   }, []);
   const calc = useMemo(() => {
@@ -8721,31 +8723,35 @@ function VisitsModal({ title, onClose, children, wide }) {
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
-  return React.createElement("div", { onClick: onClose, style: { position: "fixed", inset: 0, zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 12, background: "rgba(0,0,0,.45)" } },
+  return React.createElement("div", { onClick: onClose, style: { position: "fixed", inset: 0, zIndex: 950, display: "flex", alignItems: "center", justifyContent: "center", padding: 12, background: "rgba(0,0,0,.45)" } },
     React.createElement("div", { onClick: e => e.stopPropagation(), style: { background: "#fff", borderRadius: 16, boxShadow: "0 20px 25px -5px rgba(0,0,0,.15)", maxWidth: wide ? 560 : 460, width: "100%", maxHeight: "92vh", display: "flex", flexDirection: "column" } },
       React.createElement("div", { style: { padding: "14px 18px", borderBottom: "1px solid " + C.border, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
-        React.createElement("h2", { style: { fontFamily: FONT_DISPLAY, fontSize: 17, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, title),
+        React.createElement("h2", { style: { fontFamily: FONT_DISPLAY, fontSize: 17, fontWeight: 600, minWidth: 0 } }, title),
         React.createElement("button", { onClick: onClose, title: "Close", style: { padding: 11, margin: -11, display: "flex" } }, React.createElement(X, { style: { width: 18, height: 18 } }))),
       React.createElement("div", { style: { padding: "14px 18px", overflowY: "auto" } }, children)));
 }
 
+window.__ctVC = window.__ctVC || { data:null, tasks:null, gen:0 }; 
 function VisitsReport() {
   const h = React.createElement;
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(window.__ctVC.data);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("week");
-  const [weekStart, setWeekStart] = useState("");
-  const [viewRep, setViewRep] = useState("");
+  const [weekStart, setWeekStart] = useState(() => { const d = window.__ctVC.data; return d ? vMonday_(d.today) : ""; });
+  const [viewRep, setViewRep] = useState(() => { const d = window.__ctVC.data; return d ? (d.def || d.me) : ""; });
   const [modal, setModal] = useState(null);
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState("");
   const [sure, setSure] = useState("");
-  const [tasks, setTasks] = useState(null);
+  const [tasks, setTasks] = useState(window.__ctVC.tasks);
   const [tasksErr, setTasksErr] = useState("");
 
+  useEffect(() => { if (data) window.__ctVC.data = data; }, [data]);
+  useEffect(() => { if (tasks) window.__ctVC.tasks = tasks; }, [tasks]);
   function load() {
+    const gen = window.__ctVC.gen;
     setErr("");
-    gs("visitsInit").then(d => { setData(d); setViewRep(v => v || d.def || d.me); setWeekStart(w => w || vMonday_(d.today)); })
+    gs("visitsInit").then(d => { if (gen !== window.__ctVC.gen) return load(); setData(d); setViewRep(v => v || d.def || d.me); setWeekStart(w => w || vMonday_(d.today)); })
       .catch(e => setErr((e && e.message) || "Couldn't load the visits."));
   }
   function loadTasks() {
@@ -8753,7 +8759,7 @@ function VisitsReport() {
     gs("tasksInit").then(setTasks).catch(e => setTasksErr((e && e.message) || "Couldn't load the requests."));
   }
   useEffect(() => { document.title = "Visits - Cascade Tropicals CRM"; load(); }, []);
-  useEffect(() => { if (tab === "req" && !tasks && !tasksErr) loadTasks(); }, [tab]);
+  useEffect(() => { if (tab === "req") loadTasks(); }, [tab]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 4000); return () => clearTimeout(t); }, [toast]);
 
   if (err) return h("div", { style: { fontFamily: FONT, minHeight: "100vh", display: "flex", flexDirection: "column", gap: 12, alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: C.red } }, err,
@@ -8767,6 +8773,7 @@ function VisitsReport() {
   const setPlan = fn => setData(d => ({ ...d, plan: fn(d.plan) }));
   const patch = (pid, o) => setPlan(a => a.map(p => p.pid === pid ? { ...p, ...o } : p));
   function run(label, p, ok) {
+    window.__ctVC.gen++;
     setBusy(label);
     return p.then(r => { setBusy(""); if (ok) ok(r); }).catch(e => { setBusy(""); setToast((e && e.message) || "Something went wrong."); });
   }
@@ -8775,51 +8782,75 @@ function VisitsReport() {
 
   const pill = (txt, bg, fg) => h("span", { style: { fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: bg, color: fg, whiteSpace: "nowrap" } }, txt);
   const smallBtn = (txt, onClick, o) => h("button", Object.assign({ onClick, className: "lp-hover", style: { padding: "5px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 12.5, fontWeight: 500, color: C.muted, background: "#fff" } }, o || {}), txt);
-  const tabBtn = (id, txt, n) => h("button", { onClick: () => setTab(id), style: { padding: "8px 16px", fontSize: 14, fontWeight: tab === id ? 700 : 500, borderBottom: "2px solid " + (tab === id ? C.green : "transparent"), color: tab === id ? C.green : C.muted } }, txt + (n ? " (" + n + ")" : ""));
+  const tabBtn = (id, txt, n) => h("button", { onClick: () => setTab(id), style: { padding: "8px 12px", whiteSpace: "nowrap", fontSize: 14, fontWeight: tab === id ? 700 : 500, borderBottom: "2px solid " + (tab === id ? C.green : "transparent"), color: tab === id ? C.green : C.muted } }, txt + (n ? " (" + n + ")" : ""));
   const followN = plan.filter(p => p.follow).length;
 
   function swap(p, arr, i, dir) {
     const q = arr[i + dir]; if (!q) return;
     run("move", gs("visitsMove", p.pid, "", dir), () => setPlan(a => a.map(x => x.pid === p.pid ? { ...x, order: q.order } : (x.pid === q.pid ? { ...x, order: p.order } : x))));
   }
-  function visitRow(p, i, arr) {
-    const st = p.status === "Visited" ? pill("Visited", C.sagePale, C.greenText) : p.status === "Missed" ? pill("Missed", C.amberPale, C.amberDark) : pill("Planned", C.chip, C.muted);
-    return h("div", { key: p.pid, style: { display: "flex", alignItems: "center", gap: 8, padding: "9px 0", borderTop: i ? "1px solid " + C.borderLight : "none", flexWrap: "wrap" } },
-      h("div", { style: { flex: "1 1 200px", minWidth: 0 } },
-        h("a", { href: p.lead ? leadDetailUrl_(p.lead) : undefined, target: "_blank", rel: "noopener", style: { fontWeight: 600, color: C.text, textDecoration: "none" }, title: "Open this customer" }, p.cust || "(no name)"),
-        p.tab && !p.lead ? h("span", { style: { marginLeft: 8, fontSize: 11, color: C.amberDark }, title: "The name in the route sheet does not match one customer in the CRM list." }, "not matched to a CRM customer") : null,
-        h("div", { style: { fontSize: 12, color: C.muted, marginTop: 2, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } }, st,
-          p.follow ? pill("Follow-up", C.coralPale, C.red) : null,
-          p.talked ? pill("Talked to buyer", C.chip, C.muted) : null,
-          p.arrive ? h("span", null, p.arrive + (p.leave ? "–" + p.leave : "")) : null),
-        p.notes ? h("div", { style: { fontSize: 12.5, color: C.muted, marginTop: 3 } }, p.notes.length > 140 ? p.notes.slice(0, 140) + "…" : p.notes) : null),
-      mine ? h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } },
-        arr.length > 1 && !p.tab ? smallBtn("▲", () => swap(p, arr, i, -1), { title: "Visit earlier in the day", disabled: i === 0 }) : null,
-        arr.length > 1 && !p.tab ? smallBtn("▼", () => swap(p, arr, i, 1), { title: "Visit later in the day", disabled: i === arr.length - 1 }) : null,
-        smallBtn(p.status === "Planned" ? "Log visit" : "Edit", () => setModal({ t: "log", v: p }), { style: { padding: "5px 12px", border: "1px solid " + C.green, borderRadius: 6, fontSize: 12.5, fontWeight: 600, color: C.green, background: "#fff" } }),
-        smallBtn("Move", () => setModal({ t: "move", v: p })),
-        sure === p.pid ? smallBtn("Remove?", () => { setSure(""); run("rm", gs("visitsRemove", p.pid), () => setPlan(a => a.filter(x => x.pid !== p.pid))); }, { style: { padding: "5px 10px", border: "1px solid " + C.red, borderRadius: 6, fontSize: 12.5, fontWeight: 700, color: C.red, background: "#fff" } })
-          : smallBtn("✕", () => { setSure(p.pid); setTimeout(() => setSure(""), 6000); }, { title: "Remove from the plan" })) : null);
-  }
+    const phone = () => window.matchMedia("(max-width:700px)").matches;
+    const removeVisit = p => { setSure(""); setModal(null); run("rm", gs("visitsRemove", p.pid), () => setPlan(a => a.filter(x => x.pid !== p.pid))); };
+    const askSure = k => { setSure(k); setTimeout(() => setSure(""), 6000); };
+    const sendTop = p => { setSure(""); setToast("Building the top items list…"); run("top", gs("visitsTop100", p.pid, p.lead), r => setToast("Top items list emailed to " + ((r && r.sentTo) || "you") + ".")); };
+    const topBtn = (p, txt) => !p.lead ? null : sure === "top:" + p.pid
+      ? smallBtn("Send?", () => sendTop(p), { key: "t", style: { padding: "5px 10px", border: "1px solid " + C.green, borderRadius: 6, fontSize: 12.5, fontWeight: 700, color: "#fff", background: C.green } })
+      : smallBtn(txt, () => askSure("top:" + p.pid), { key: "t", title: "Email me this customer's top items list" });
+    const removeBtn = (p, txt) => sure === p.pid
+      ? smallBtn("Remove?", () => removeVisit(p), { key: "x", style: { padding: "5px 10px", border: "1px solid " + C.red, borderRadius: 6, fontSize: 12.5, fontWeight: 700, color: C.red, background: "#fff" } })
+      : smallBtn(txt, () => askSure(p.pid), { key: "x", title: "Remove from the plan" });
+    const moreActions = p => h("div", { className: "ct-vmore" },
+      p.lead ? h("a", { href: leadDetailUrl_(p.lead), target: "_blank", rel: "noopener", className: "ct-vlink" }, "Open customer") : null,
+      topBtn(p, "Top 100 list"),
+      p.date < data.today ? null : smallBtn("Move", () => setModal({ t: "move", v: p }), { key: "m" }),
+      p.date < data.today ? null : removeBtn(p, "Remove"));
+
+    function visitRow(p, i, arr) {
+      const past = p.date < data.today;
+      const mark = (on, miss, what) => on ? h("span", { className: "ct-yes", title: what }, "\u2713") : miss ? h("span", { className: "ct-miss", title: "Missed" }, "\u2715") : h("span", { className: "ct-no", title: "Not yet" }, "\u2013");
+      return h("div", { key: p.pid, className: "ct-vrow" + (past ? " past" : ""), onClick: () => { if (mine && phone()) setModal({ t: "log", v: p }); } },
+        h("div", { style: { minWidth: 0 } },
+          h(mine && phone() ? "span" : "a", { className: "ct-vname", href: p.lead ? leadDetailUrl_(p.lead) : undefined, target: "_blank", rel: "noopener" }, p.cust),
+          p.tab && !p.lead ? h("span", { style: { marginLeft: 8, fontSize: 11, color: C.amberDark }, title: "The name in the route sheet does not match one customer in the CRM list." }, "not matched") : null,
+          p.follow || p.arrive ? h("div", { style: { fontSize: 12, color: C.muted, marginTop: 2, display: "flex", gap: 10 } },
+            p.arrive ? h("span", null, p.arrive + (p.leave ? "\u2013" + p.leave : "")) : null,
+            p.follow ? h("span", { style: { color: C.red, fontWeight: 600 } }, "Follow-up needed") : null) : null,
+          p.notes ? h("div", { className: "ct-vnote", title: p.notes }, p.notes) : null),
+        h("div", { className: "ct-vchk" }, mark(p.status === "Visited", p.status === "Missed", "Visited")),
+        h("div", { className: "ct-vchk" }, mark(!!p.talked, false, "Talked to the buyer")),
+        h("div", { className: "ct-vact" }, mine ? [
+          !past && arr.length > 1 && !p.tab ? h(React.Fragment, { key: "u" }, smallBtn("\u25B2", () => swap(p, arr, i, -1), { title: "Visit earlier in the day", disabled: i === 0 }), smallBtn("\u25BC", () => swap(p, arr, i, 1), { title: "Visit later in the day", disabled: i === arr.length - 1 })) : null,
+          smallBtn(p.status === "Planned" ? "Log visit" : "Edit", () => setModal({ t: "log", v: p }), { key: "e" }),
+          topBtn(p, "Top 100"),
+          past ? null : smallBtn("Move", () => setModal({ t: "move", v: p }), { key: "m" }),
+          past ? null : removeBtn(p, "\u2715")
+        ] : null));
+    }
 
   const today = data.today;
   const weekView = h("div", null,
-    h("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "14px 0" } },
-      smallBtn("‹ Prev", () => setWeekStart(w => vAdd_(w, -7))),
+    h("div", { className: "ct-vnav", style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "14px 0" } },
+      smallBtn(h("span", null, "‹", h("span", { className: "ct-vlbl" }, " Prev")), () => setWeekStart(w => vAdd_(w, -7)), { title: "Previous week" }),
       smallBtn("This week", () => setWeekStart(vMonday_(today))),
-      smallBtn("Next ›", () => setWeekStart(w => vAdd_(w, 7))),
-      h("div", { style: { fontFamily: FONT_DISPLAY, fontSize: 16, fontWeight: 600, marginLeft: 4 } }, vLabel_(days[0]) + " – " + vLabel_(days[6]))),
-    days.map(d => {
-      const items = dayItems(d);
-      const wk = d === days[5] || d === days[6];
-      if (wk && !items.length && !(mine && d === today)) return null;
-      return h("div", { key: d, style: { background: "#fff", border: "1px solid " + (d === today ? C.green : C.border), borderRadius: 12, padding: "10px 16px", marginBottom: 10, boxShadow: d === today ? CARD_SHADOW : "none" } },
-        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
-          h("div", { style: { fontWeight: 700, fontSize: 14.5, color: d === today ? C.green : C.text } }, vLabel_(d) + (d === today ? "  · Today" : ""),
-            h("span", { style: { fontWeight: 400, color: C.muted, marginLeft: 8, fontSize: 12.5 } }, items.length ? items.length + (items.length === 1 ? " visit" : " visits") : "")),
-          mine ? smallBtn("+ Add visit", () => setModal({ t: "add", date: d })) : null),
-        items.length ? items.map((p, i) => visitRow(p, i, items)) : h("div", { style: { fontSize: 13, color: C.muted, padding: "8px 0 2px" } }, "Nothing planned."));
-    }));
+      smallBtn(h("span", null, h("span", { className: "ct-vlbl" }, "Next "), "›"), () => setWeekStart(w => vAdd_(w, 7)), { title: "Next week" }),
+      h("div", { style: { fontFamily: FONT_DISPLAY, fontSize: 16, fontWeight: 600, marginLeft: 4 }, className: "ct-vweek" }, vLabel_(days[0]) + " – " + vLabel_(days[6]))),
+      h("div", { className: "ct-vstrip" }, days.map((d, k) => { const n = dayItems(d).length; if (k > 4 && !n && !(mine && d === data.today)) return null;
+        return h("button", { key: d, className: "ct-vday" + (d === data.today ? " on" : "") + (n ? "" : " empty"), onClick: () => { const el = document.getElementById("ct-day-" + d); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } },
+          h("span", null, vLabel_(d).split(" ")[0] + " " + Number(d.slice(8))), h("b", null, n ? n : "\u2013")); })),
+      days.map(d => {
+        const items = dayItems(d);
+        const wk = d === days[5] || d === days[6];
+        if (wk && !items.length && !(mine && d === today)) return null;
+        const add = mine ? smallBtn("+ Add visit", () => setModal({ t: "add", date: d })) : null;
+        const title = h("span", { style: { fontWeight: 700, fontSize: 14.5, color: d === today ? C.green : C.text } }, vLabel_(d) + (d === today ? "  \u00B7 Today" : ""));
+        return h("div", { key: d, id: "ct-day-" + d, className: "ct-vcard", style: { border: "1px solid " + (d === today ? C.green : C.border) } },
+          items.length ? h("div", { className: "ct-vhead" },
+            h("div", null, title, h("span", { style: { color: C.muted, marginLeft: 8, fontSize: 12.5 } }, items.length + (items.length === 1 ? " visit" : " visits"))),
+            h("div", { className: "ct-vchk" }, "Visited"), h("div", { className: "ct-vchk" }, "Buyer"), h("div", { className: "ct-vact" }, add))
+          : h("div", { className: "ct-vempty" }, h("div", null, title, h("span", { style: { color: C.muted, marginLeft: 10, fontSize: 13 } }, "Nothing planned")), add),
+          items.map((p, i) => visitRow(p, i, items)),
+          items.length && add ? h("div", { className: "ct-vaddm" }, add) : null);
+      }));
 
   const followRows = plan.filter(p => p.follow).sort((a, b) => b.date.localeCompare(a.date));
   const followView = h("div", { style: { marginTop: 14 } },
@@ -8838,7 +8869,7 @@ function VisitsReport() {
           data.reps.length > 1 && h("select", { value: viewRep, onChange: e => setViewRep(e.target.value), title: "Whose plan to show.", style: { padding: "6px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 13, background: "#fff" } },
             data.reps.map(r => h("option", { key: r, value: r }, r === data.me ? r + " (me)" : r))),
           smallBtn("Reload", load))),
-      !mine ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.amberDark, background: C.amberPale, padding: "6px 12px", borderRadius: 8 } }, fromTab ? viewRep + "'s visits are saved in " + viewRep + "'s own route sheet. Only " + viewRep + " can change them." : "You are looking at " + viewRep + "'s plan. Only " + viewRep + " can change it.") : (fromTab ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.muted, background: C.chip, padding: "6px 12px", borderRadius: 8 } }, "These visits are saved in " + (viewRep === data.me ? "your" : viewRep + "'s") + " own route sheet, the same sheet the Sales Rep app uses. The visit note reaches the customer page within the hour.") : null),
+      !mine ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.amberDark, background: C.amberPale, padding: "6px 12px", borderRadius: 8 } }, fromTab ? viewRep + "'s visits are saved in " + viewRep + "'s own route sheet. Only " + viewRep + " can change them." : "You are looking at " + viewRep + "'s plan. Only " + viewRep + " can change it.") : (fromTab ? h("div", { className: "ct-vinfo", style: { marginTop: 10, fontSize: 13, color: C.muted, background: C.chip, padding: "6px 12px", borderRadius: 8 } }, "These visits are saved in " + (viewRep === data.me ? "your" : viewRep + "'s") + " own route sheet, the same sheet the Sales Rep app uses. The visit note reaches the customer page within the hour.") : null),
       h("div", { style: { display: "flex", gap: 4, borderBottom: "1px solid " + C.border, marginTop: 12 } },
         tabBtn("week", "My week"), tabBtn("follow", "Follow-ups", followN), tabBtn("req", "Task requests")),
       tab === "week" ? weekView : null,
@@ -8850,7 +8881,7 @@ function VisitsReport() {
       onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); }) }) : null,
     modal && modal.t === "move" ? h(VisitsModal, { title: "Move " + modal.v.cust, onClose: () => setModal(null) },
       h(MoveForm, { v: modal.v, onSave: d => run("mv", gs("visitsMove", modal.v.pid, d, 0), () => { setModal(null); load(); setWeekStart(vMonday_(d)); }) })) : null,
-    modal && modal.t === "log" ? h(VisitLogModal, { v: modal.v, onClose: () => setModal(null),
+    modal && modal.t === "log" ? h(VisitLogModal, { v: modal.v, past: modal.v.date < data.today, extra: moreActions(modal.v), onClose: () => setModal(null),
       onSave: o => run("log", gs("visitsSave", modal.v.pid, Object.assign({}, o, { lead: modal.v.lead || "" })), r => { patch(modal.v.pid, { status: o.status, arrive: o.arrive, leave: o.leave, talked: o.talked, follow: o.follow, hours: o.hours, notes: o.notes, missed: o.missed });
         setModal(null); setToast(r && r.warn ? r.warn : "Saved." + (r && r.noteSaved ? " Note added to the customer." : "") + (r && r.topSent ? " Top items list emailed to you." : "")); }) }) : null);
 }
@@ -8888,16 +8919,16 @@ function VisitAddModal({ data, date, planOn, onClose, onAdd }) {
       h("div", { style: { fontSize: 12, color: C.muted } }, [c[1], c[3], c[4], c[5]].filter(Boolean).join(" · ")))));
 }
 
-function VisitLogModal({ v, onClose, onSave }) {
+function VisitLogModal({ v, past, extra, onClose, onSave }) {
   const h = React.createElement;
-  const [o, setO] = useState({ status: v.status === "Planned" ? "Visited" : v.status, arrive: v.arrive || "", leave: v.leave || "", talked: !!v.talked, follow: !!v.follow, hours: v.hours || "", notes: v.notes || "", missed: v.missed || "", emailTop: false });
+  const [o, setO] = useState({ status: v.status === "Planned" ? "Visited" : v.status, arrive: v.arrive || "", leave: v.leave || "", talked: !!v.talked, follow: !!v.follow, hours: v.hours || "", notes: v.notes || "", missed: v.missed || "" });
   const set = (k, val) => setO(x => ({ ...x, [k]: val }));
   const lab = { fontSize: 12, fontWeight: 600, color: C.muted, textTransform: "uppercase", letterSpacing: ".4px", marginBottom: 4 };
   const inp = { width: "100%", padding: "8px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 };
   const chk = (k, txt) => h("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 14, padding: "6px 0", cursor: "pointer" } }, h("input", { type: "checkbox", checked: !!o[k], onChange: e => set(k, e.target.checked), style: { width: 17, height: 17 } }), txt);
   return h(VisitsModal, { title: v.cust + " · " + vLabel_(v.date), onClose, wide: true },
     h("div", { style: { display: "flex", gap: 6, marginBottom: 12 } },
-      ["Visited", "Missed", "Planned"].map(s => h("button", { key: s, onClick: () => set("status", s), style: { padding: "7px 16px", borderRadius: 999, fontSize: 13.5, fontWeight: o.status === s ? 700 : 500, border: "1px solid " + (o.status === s ? C.green : C.border), background: o.status === s ? C.green : "#fff", color: o.status === s ? "#fff" : C.muted } }, s))),
+      (past ? ["Visited", "Missed"] : ["Visited", "Missed", "Planned"]).map(s => h("button", { key: s, onClick: () => set("status", s), style: { padding: "7px 16px", borderRadius: 999, fontSize: 13.5, fontWeight: o.status === s ? 700 : 500, border: "1px solid " + (o.status === s ? C.green : C.border), background: o.status === s ? C.green : "#fff", color: o.status === s ? "#fff" : C.muted } }, s))),
     h("div", { style: { display: "flex", gap: 10, marginBottom: 10 } },
       h("div", { style: { flex: 1 } }, h("div", { style: lab }, "Arrive"), h("input", { type: "time", value: o.arrive, onChange: e => set("arrive", e.target.value), style: inp })),
       h("div", { style: { flex: 1 } }, h("div", { style: lab }, "Leave"), h("input", { type: "time", value: o.leave, onChange: e => set("leave", e.target.value), style: inp }))),
@@ -8905,8 +8936,12 @@ function VisitLogModal({ v, onClose, onSave }) {
     chk("follow", "Follow-up needed"),
     h("div", { style: { margin: "8px 0" } }, h("div", { style: lab }, "Hours available (when is the buyer in)"), h("input", { value: o.hours, onChange: e => set("hours", e.target.value), style: inp, placeholder: "e.g. Tue–Fri 9–4" })),
     h("div", { style: { margin: "8px 0" } }, h("div", { style: lab }, "Missed opportunities date (optional)"), h("input", { type: "date", value: o.missed, onChange: e => set("missed", e.target.value), style: inp })),
+    v.last ? h("div", { className: "ct-vlast" },
+      h("div", { style: lab }, "Last visit \u00B7 " + vLabel_(v.last.date)),
+      h("div", { style: { fontSize: 13.5, whiteSpace: "pre-wrap" } }, v.last.text),
+      o.notes ? null : h("button", { onClick: () => set("notes", v.last.text), className: "ct-vlink" }, "Use this note")) : null,
     h("div", { style: { margin: "8px 0" } }, h("div", { style: lab }, "Visit notes"), h("textarea", { value: o.notes, onChange: e => set("notes", e.target.value), style: Object.assign({ minHeight: 90 }, inp), placeholder: "What did you talk about? Saved to the customer's notes when status is Visited." })),
-    chk("emailTop", "Email me this customer's top items list"),
+    extra,
     h("div", { style: { marginTop: 12, display: "flex", gap: 8, justifyContent: "flex-end" } },
       h("button", { onClick: onClose, style: { padding: "9px 16px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }, "Cancel"),
       h("button", { onClick: () => onSave(o), style: { padding: "9px 20px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14 } }, "Save")));
@@ -9612,7 +9647,32 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (min-width:701px) and (hover:hover){.ct-list .lp-tbl th svg[style*='opacity: 0.3']{display:none}.ct-list .lp-tbl th>div>button+button:not(:has(span)){position:absolute;right:-6px;top:50%;transform:translateY(-50%);background:#fff;padding:4px;border-radius:6px;opacity:0;box-shadow:0 0 0 1px #D5DACF}.ct-list .lp-tbl th:hover>div>button+button,.ct-list .lp-tbl th>div>button+button:focus-visible{opacity:1}}",
     "@media (min-width:701px){.ct-list .lp-tbl tbody tr.lp-row{background:#fff !important}.ct-list .lp-tbl tbody tr.lp-row.lp-rowhover:hover{background:#F5F8F2 !important}.ct-list .lp-tbl tr.lp-over>td:first-child{box-shadow:inset 3px 0 0 #B4553F}.ct-list .lp-tbl tr.lp-over>td:first-child>div:first-child>span:first-child:not(:only-child){display:none !important}}",
     "@media (min-width:701px){.ct-list .lp-tbl th svg[style*='opacity: 0.3']{display:none !important}.ct-list .lp-tbl tr.lp-over .ct-name>:first-child:not(.ct-nm)+.ct-nm::before{content:none !important}.ct-list .lp-tbl td:nth-child(2){padding-left:6px !important;padding-right:4px !important}}",
+    ".ct-vcard{background:#fff;border-radius:12px;padding:12px 16px;margin-bottom:10px;scroll-margin-top:12px}",
+    ".ct-vrow,.ct-vhead{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px 270px;column-gap:8px;align-items:center}",
+    ".ct-vrow{padding:12px 0;border-top:1px solid #ECEEE7}",
+    ".ct-vhead{padding-bottom:10px}",
+    ".ct-vhead .ct-vchk{font-size:12px;font-weight:600;color:#6B7368}",
+    ".ct-vempty{display:flex;justify-content:space-between;align-items:center;gap:8px}",
+    ".ct-vchk{text-align:center}",
+    ".ct-vname{font-weight:600;color:#1F2A22;text-decoration:none}",
+    ".ct-vmore{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}",
+    ".ct-vlink{font-size:12.5px;font-weight:600;color:#2E5B44;background:none;border:0;padding:5px 0;text-decoration:underline;cursor:pointer}",
+    ".ct-vlast{background:#F5F6F1;border-radius:8px;padding:10px 12px;margin:8px 0}",
+    ".ct-vact{display:flex;gap:6px;justify-content:flex-end;align-items:center}",
+    ".ct-vnote{font-size:12.5px;color:#6B7368;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
+    ".ct-yes,.ct-miss{display:inline-flex;width:22px;height:22px;border-radius:999px;align-items:center;justify-content:center;font-size:13px;font-weight:700}",
+    ".ct-yes{background:#2E5B44;color:#fff}",
+    ".ct-miss{background:#F7ECD3;color:#7A5A16}",
+    ".ct-no{color:#B9BFB3}",
+    ".ct-vstrip{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}",
+    ".ct-vday{display:flex;flex-direction:column;align-items:center;min-width:62px;padding:6px 8px;border:1px solid #D5DACF;border-radius:10px;background:#fff;font-size:12px;cursor:pointer}",
+    ".ct-vday b{font-size:14px}",
+    ".ct-vday.on{border-color:#2E5B44;background:#E4ECE4}",
+    ".ct-vday.empty{color:#9aa093}",
+    "@media (max-width:700px){.ct-vrow,.ct-vhead{grid-template-columns:minmax(0,1fr) 44px 44px}.ct-vhead .ct-vact,.ct-vrow .ct-vact{display:none}.ct-vrow{cursor:pointer}.ct-vaddm{display:block !important;padding-top:10px;border-top:1px solid #ECEEE7}.ct-vday{min-width:0;flex:1}.ct-vnav{display:grid !important;grid-template-columns:40px minmax(0,1fr) 40px auto;gap:6px !important;margin:10px 0 !important}.ct-vnav>button:nth-child(1){order:1}.ct-vnav>.ct-vweek{order:2;text-align:center;margin:0 !important;font-size:15px !important;white-space:nowrap}.ct-vnav>button:nth-child(3){order:3}.ct-vnav>button:nth-child(2){order:4;white-space:nowrap}.ct-vlbl{display:none}}",
     ".ct-dash{display:none}",
+    "@media (max-width:700px){.ct-vinfo{display:none}}",
+    ".ct-vaddm{display:none}",
     ".ct-list .ct-dupf{display:none !important}",
     "@media (min-width:701px){.ct-list .lp-tbl .ct-dup{display:none !important}.ct-list .lp-tbl .ct-dash{display:inline}.ct-list .lp-tbl .ct-name>.ct-dup:first-child+.ct-nm::before,.ct-list .lp-tbl .ct-name>.ct-dup:first-child+.ct-dup+.ct-nm::before{content:none !important}.ct-list .lp-tbl td:nth-child(5),.ct-list .lp-tbl td:nth-child(5) *,.ct-list .lp-tbl td:nth-child(6),.ct-list .lp-tbl td:nth-child(6) *,.ct-list .lp-tbl td:nth-child(7),.ct-list .lp-tbl td:nth-child(7) *{white-space:nowrap !important}.ct-list .lp-tbl td:nth-child(7),.ct-list .lp-tbl td:nth-child(7) *{font-family:inherit !important}.ct-list .lp-tbl td:nth-child(5),.ct-list .lp-tbl td:nth-child(6),.ct-list .lp-tbl td:nth-child(7){padding-left:6px !important;padding-right:4px !important}.ct-list .lp-tbl col:nth-child(2){width:104px !important}.ct-list .lp-tbl col:nth-child(5){width:108px !important}.ct-list .lp-tbl col:nth-child(6){width:80px !important}.ct-list .lp-tbl col:nth-child(7){width:110px !important}}",
     ".ct-temp,.ct-next{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap;background:#EEF0EA;color:#5B655C}",
