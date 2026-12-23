@@ -1200,7 +1200,7 @@ function TopBarHead({ myName, showAllReps, onToggleAllReps, onHome }){
       }, showAllReps ? "All reps" : "My leads only") : null,
       React.createElement("button", {
         onClick: () => { if (window.crmPointFeedback) window.crmPointFeedback(); else if (window.crmOpenFeedback) window.crmOpenFeedback(); },
-        className:"lp-hover",
+        className:"lp-hover ct-fbtop",
         title:"Tap here, then tap the exact thing you want to give feedback about.",
         style:{ fontSize:11, fontWeight:600, padding:"5px 11px", borderRadius:999, whiteSpace:"nowrap",
           background:"rgba(255,255,255,.12)", color:"#fff", border:"1px solid rgba(255,255,255,.4)", cursor:"pointer" }
@@ -9451,6 +9451,7 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
     if (fab || !document.body) return;
     fab = mk('button', 'position:fixed;right:12px;bottom:var(--ct-fab,12px);z-index:9000;padding:8px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:' + INK + ';color:#fff;font:600 13px ' + FONTS + ';box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;opacity:.92;', 'Feedback');
     fab.title = 'Tap here, then tap the exact thing you want to give feedback about';
+    fab.id = 'ct-fbfab';
     fab.addEventListener('click', function () { window.crmPointFeedback(); });
     document.body.appendChild(fab);
   }
@@ -9593,6 +9594,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-fft{padding:12px 18px;border-top:1px solid #DDE2D8}",
     ".ct-fft button{width:100%;border:0;border-radius:999px;background:#1F3D2E;color:#fff;font-size:15px;font-weight:600;padding:11px;cursor:pointer}",
     "body.lp-fo [style*=--ct-fab]{display:none !important}",
+    "body:has(.ct-fbtop) #ct-fbfab{display:none !important}",
     ".ct-fbody .lp-filt>div{flex:1;justify-content:space-between}",
     ".ct-fbody .lp-filt>div>button{min-width:200px;justify-content:space-between}",
     ".ct-fbody>div[style*=contents]{display:flex !important;justify-content:space-between;align-items:center}",
