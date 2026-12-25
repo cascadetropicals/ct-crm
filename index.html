@@ -1140,7 +1140,7 @@ function AccountMenu(p){
   }
   var viewKey = acct && acct.viewing === acct.name ? "me" : (acct && acct.viewing);
   return h("div", { style:{ position:"relative", flex:"none" } },
-    h("button", { onClick:function(){ setOpen(!open); setMsg(""); }, "aria-label":"Account menu", className:"ct-fbtop", "aria-expanded":open, title: name ? ("Signed in as " + name) : "Account", style:{ width:40, height:40, borderRadius:"50%", background:C.sage, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, cursor:"pointer", border:"2px solid rgba(255,255,255,.5)" } }, ini),
+    h("button", { onClick:function(){ setOpen(!open); setMsg(""); }, "aria-label":"Account menu", "aria-expanded":open, title: name ? ("Signed in as " + name) : "Account", style:{ width:40, height:40, borderRadius:"50%", background:C.sage, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, cursor:"pointer", border:"2px solid rgba(255,255,255,.5)" } }, ini),
     open ? h("div", null,
       h("div", { onClick:function(){ setOpen(false); }, style:{ position:"fixed", top:0, left:0, right:0, bottom:0, zIndex:9500 } }),
       h("div", { role:"menu", style:{ position:"fixed", top:"calc(58px + env(safe-area-inset-top))", right:10, width:270, maxWidth:"calc(100vw - 20px)", maxHeight:"calc(100vh - 80px)", overflowY:"auto", background:"#fff", color:C.text, borderRadius:14, border:"1px solid " + C.border, boxShadow:"0 10px 30px rgba(20,40,30,.22)", zIndex:9501, paddingBottom:6, textAlign:"left" } },
@@ -1155,8 +1155,6 @@ function AccountMenu(p){
           h("div", { style:{ fontSize:11.5, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", padding:"6px 16px" } }, "Leads to show"),
           row("mine", "My leads only", !p.showAllReps, function(){ setOpen(false); if (p.showAllReps) p.onToggleAllReps(); }),
           row("allr", "All reps", !!p.showAllReps, function(){ setOpen(false); if (!p.showAllReps) p.onToggleAllReps(); })) : null,
-        h("div", { style:{ padding:"6px 0", borderBottom:"1px solid " + C.borderLight } },
-          row("fb", "Give feedback", false, function(){ setOpen(false); setTimeout(function(){ if (window.crmPointFeedback) window.crmPointFeedback(); else if (window.crmOpenFeedback) window.crmOpenFeedback(); }, 60); })),
         hosted && window.ctcrmSignOut ? row("out", "Sign out", false, function(){ window.ctcrmSignOut(); })
           : h("div", { style:{ padding:"12px 16px", fontSize:13, color:C.muted } }, "To switch account, change the Google account in your browser."),
         msg ? h("div", { role:"status", style:{ padding:"8px 16px", fontSize:13, color:C.greenText, fontWeight:600 } }, msg) : null)) : null);
@@ -1203,6 +1201,13 @@ function TopBarHead({ myName, showAllReps, onToggleAllReps, onHome }){
         }, React.createElement("span", { className:"lp-brandfull" }, "Cascade Tropicals CRM"), React.createElement("span", { className:"lp-brandshort" }, "CT CRM"))
       : React.createElement("div", { style: brandStyle }, React.createElement("span", { className:"lp-brandfull" }, "Cascade Tropicals CRM"), React.createElement("span", { className:"lp-brandshort" }, "CT CRM")),
     React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:10, marginLeft:"auto" } },
+      React.createElement("button", {
+        onClick: () => { if (window.crmPointFeedback) window.crmPointFeedback(); else if (window.crmOpenFeedback) window.crmOpenFeedback(); },
+        className:"lp-hover ct-fbtop",
+        title:"Tap here, then tap the exact thing you want to give feedback about.",
+        style:{ fontSize:11, fontWeight:600, padding:"5px 11px", borderRadius:999, whiteSpace:"nowrap",
+          background:"rgba(255,255,255,.12)", color:"#fff", border:"1px solid rgba(255,255,255,.4)", cursor:"pointer" }
+      }, "Feedback"),
       React.createElement(AccountMenu, { myName: myName, showAllReps: showAllReps, onToggleAllReps: onToggleAllReps })
     )
   );
