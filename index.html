@@ -433,7 +433,9 @@ const CARD_SHADOW = "0 1px 2px rgba(28,31,27,0.06), 0 6px 20px rgba(28,31,27,0.0
 
 
 
+const pctCap_ = p => (Math.abs(parseFloat(String(p || "").replace(/[^0-9.\-]/g, ""))) > 999 ? ">999%" : p);
 const salesTrendChip_ = (trend, deltaDisp, pctDisp) => {
+  pctDisp = pctCap_(pctDisp);
   if (!trend || !deltaDisp) return null;
   const up = trend === "up";
   
@@ -1138,7 +1140,7 @@ function AccountMenu(p){
   }
   var viewKey = acct && acct.viewing === acct.name ? "me" : (acct && acct.viewing);
   return h("div", { style:{ position:"relative", flex:"none" } },
-    h("button", { onClick:function(){ setOpen(!open); setMsg(""); }, "aria-label":"Account menu", "aria-expanded":open, title: name ? ("Signed in as " + name) : "Account", style:{ width:40, height:40, borderRadius:"50%", background:C.sage, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, cursor:"pointer", border:"2px solid rgba(255,255,255,.5)" } }, ini),
+    h("button", { onClick:function(){ setOpen(!open); setMsg(""); }, "aria-label":"Account menu", className:"ct-fbtop", "aria-expanded":open, title: name ? ("Signed in as " + name) : "Account", style:{ width:40, height:40, borderRadius:"50%", background:C.sage, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, cursor:"pointer", border:"2px solid rgba(255,255,255,.5)" } }, ini),
     open ? h("div", null,
       h("div", { onClick:function(){ setOpen(false); }, style:{ position:"fixed", top:0, left:0, right:0, bottom:0, zIndex:9500 } }),
       h("div", { role:"menu", style:{ position:"fixed", top:"calc(58px + env(safe-area-inset-top))", right:10, width:270, maxWidth:"calc(100vw - 20px)", maxHeight:"calc(100vh - 80px)", overflowY:"auto", background:"#fff", color:C.text, borderRadius:14, border:"1px solid " + C.border, boxShadow:"0 10px 30px rgba(20,40,30,.22)", zIndex:9501, paddingBottom:6, textAlign:"left" } },
@@ -1149,7 +1151,13 @@ function AccountMenu(p){
           h("div", { style:{ fontSize:11.5, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", padding:"6px 16px" } }, "Viewing as"),
           row("me", "Me (" + acct.name + ")", viewKey === "me", function(){ pick("me"); }),
           acct.reps.map(function(n){ return row(n, n, viewKey === n, function(){ pick(n); }); })) : null,
-        hosted && window.ctcrmSignOut ? row("out", "Sign out / switch Google account", false, function(){ window.ctcrmSignOut(); })
+        p.onToggleAllReps ? h("div", { style:{ padding:"6px 0", borderBottom:"1px solid " + C.borderLight } },
+          h("div", { style:{ fontSize:11.5, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", padding:"6px 16px" } }, "Leads to show"),
+          row("mine", "My leads only", !p.showAllReps, function(){ setOpen(false); if (p.showAllReps) p.onToggleAllReps(); }),
+          row("allr", "All reps", !!p.showAllReps, function(){ setOpen(false); if (!p.showAllReps) p.onToggleAllReps(); })) : null,
+        h("div", { style:{ padding:"6px 0", borderBottom:"1px solid " + C.borderLight } },
+          row("fb", "Give feedback", false, function(){ setOpen(false); setTimeout(function(){ if (window.crmPointFeedback) window.crmPointFeedback(); else if (window.crmOpenFeedback) window.crmOpenFeedback(); }, 60); })),
+        hosted && window.ctcrmSignOut ? row("out", "Sign out", false, function(){ window.ctcrmSignOut(); })
           : h("div", { style:{ padding:"12px 16px", fontSize:13, color:C.muted } }, "To switch account, change the Google account in your browser."),
         msg ? h("div", { role:"status", style:{ padding:"8px 16px", fontSize:13, color:C.greenText, fontWeight:600 } }, msg) : null)) : null);
 }
@@ -1169,7 +1177,7 @@ function TabBar(){
   ];
   if (isAdm) tabs.push(["admin","Admin","<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>"]);
   return React.createElement(React.Fragment, null,
-    React.createElement("style", null, ".ct-tabs{position:fixed;left:0;top:calc(64px + env(safe-area-inset-top));bottom:0;width:184px;box-sizing:border-box;z-index:40;display:flex;flex-direction:column;gap:4px;padding:12px 10px;background:#EEF0EA;border-right:1px solid #DDE2D8}.ct-tabs button{border:0;background:none;cursor:pointer;text-align:left;font-size:15px;font-weight:600;color:#1C1F1B;padding:11px 12px;border-radius:8px}.ct-tabs button:hover{background:#fff}.ct-tabs button[aria-current=page]{background:#1F3D2E;color:#fff}.ct-tabs svg{display:none}.lp-topbar{box-sizing:border-box;min-height:calc(64px + env(safe-area-inset-top))}@media (min-width:761px){.lp-shell{box-sizing:border-box;padding-left:184px}.lp-topbar{margin-left:-184px}}@media (max-width:760px){:root{--ct-fab:76px}.lp-shell{box-sizing:border-box;padding-bottom:calc(60px + env(safe-area-inset-bottom))}.ct-tabs{top:auto;right:0;width:auto;flex-direction:row;gap:0;padding:0 0 env(safe-area-inset-bottom);background:#fff;border-right:0;border-top:1px solid #DDE2D8;z-index:900}.ct-tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:#5B655C;padding:8px 2px 10px;border-radius:0}.ct-tabs button:hover{background:none}.ct-tabs button[aria-current=page]{background:none;color:#1F3D2E}.ct-tabs svg{display:block;width:22px;height:22px}}.ct-embed .ct-rhead{background:transparent!important;color:#1C1F1B!important;padding:4px 20px 10px!important;max-width:1100px;margin:0 auto}.ct-embed .ct-rhead *{color:#1C1F1B!important}.ct-embed .ct-maphead{display:none}@media (max-width:760px){.ct-cl{display:block;text-align:center;line-height:1.15}.ct-cl .ct-slash{display:none}.ct-cl .ct-l{display:block}.ct-ltitle{font-size:17px !important}:has(>.ct-ltitle){gap:6px !important;padding-left:12px !important;padding-right:12px !important}}"),
+    React.createElement("style", null, ".ct-tabs{position:fixed;left:0;top:calc(64px + env(safe-area-inset-top));bottom:0;width:184px;box-sizing:border-box;z-index:40;display:flex;flex-direction:column;gap:4px;padding:12px 10px;background:#EEF0EA;border-right:1px solid #DDE2D8}.ct-tabs button{border:0;background:none;cursor:pointer;text-align:left;font-size:15px;font-weight:600;color:#1C1F1B;padding:11px 12px;border-radius:8px}.ct-tabs button:hover{background:#fff}.ct-tabs button[aria-current=page]{background:#1F3D2E;color:#fff}.ct-tabs svg{display:none}.lp-topbar{box-sizing:border-box;min-height:calc(64px + env(safe-area-inset-top))}@media (min-width:761px){.lp-shell{box-sizing:border-box;padding-left:184px}.lp-topbar{margin-left:-184px}}@media (max-width:760px){:root{--ct-fab:76px}.lp-shell{box-sizing:border-box;padding-bottom:calc(60px + env(safe-area-inset-bottom))}.ct-tabs{top:auto;right:0;width:auto;flex-direction:row;gap:0;padding:0 0 env(safe-area-inset-bottom);background:#fff;border-right:0;border-top:1px solid #DDE2D8;z-index:900}.ct-tabs button{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:#5B655C;padding:8px 2px 10px;border-radius:0}.ct-tabs button:hover{background:none}.ct-tabs button[aria-current=page]{background:none;color:#1F3D2E}.ct-tabs svg{display:block;width:22px;height:22px}}.ct-embed .ct-rhead{background:transparent!important;color:#1C1F1B!important;padding:4px 20px 10px!important;max-width:1100px;margin:0 auto}.ct-embed .ct-rhead *{color:#1C1F1B!important}.ct-embed .ct-maphead{display:none}@media (max-width:760px){.ct-cl{white-space:nowrap}.ct-ltitle{font-size:17px !important}:has(>.ct-ltitle){gap:6px !important;padding-left:12px !important;padding-right:12px !important}}"),
     React.createElement("nav", { className:"ct-tabs" }, tabs.map(function(t){
       return React.createElement("button", { key:t[0], "aria-current": nav.tab === t[0] ? "page" : undefined, onClick:function(){ nav.go(t[0]); } },
         React.createElement("svg", { viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", strokeWidth:2, strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":true, dangerouslySetInnerHTML:{ __html:t[2] } }),
@@ -1195,24 +1203,7 @@ function TopBarHead({ myName, showAllReps, onToggleAllReps, onHome }){
         }, React.createElement("span", { className:"lp-brandfull" }, "Cascade Tropicals CRM"), React.createElement("span", { className:"lp-brandshort" }, "CT CRM"))
       : React.createElement("div", { style: brandStyle }, React.createElement("span", { className:"lp-brandfull" }, "Cascade Tropicals CRM"), React.createElement("span", { className:"lp-brandshort" }, "CT CRM")),
     React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:10, marginLeft:"auto" } },
-      onToggleAllReps ? React.createElement("button", {
-        onClick: onToggleAllReps,
-        className:"lp-hover",
-        title: showAllReps
-          ? "Showing every rep's leads — click to switch back to just your own."
-          : "Showing only your own leads (matched by Sales Rep). Click to see everyone's, including unassigned ones.",
-        style:{ fontSize:11, fontWeight:600, padding:"5px 11px", borderRadius:999, whiteSpace:"nowrap",
-          background: showAllReps ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.12)",
-          color:"#fff", border:"1px solid rgba(255,255,255,.4)", cursor:"pointer" }
-      }, showAllReps ? "All reps" : "My leads only") : null,
-      React.createElement("button", {
-        onClick: () => { if (window.crmPointFeedback) window.crmPointFeedback(); else if (window.crmOpenFeedback) window.crmOpenFeedback(); },
-        className:"lp-hover ct-fbtop",
-        title:"Tap here, then tap the exact thing you want to give feedback about.",
-        style:{ fontSize:11, fontWeight:600, padding:"5px 11px", borderRadius:999, whiteSpace:"nowrap",
-          background:"rgba(255,255,255,.12)", color:"#fff", border:"1px solid rgba(255,255,255,.4)", cursor:"pointer" }
-      }, "Feedback"),
-      React.createElement(AccountMenu, { myName: myName })
+      React.createElement(AccountMenu, { myName: myName, showAllReps: showAllReps, onToggleAllReps: onToggleAllReps })
     )
   );
 }
@@ -2346,7 +2337,7 @@ function AdminScreen(){
   React.useEffect(function(){ gs("getAccessSettings").then(setAcc).catch(function(e){ setAcc({ error: (e && e.message) || "Could not load the access list." }); }); }, []);
   React.useEffect(function(){ gs("getMyMessages").then(setMsgs).catch(function(){ setMsgs({ list:[], admin:false, reps:[] }); }); }, []);
   function btn(label, onClick, primary, icon){
-    return h("button", { onClick:onClick, style:{ fontSize:13.5, fontWeight:600, padding:"0 14px", minHeight:38, borderRadius:999, cursor:"pointer", whiteSpace:"nowrap", display:"inline-flex", alignItems:"center", gap:6,
+    return h("button", { onClick:onClick, className:"ct-act", style:{ fontSize:13.5, fontWeight:600, padding:"0 14px", minHeight:38, borderRadius:999, cursor:"pointer", whiteSpace:"nowrap", display:"inline-flex", alignItems:"center", gap:6,
       border:"1px solid " + (primary ? C.green : C.border), background: primary ? C.green : "#fff", color: primary ? "#fff" : C.text } },
       icon ? h(icon, { style:{ width:15, height:15 } }) : null, label);
   }
@@ -2476,10 +2467,10 @@ function TodayHome(p){
     return ((w[0] || "?").charAt(0) + (w.length > 1 ? w[1].charAt(0) : "")).toUpperCase();
   }
   function avatar(s){
-    return h("div", { "aria-hidden":"true", style:{ width:38, height:38, borderRadius:"50%", background:C.band, color:C.greenText, display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, flex:"none", border:"1px solid " + C.borderLight } }, initials(s));
+    return h("div", { "aria-hidden":"true", className:"ct-av", style:{ width:38, height:38, borderRadius:"50%", background:C.band, color:C.greenText, display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, flex:"none", border:"1px solid " + C.borderLight } }, initials(s));
   }
   function btn(label, onClick, primary, icon){
-    return h("button", { onClick:onClick, style:{ fontSize:13.5, fontWeight:600, padding:"0 14px", minHeight:38, borderRadius:999, cursor:"pointer", whiteSpace:"nowrap", display:"inline-flex", alignItems:"center", gap:6,
+    return h("button", { onClick:onClick, className:"ct-act", style:{ fontSize:13.5, fontWeight:600, padding:"0 14px", minHeight:38, borderRadius:999, cursor:"pointer", whiteSpace:"nowrap", display:"inline-flex", alignItems:"center", gap:6,
       border:"1px solid " + (primary ? C.green : C.border), background: primary ? C.green : "#fff", color: primary ? "#fff" : C.text } },
       icon ? h(icon, { style:{ width:15, height:15 } }) : null, label);
   }
@@ -2499,7 +2490,7 @@ function TodayHome(p){
       avatar(avatarText),
       h("div", { style:{ flex:1, minWidth:0 } },
         h("div", { style:{ fontSize:15, fontWeight:600, color:C.text, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" } }, title),
-        h("div", { style:{ marginTop:3, display:"flex", gap:8, alignItems:"center", flexWrap:"wrap", fontSize:12.5, color:C.muted } }, sub.filter(Boolean).map(function(s, si){ return typeof s === "string" ? h("span", { key:si }, s) : React.cloneElement(s, { key:si }); }))),
+        h("div", { className:"ct-lsub", style:{ marginTop:3, display:"flex", gap:8, alignItems:"center", flexWrap:"wrap", fontSize:12.5, color:C.muted } }, sub.filter(Boolean).map(function(s, si){ return typeof s === "string" ? h("span", { key:si }, s) : React.cloneElement(s, { key:si }); }))),
       actions, onOpen ? chev() : null);
   }
   function empty(text, actions){
@@ -2528,7 +2519,7 @@ function TodayHome(p){
   var visitBody;
   if (verr) visitBody = empty(verr);
   else if (!vd) visitBody = empty("Loading today's visits...");
-  else if (!visits.length && !adding) visitBody = empty("No visits planned for today.", [btn("Plan a visit", function(){ setAdding(true); }, true, Plus), btn("Open Visits", openVisits, false, CalendarDays)]);
+  else if (!visits.length && !adding) visitBody = empty("No visits planned for today.");
   else visitBody = visits.map(function(x, i){
     var done = x.status === "Visited";
     var open = x.lead ? function(){ p.onOpenLead(x.lead); } : null;
@@ -2552,7 +2543,7 @@ function TodayHome(p){
     : h("div", { style:{ maxHeight:520, overflowY:"auto", WebkitOverflowScrolling:"touch" } }, calls.map(function(c, i){
         var l = c.l, id = l.leadId || l.id;
         return listRow("c" + i, function(){ p.onOpenLead(id); }, l.company || l.name, l.company || l.name,
-          [tag(c.why, c.tone), l.sales12Disp ? (l.sales12Disp + " last 12 mo") : null, [l.city, l.state].filter(Boolean).join(", ") || null], null);
+          [tag(c.why, c.tone), l.sales12Disp ? (l.sales12Disp + " in 12 mo") : null, [l.city, l.state].filter(Boolean).join(", ") || null], null);
       }));
   var callCard = cardShell("Call or email", calls.length || null, [btn("Open as list", function(){ p.onPick("call"); }, false, null)], callBody);
 
@@ -2583,18 +2574,18 @@ function TodayHome(p){
       acct && acct.admin && acct.viewing !== acct.name ? h("div", { style:{ display:"inline-block", marginTop:6, fontSize:13, fontWeight:700, padding:"4px 12px", borderRadius:999, background:"#F7ECD3", color:"#7A5A16" } }, "Viewing " + acct.viewing + "'s screen") : null,
       msgCards,
       h("div", { style:{ fontSize:14, color:C.muted, margin:"4px 0 16px" } }, dateLine),
-      h("div", { style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:14 } },
+      h("div", { className:"ct-hsearch", style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:14 } },
       h("div", { style:{ display:"flex", alignItems:"center", gap:10, border:"2px solid " + (term ? C.green : C.border), borderRadius:12, padding:"2px 16px", background:"#fff", flex:"1 1 200px", minWidth:0 } },
         h(Search, { style:{ width:18, height:18, color:C.muted, flex:"none" } }),
         h("input", { value:term, onChange:function(e){ setTerm(e.target.value); },
           onKeyDown:function(e){ if (e.key === "Enter" && term.trim()) p.onSearchGo(term); },
-          placeholder:"Search company, contact or ID", autoComplete:"off",
+          placeholder: window.matchMedia("(max-width:700px)").matches ? "Search customers" : "Search company, contact or ID", autoComplete:"off",
           style:{ flex:1, padding:"13px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } })),
       btn("Add lead", p.onAddLead, true, Plus)),
       h("div", { style:{ fontSize:12, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", marginBottom:8 } }, "All views"),
       h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:22 } }, chips),
       note ? h("div", { role:"status", style:{ marginBottom:14, padding:"10px 14px", borderRadius:10, background:"#E4ECE4", color:"#2E5B44", fontSize:14, fontWeight:600 } }, note) : null,
-      h("div", { style:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(320px, 1fr))", gap:20, alignItems:"start" } }, visitCard, callCard),
+      h("div", { style:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap:20, alignItems:"start" } }, visitCard, callCard),
       needRows.length ? h("div", { style:{ marginTop:20 } }, cardShell("Needs you", needRows.length, [], h("div", null, needRows))) : null,
       h("div", { style:{ marginTop:26, display:"flex", gap:8, flexWrap:"wrap" } },
         btn("Refresh data", p.onRefresh, false, null), btn("How this works", p.onHelp, false, HelpCircle),
@@ -3060,14 +3051,14 @@ function SalesByMonthRow({ row, months, yearLabels, monthLabel }){
   if (window.matchMedia("(max-width:700px)").matches) {
     const h = React.createElement;
     const col = t => t === "up" ? C.greenText : t === "down" ? C.red : C.muted;
-    const mini = (label, val, pct, trend) => h("span", null, h("span", { style:{ color:C.muted } }, label + " "), h("b", null, val || "$0"), pct ? h("span", { style:{ color:col(trend), fontWeight:600 } }, " " + pct) : null);
+    const mini = (label, val, pct, trend) => h("span", null, h("span", { style:{ color:C.muted } }, label + " "), h("b", null, val || "$0"), pct ? h("span", { style:{ color:col(trend), fontWeight:600 } }, " " + pctCap_(pct)) : null);
     const ship = (o, n, what) => o ? h("span", { style:{ fontSize:11, fontWeight:600, color:C.amberDark, background:C.amberPale, borderRadius:999, padding:"1px 7px" } }, what + " " + (o.shipDate || "?") + (o.totalDisp ? " \u00B7 " + o.totalDisp : "") + (n > 1 ? " +" + (n - 1) : "")) : null;
     const line = { display:"flex", justifyContent:"space-between", alignItems:"baseline", gap:8 };
     const cut = { minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" };
     return h("div", { style:{ borderBottom:"1px solid " + C.borderLight } },
       h("div", { onClick:() => setOpen(o => !o), style:{ padding:"9px 12px", cursor:"pointer" } },
         h("div", { style:line }, h("div", { style:Object.assign({ fontSize:14, fontWeight:600 }, cut) }, row.customer || "(unnamed)"), h("div", { style:{ flex:"none", fontSize:14, fontWeight:700 } }, row.total12 || "$0")),
-        h("div", { style:Object.assign({ marginTop:1, fontSize:11.5, color:C.muted }, line) }, h("div", { style:cut }, [row.deliveryCode, row.state].filter(Boolean).join(" \u00B7 ") + (row.active ? "" : " \u00B7 Inactive")), h("div", { style:{ flex:"none" } }, "12 mo", row.total12Pct ? h("span", { style:{ color:col(row.total12Trend), fontWeight:600 } }, " " + row.total12Pct) : null)),
+        h("div", { style:Object.assign({ marginTop:1, fontSize:11.5, color:C.muted }, line) }, h("div", { style:cut }, [row.deliveryCode, row.state].filter(Boolean).join(" \u00B7 ") + (row.active ? "" : " \u00B7 Inactive")), h("div", { style:{ flex:"none" } }, "12 mo", row.total12Pct ? h("span", { style:{ color:col(row.total12Trend), fontWeight:600 } }, " " + pctCap_(row.total12Pct)) : null)),
         h("div", { style:{ display:"flex", flexWrap:"wrap", gap:"2px 14px", marginTop:4, fontSize:12 } }, mini("3 mo", row.last3, row.last3Pct, row.last3Trend), mini(String(monthLabel || "Month").split(" ")[0], row.thisMonth, row.thisMonthPct, row.thisMonthTrend)),
         row.currentOrderNext || row.xmasOrderNext ? h("div", { style:{ display:"flex", gap:4, marginTop:5, flexWrap:"wrap" } }, ship(row.currentOrderNext, row.currentOrderCount, "Ships"), ship(row.xmasOrderNext, row.xmasOrderCount, "Xmas")) : null),
       open ? h("div", { style:{ padding:"0 12px 10px" } },
@@ -4684,7 +4675,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
 
   if (screen === "visits" || screen === "sales") return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
-    React.createElement("div", { style:{ padding:"12px 20px 8px", flex:"none", display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" } },
+    React.createElement("div", { className:"ct-swrap" + (screen === "visits" ? " v" : ""), style:{ padding:"12px 20px 8px", flex:"none", display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" } },
     screen === "sales" ? React.createElement("div", null,
       React.createElement("div", { style:{ display:"inline-flex", border:"1px solid " + C.border, borderRadius:10, overflow:"hidden", background:"#fff" } },
       [["salesByMonth","By month"],["annualProjection","Projection"],["salesMap","Map"]].map(function(v){
@@ -4926,7 +4917,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
           onChange: e => pickOnlySalesRep(e.target.value),
           disabled: salesRepVals.length <= 1,
           title: salesRepVals.length <= 1
-            ? "Only one sales rep in view, so there's nothing to filter here. To see other reps' leads, use the \"My leads only\" / \"All reps\" toggle at the top of the app."
+            ? "Only one sales rep in view, so there's nothing to filter here. To see other reps' leads, use the \"My leads only\" / \"All reps\" setting in the menu at the top right."
             : (onlySalesRep ? `Showing only ${onlySalesRep}. Choose "All reps" to clear.`
               : "Pick a sales rep to show only their leads."),
           style:{ fontSize:13, padding:"6px 8px", borderRadius:4,
@@ -7203,7 +7194,7 @@ title:"Back",
     return [
       base,
       React.createElement("span", { key:"ly",
-        style:{ marginLeft:8, display:"inline-flex", alignItems:"center", gap:6, verticalAlign:"middle" } },
+        className:"ct-ly", style:{ marginLeft:8, display:"inline-flex", alignItems:"center", gap:6, verticalAlign:"middle" } },
         chip,
         prevDisp ? React.createElement("span", { style:{ fontSize:11, color:C.muted, whiteSpace:"nowrap" } }, `vs ${prevDisp} LY`) : null
       )
@@ -8099,7 +8090,7 @@ title:"Back",
 
             
             Label("Seasonality"),
-            React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" } },
+            React.createElement("div", { className:"ct-season", style:{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" } },
               React.createElement("button", {
                 onClick:() => setSeason("year-round"),
                 disabled: saving === "season",
@@ -8259,7 +8250,7 @@ title:"Back",
             
             
             
-            React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:8, flexWrap:"nowrap", marginBottom:7, overflowX:"auto" } },
+            React.createElement("div", { className:"ct-logbar", style:{ display:"flex", alignItems:"center", gap:8, flexWrap:"nowrap", marginBottom:7, overflowX:"auto" } },
               React.createElement("div", { style:{ display:"flex", gap:5, flexWrap:"nowrap", flex:"none" } },
                 ["Visited","Texted","Called","Emailed"].map(verb =>
                   React.createElement("button", {
@@ -8841,19 +8832,21 @@ function VisitsReport() {
           topBtn(p, "Top 100"),
           past ? null : smallBtn("Move", () => setModal({ t: "move", v: p }), { key: "m" }),
           past ? null : removeBtn(p, "\u2715")
-        ] : null));
+        ] : null),
+        h(VisitQuick, { p, addr: (data.addr || {})[p.lead], onCard: kind => setModal({ t: "card", kind, v: p }) }));
     }
 
   const today = data.today;
   const weekView = h("div", null,
-    h("div", { className: "ct-vnav", style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "14px 0" } },
-      smallBtn(h("span", null, "‹", h("span", { className: "ct-vlbl" }, " Prev")), () => setWeekStart(w => vAdd_(w, -7)), { title: "Previous week" }),
-      smallBtn("This week", () => setWeekStart(vMonday_(today))),
-      smallBtn(h("span", null, h("span", { className: "ct-vlbl" }, "Next "), "›"), () => setWeekStart(w => vAdd_(w, 7)), { title: "Next week" }),
-      h("div", { style: { fontFamily: FONT_DISPLAY, fontSize: 16, fontWeight: 600, marginLeft: 4 }, className: "ct-vweek" }, vLabel_(days[0]) + " – " + vLabel_(days[6]))),
+    h("div", { className: "ct-vbar" },
+      h("button", { type: "button", className: "ct-varr", title: "Previous week", "aria-label": "Previous week", onClick: () => setWeekStart(w => vAdd_(w, -7)) }, "\u2039"),
       h("div", { className: "ct-vstrip" }, days.map((d, k) => { const n = dayItems(d).length; if (k > 4 && !n && !(mine && d === data.today)) return null;
-        return h("button", { key: d, className: "ct-vday" + (d === data.today ? " on" : "") + (n ? "" : " empty"), onClick: () => { const el = document.getElementById("ct-day-" + d); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } },
-          h("span", null, vLabel_(d).split(" ")[0] + " " + Number(d.slice(8))), h("b", null, n ? n : "\u2013")); })),
+        return h("button", { key: d, type: "button", className: "ct-vday" + (d === data.today ? " on" : "") + (n ? "" : " empty"), title: vLabel_(d) + ": " + n + (n === 1 ? " visit" : " visits"), onClick: () => { const el = document.getElementById("ct-day-" + d); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } },
+          h("span", null, vLabel_(d).split(" ")[0]), h("b", null, Number(d.slice(8))), h("i", null, n ? n : "")); })),
+      h("button", { type: "button", className: "ct-varr", title: "Next week", "aria-label": "Next week", onClick: () => setWeekStart(w => vAdd_(w, 7)) }, "\u203A"),
+      h("div", { className: "ct-vrange" },
+        smallBtn("This week", () => setWeekStart(vMonday_(today))),
+        h("div", { className: "ct-vweek", style: { fontFamily: FONT_DISPLAY, fontSize: 16, fontWeight: 600 } }, vLabel_(days[0]) + " \u2013 " + vLabel_(days[6])))),
       days.map(d => {
         const items = dayItems(d);
         const wk = d === days[5] || d === days[6];
@@ -8879,13 +8872,15 @@ function VisitsReport() {
       : h("div", { style: { color: C.muted, fontSize: 14, padding: "20px 0" } }, "No follow-ups open. Tick “Follow-up needed” when you log a visit and it will show here."));
 
   return h("div", { style: { fontFamily: FONT, background: C.bg, minHeight: "100vh", color: C.text } },
-    h("div", { style: { maxWidth: 900, margin: "0 auto", padding: "18px 14px 60px" } },
+    h("div", { className: "ct-vpage", style: { maxWidth: 900, margin: "0 auto", padding: "18px 14px 60px" } },
       h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" } },
-        h("h1", { style: { fontFamily: FONT_DISPLAY, fontSize: 24, fontWeight: 600 } }, "Visits"),
+        h("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
+          h("h1", { style: { fontFamily: FONT_DISPLAY, fontSize: 24, fontWeight: 600 } }, "Visits"),
+          tab !== "week" ? null : h("button", { type: "button", className: "ct-vrm" + (weekStart === vMonday_(data.today) ? "" : " back"), title: "Back to this week", onClick: () => setWeekStart(vMonday_(data.today)) }, vLabel_(days[0]).slice(4) + " \u2013 " + (days[0].slice(5, 7) === days[6].slice(5, 7) ? Number(days[6].slice(8)) : vLabel_(days[6]).slice(4)) + (weekStart === vMonday_(data.today) ? "" : "  \u21BA"))),
         h("div", { style: { display: "flex", gap: 8, alignItems: "center" } },
           data.reps.length > 1 && h("select", { value: viewRep, onChange: e => setViewRep(e.target.value), title: "Whose plan to show.", style: { padding: "6px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 13, background: "#fff" } },
             data.reps.map(r => h("option", { key: r, value: r }, r === data.me ? r + " (me)" : r))),
-          smallBtn("Reload", load))),
+          smallBtn(h("span", null, h("span", { className: "ct-vlbl" }, "Reload"), h("span", { className: "ct-vico" }, "\u21BB")), load, { title: "Reload" }))),
       !mine ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.amberDark, background: C.amberPale, padding: "6px 12px", borderRadius: 8 } }, fromTab ? viewRep + "'s visits are saved in " + viewRep + "'s own route sheet. Only " + viewRep + " can change them." : "You are looking at " + viewRep + "'s plan. Only " + viewRep + " can change it.") : (fromTab ? h("div", { className: "ct-vinfo", style: { marginTop: 10, fontSize: 13, color: C.muted, background: C.chip, padding: "6px 12px", borderRadius: 8 } }, "These visits are saved in " + (viewRep === data.me ? "your" : viewRep + "'s") + " own route sheet, the same sheet the Sales Rep app uses. The visit note reaches the customer page within the hour.") : null),
       h("div", { style: { display: "flex", gap: 4, borderBottom: "1px solid " + C.border, marginTop: 12 } },
         tabBtn("week", "My week"), tabBtn("follow", "Follow-ups", followN), tabBtn("req", "Task requests")),
@@ -8895,7 +8890,8 @@ function VisitsReport() {
     busy ? h("div", { style: { position: "fixed", right: 16, bottom: "var(--ct-fab, 16px)", background: C.green, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 13, display: "flex", gap: 8, alignItems: "center", zIndex: 970 } }, h(Loader2, { className: "lp-spin", style: { width: 14, height: 14 } }), "Saving…") : null,
     toast ? h("div", { style: { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: modal ? 90 : "var(--ct-fab, 20px)", background: C.text, color: "#fff", padding: "10px 16px", borderRadius: 8, fontSize: 13.5, maxWidth: "90vw", zIndex: 970 } }, toast) : null,
     modal && modal.t === "add" ? h(VisitAddModal, { data, date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => setModal(null),
-      onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); }) }) : null,
+      onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); load(); }) }) : null,
+    modal && modal.t === "card" ? h(VisitCardModal, { key: modal.kind + modal.v.pid, v: modal.v, kind: modal.kind, onClose: () => setModal(null), setToast }) : null,
     modal && modal.t === "move" ? h(VisitsModal, { title: "Move " + modal.v.cust, onClose: () => setModal(null) },
       h(MoveForm, { v: modal.v, onSave: d => run("mv", gs("visitsMove", modal.v.pid, d, 0), () => { setModal(null); load(); setWeekStart(vMonday_(d)); }) })) : null,
     modal && modal.t === "log" ? h(VisitLogModal, { v: modal.v, past: modal.v.date < data.today, extra: moreActions(modal.v), busy: busy === "log", onClose: () => setModal(null),
@@ -8909,6 +8905,58 @@ function MoveForm({ v, onSave }) {
     React.createElement("input", { type: "date", value: d, onChange: e => setD(e.target.value), style: { padding: "8px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }),
     React.createElement("div", { style: { marginTop: 14, display: "flex", justifyContent: "flex-end" } },
       React.createElement("button", { onClick: () => d && onSave(d), style: { padding: "9px 18px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14 } }, "Move visit")));
+}
+
+function VisitQuick({ p, addr, onCard }) {
+  const h = React.createElement;
+  const icon = d => h("svg", { viewBox: "0 0 24 24", width: 18, height: 18, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, h("path", { d }));
+  const body = (d, txt) => [h(React.Fragment, { key: "i" }, icon(d)), h("span", { key: "t" }, txt)];
+  const pin = "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z";
+  const who = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0";
+  const past = "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7.5V12l3 2";
+  const bulb = "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z";
+  const off = (d, txt, why) => h("button", { type: "button", disabled: true, title: why }, body(d, txt));
+  return h("div", { className: "ct-vq", onClick: e => e.stopPropagation() },
+    addr ? h("a", { href: "https://maps.apple.com/?q=" + encodeURIComponent(addr), target: "_blank", rel: "noopener", title: addr }, body(pin, "Maps")) : off(pin, "Maps", "No street address for this customer"),
+    p.lead ? h("a", { href: leadDetailUrl_(p.lead), target: "_blank", rel: "noopener" }, body(who, "Customer")) : off(who, "Customer", "Not matched to a customer"),
+    h("button", { type: "button", onClick: () => onCard("history") }, body(past, "History")),
+    p.lead ? h("button", { type: "button", onClick: () => onCard("insights") }, body(bulb, "Insights")) : off(bulb, "Insights", "Not matched to a customer"));
+}
+
+function VisitCardModal({ v, kind, onClose, setToast }) {
+  const h = React.createElement;
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState("");
+  const [saving, setSaving] = useState(false);
+  const box = useRef(null);
+  const dirty = useRef(false);
+  const load = () => { setErr(""); gs("visitsCard", v.lead || "", v.cust, v.rep).then(setData).catch(e => setErr((e && e.message) || "Could not load.")); };
+  useEffect(load, []);
+  useEffect(() => { if (data && box.current) box.current.innerHTML = insightsInitialHtml_(data.insights); }, [data]);
+  const close = () => { if (dirty.current && !window.confirm("Discard your changes to the insights?")) return; onClose(); };
+  const save = () => {
+    setSaving(true);
+    gs("setInsights", v.lead, sanitizeInsightsHtml_(box.current.innerHTML))
+      .then(() => { dirty.current = false; setToast("Insights saved."); onClose(); })
+      .catch(e => { setSaving(false); setToast((e && e.message) || "Insights save failed"); });
+  };
+  const cmd = (name, arg) => e => { e.preventDefault(); document.execCommand(name, false, arg || null); dirty.current = true; };
+  const tool = (txt, title, name, arg) => h("button", { type: "button", title, onMouseDown: cmd(name, arg) }, txt);
+  const ins = kind === "insights";
+  const foot = ins && data && data.found ? h("div", { style: { display: "flex", gap: 8, justifyContent: "flex-end", padding: "10px 18px calc(10px + env(safe-area-inset-bottom))" } },
+    h("button", { onClick: close, className: "ct-fbtn", style: { padding: "10px 16px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }, "Cancel"),
+    h("button", { onClick: save, disabled: saving, className: "ct-fbtn main", style: { padding: "10px 22px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14, opacity: saving ? .6 : 1 } }, saving ? "Saving\u2026" : "Save")) : undefined;
+  const wait = err ? h("div", { style: { color: C.red, fontSize: 14 } }, err, h("div", null, h("button", { onClick: load, className: "ct-vlink" }, "Try again")))
+    : h("div", { style: { display: "flex", gap: 8, alignItems: "center", color: C.muted, fontSize: 14, padding: "8px 0" } }, h(Loader2, { className: "lp-spin", style: { width: 16, height: 16 } }), "Loading\u2026");
+  return h(VisitsModal, { title: (ins ? "Insights" : "Visit history") + " \u00B7 " + v.cust, onClose: close, wide: true, footer: foot },
+    !data ? wait : ins ? (data.found ? h("div", null,
+        h("div", { className: "ct-vtools" }, tool("B", "Bold", "bold"), tool("H", "Highlight", "hiliteColor", "#FFF3B0"), tool("\u2022", "Bulleted list", "insertUnorderedList"), tool("\u2715", "Clear formatting", "removeFormat")),
+        h("div", { ref: box, className: "lp-insights-edit ct-vins", contentEditable: true, suppressContentEditableWarning: true, "data-ph": "A running note about this account", onInput: () => { dirty.current = true; } }))
+      : h("div", { style: { color: C.muted, fontSize: 14 } }, "No customer record to show insights for."))
+    : data.history.length ? data.history.map((x, i) => h("div", { key: i, className: "ct-vhist" },
+        h("div", { className: "ct-vhtop" }, h("b", null, vLabel_(x.date) + " " + x.date.slice(0, 4)), x.visited ? h("span", { className: "ct-temp" }, "Visited") : null, x.talked ? h("span", { className: "ct-temp" }, "Talked to buyer") : null),
+        x.text ? h("div", { style: { fontSize: 14, whiteSpace: "pre-wrap" } }, x.text) : null))
+    : h("div", { style: { color: C.muted, fontSize: 14 } }, "No past visits recorded."));
 }
 
 function VisitAddModal({ data, date, planOn, onClose, onAdd }) {
@@ -8991,7 +9039,7 @@ function TaskRequests({ tasks, tasksErr, reload, setToast }) {
       h("textarea", { value: f.details, onChange: e => set("details", e.target.value), style: Object.assign({ minHeight: 90, marginBottom: 10 }, inp) }),
       h("div", { style: lab }, "Link to files (optional)"),
       h("input", { value: f.link, onChange: e => set("link", e.target.value), placeholder: "Paste a Google Drive link", style: Object.assign({ marginBottom: 10 }, inp) }),
-      h("div", { style: { display: "flex", gap: 10, flexWrap: "wrap" } },
+      h("div", { className: "ct-taskrow", style: { display: "flex", gap: 10, flexWrap: "wrap" } },
         h("div", { style: { flex: "1 1 140px" } }, h("div", { style: lab }, "Priority"), h("select", { value: f.priority, onChange: e => set("priority", e.target.value), style: inp }, ["1 (Highest)", "2", "3 (Lowest)"].map(p => h("option", { key: p, value: p }, p)))),
         h("div", { style: { flex: "1 1 140px" } }, h("div", { style: lab }, "Due date"), h(VisitPick, { type: "date", value: f.due, onChange: x => set("due", x), style: inp })),
         h("div", { style: { flex: "1 1 140px" } }, h("div", { style: lab }, "Estimated time"), h("input", { value: f.est, onChange: e => set("est", e.target.value), placeholder: "e.g. 2 hours", style: inp })),
@@ -9336,7 +9384,7 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
     pickOn = true;
     if (fab) fab.style.display = 'none';
     banner = mk('div', 'position:fixed;left:0;right:0;top:0;z-index:2147483000;background:' + INK + ';color:#fff;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:14px/1.3 ' + FONTS + ';');
-    msgEl = mk('div', 'flex:1 1 180px;min-width:0;', 'Tap what your feedback is about');
+    msgEl = mk('div', 'flex:1 1 110px;min-width:0;', 'Tap what your feedback is about');
     var whole = mk('button', btnCss(true), 'Whole screen');
     var cancel = mk('button', btnCss(false), 'Cancel');
     whole.addEventListener('click', function (e) { e.stopPropagation(); chosen(null); });
@@ -9688,6 +9736,8 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-vday b{font-size:14px}",
     ".ct-vday.on{border-color:#2E5B44;background:#E4ECE4}",
     ".ct-vday.empty{color:#9aa093}",
+    ".ct-vbar{display:flex;align-items:center;gap:6px;margin:12px 0}.ct-vbar .ct-vstrip{margin:0;flex-wrap:nowrap;gap:6px}.ct-varr{width:34px;align-self:stretch;border:1px solid #D5DACF;border-radius:10px;background:#fff;font-size:20px;line-height:1;color:#1F3D2E;cursor:pointer}.ct-vrange{display:flex;align-items:center;gap:10px;margin-left:8px}.ct-vrm,.ct-vico{display:none}.ct-vday i{font-style:normal;font-size:11px;font-weight:700;line-height:16px;min-width:16px;height:16px;border-radius:8px;margin-top:2px}.ct-vday:not(.empty) i{background:#2E5B44;color:#fff}.ct-vbar .ct-vday.empty i{display:none}.ct-vbar .ct-vday.empty{justify-content:center}@media (max-width:700px){.ct-vempty>div{display:flex !important;flex-direction:row !important;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden;min-width:0}.ct-vempty>div>span+span{font-size:12.5px !important}.ct-vempty>button{flex:none}}",
+    "@media (max-width:700px){.ct-vbar{position:sticky;top:0;z-index:6;background:#F5F6F1;margin:6px 0 4px;padding:6px 0;gap:4px}.ct-vbar .ct-vstrip{flex:1;min-width:0;gap:4px}.ct-vbar .ct-vday{flex:1;min-width:0;padding:5px 0 4px}.ct-varr{width:28px}.ct-vrange{display:none}.ct-vrm{display:block;font-size:13px;color:#5f675a;padding:6px 0;white-space:nowrap}.ct-vrm.back{color:#1F3D2E;font-weight:600;background:#E4ECE4;border-radius:999px;padding:6px 10px}.ct-vico{display:inline}.ct-vcard{scroll-margin-top:76px}.ct-vcard:has(.ct-vempty){padding:7px 10px 7px 14px;margin-bottom:6px}}",
     "@media (max-width:700px){.ct-vrow,.ct-vhead{grid-template-columns:minmax(0,1fr) 46px 58px}.ct-vhead .ct-vact,.ct-vrow .ct-vact{display:none}.ct-vrow{cursor:pointer}.ct-vaddm{display:block !important;padding-top:10px;border-top:1px solid #ECEEE7}.ct-vday{min-width:0;flex:1}.ct-vnav{display:grid !important;grid-template-columns:40px minmax(0,1fr) 40px auto;gap:6px !important;margin:10px 0 !important}.ct-vnav>button:nth-child(1){order:1}.ct-vnav>.ct-vweek{order:2;text-align:center;margin:0 !important;font-size:15px !important;white-space:nowrap}.ct-vnav>button:nth-child(3){order:3}.ct-vnav>button:nth-child(2){order:4;white-space:nowrap}.ct-vlbl{display:none}}",
     ".ct-dash{display:none}",
     "@media (max-width:700px){.ct-vinfo{display:none}}",
@@ -9701,6 +9751,8 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:700px){.ct-vempty{gap:8px}.ct-vempty>div{min-width:0}.ct-vempty>div>span:nth-child(2){display:block;margin-left:0 !important}.ct-vempty>button{flex:none;white-space:nowrap}}",
     ".ct-vmore>a.ct-vbtn,.ct-vmore>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:40px}.ct-vmore>a.ct-vbtn{padding:0 10px;border:1px solid #DDE1D6;border-radius:6px;background:#fff;color:#6B7368;font-size:12.5px;font-weight:500;text-decoration:none}",
     ".ct-vaddm{display:none}",
+    ".ct-vq{display:none}.ct-vtools{display:flex;gap:6px;margin-bottom:8px}.ct-vtools button{width:40px;height:36px;border:1px solid #DDE1D6;border-radius:8px;background:#fff;font-weight:700}.ct-vins{min-height:180px;border:1px solid #DDE1D6;border-radius:10px;padding:10px 12px;font-size:16px;outline:none;background:#fff}.ct-vins ul{margin:0 0 0 18px;padding:0;list-style:disc}.ct-vhist{padding:10px 0;border-top:1px solid #ECEEE7}.ct-vhist:first-child{border-top:0;padding-top:0}.ct-vhtop{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px;font-size:13.5px}",
+    "@media (max-width:700px){.ct-vq{display:grid;grid-column:1 / -1;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px;cursor:default}.ct-vq>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;border:0;border-radius:10px;background:#EEF1EA;color:#1F3D2E;font-weight:600;font-size:11.5px;line-height:1.2;font-family:inherit;text-decoration:none;cursor:pointer}.ct-vq>*:active{background:#DDE6DA}.ct-vq>button:disabled{background:#F5F6F1;color:#B5BBB3;cursor:default}}",
     ".ct-list .ct-dupf{display:none !important}",
     "@media (min-width:701px){.ct-list .lp-tbl .ct-dup{display:none !important}.ct-list .lp-tbl .ct-dash{display:inline}.ct-list .lp-tbl .ct-name>.ct-dup:first-child+.ct-nm::before,.ct-list .lp-tbl .ct-name>.ct-dup:first-child+.ct-dup+.ct-nm::before{content:none !important}.ct-list .lp-tbl td:nth-child(5),.ct-list .lp-tbl td:nth-child(5) *,.ct-list .lp-tbl td:nth-child(6),.ct-list .lp-tbl td:nth-child(6) *,.ct-list .lp-tbl td:nth-child(7),.ct-list .lp-tbl td:nth-child(7) *{white-space:nowrap !important}.ct-list .lp-tbl td:nth-child(7),.ct-list .lp-tbl td:nth-child(7) *{font-family:inherit !important}.ct-list .lp-tbl td:nth-child(5),.ct-list .lp-tbl td:nth-child(6),.ct-list .lp-tbl td:nth-child(7){padding-left:6px !important;padding-right:4px !important}.ct-list .lp-tbl col:nth-child(2){width:104px !important}.ct-list .lp-tbl col:nth-child(5){width:108px !important}.ct-list .lp-tbl col:nth-child(6){width:80px !important}.ct-list .lp-tbl col:nth-child(7){width:110px !important}}",
     ".ct-temp,.ct-next{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap;background:#EEF0EA;color:#5B655C}",
@@ -9822,7 +9874,15 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-ms-menu input[type=checkbox]{accent-color:#1F3D2E;width:15px;height:15px}",
     ".ct-only{visibility:hidden;flex:none;border:1px solid #DDE2D8 !important;background:#fff !important;border-radius:6px;padding:1px 9px !important;font-size:12px;font-weight:700;color:#1F6B3A;cursor:pointer;box-shadow:0 1px 2px rgba(20,40,30,.08);text-transform:none;letter-spacing:normal}",
     ".ct-row:hover .ct-only,.ct-only:focus-visible{visibility:visible}",
-    "@media (hover:none){.ct-only{visibility:visible}}"
+    "@media (hover:none){.ct-only{visibility:visible}}",
+    "input[type=checkbox]{accent-color:#1F3D2E}",
+    ".ct-sheet input:focus,.ct-sheet textarea:focus{outline:2px solid #1F3D2E !important;outline-offset:0}",
+    "@media (max-width:700px){*::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important}[style*=\"IBM Plex Mono\"]{font-family:'IBM Plex Sans',-apple-system,sans-serif !important;font-variant-numeric:tabular-nums}:is(button,input,textarea,a)[style*=\"border-radius: 4px\"],:is(button,input,textarea,a)[style*=\"border-radius: 6px\"],:is(button,input,textarea,a)[style*=\"border-radius: 8px\"],.sbm-pbtn,.ct-act{border-radius:10px !important}}",
+    "@media (max-width:700px){.lp-gutter,.lp-head.lp-gutter{padding-left:14px !important;padding-right:14px !important}.ct-list .lp-tbl tr.lp-row{margin:0 0 6px !important}.lp-head+.lp-gutter>div:first-child{border-radius:10px !important}.ct-swrap{padding:10px 14px 6px !important}.ct-swrap.v{display:none !important}.ct-swrap>div{flex:1}.ct-swrap>div>div{display:flex !important}.ct-swrap>div>div>button{flex:1}.ct-vpage{padding:12px 14px 40px !important}.ct-embed .ct-rhead.ct-rhead{padding:6px 14px 4px !important}.ct-embed .ct-rhead+div{padding:8px 14px 32px !important}.sm-wrap.sm-wrap{padding:8px 14px 32px !important}}",
+    "@media (max-width:700px){.ct-hsearch>button{border-radius:12px !important}.ct-av{display:none !important}.ct-lsub{flex-wrap:nowrap !important;white-space:nowrap;overflow:hidden;font-size:12px !important}.ct-lsub>span:last-child{overflow:hidden;text-overflow:ellipsis}.ct-ly{display:flex !important;flex-wrap:wrap;margin:4px 0 0 !important;gap:3px 6px !important}.ct-logbar{flex-wrap:wrap !important;overflow:visible !important}.ct-logbar>div{flex:1 1 100% !important;margin-left:0 !important}.ct-logbar>div:first-child>button{flex:1 1 0 !important}.ct-season{display:grid !important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto minmax(0,1.25fr) minmax(0,1fr)}.ct-season>button:first-child{grid-column:1 / -1;justify-self:start}.ct-season>select{padding-right:22px !important;background-position:right 6px center !important}.lp-insights-edit{background:#fff !important}.sbm-val{font-size:17px !important}.ct-logbar input[type=date]{width:auto !important;min-width:0;flex:1 1 150px !important}.ct-logbar>div:last-child>div:has(input[type=date]){flex:1 1 200px !important}.ct-taskrow{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.ct-taskrow>div{min-width:0}}",
+    ".ct-ms-btn{padding-right:30px !important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231F3D2E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\") !important;background-repeat:no-repeat !important;background-position:right 10px center !important}",
+    ".ct-ms-btn>:last-child:not(:first-child){display:none !important}",
+    "@media (max-width:700px){.ct-ms-btn{font-size:16px !important}}"
   ].join("");
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   var box = null, sel = null, moved = false, sx = 0, sy = 0;
