@@ -2402,7 +2402,6 @@ function TodayHome(p){
   var eS = useState(""), verr = eS[0], setVerr = eS[1];
   var tS = useState(""), term = tS[0], setTerm = tS[1];
   var aS = useState(false), adding = aS[0], setAdding = aS[1];
-  var qS = useState(""), aq = qS[0], setAq = qS[1];
   var bS = useState(false), busy = bS[0], setBusy = bS[1];
   var mS = useState(""), note = mS[0], setNote = mS[1];
   var acS = useState(null), acct = acS[0], setAcct = acS[1];
@@ -2447,20 +2446,13 @@ function TodayHome(p){
     visits = vd.plan.filter(function(x){ return String(x.rep || "").toLowerCase() === repKey.toLowerCase() && x.date === vd.today; })
       .sort(function(a, b){ return (a.order || 0) - (b.order || 0); });
   }
-  var matches = [];
-  if (vd && vd.customers && aq.trim().length >= 2) {
-    var nq = aq.trim().toLowerCase();
-    var mine = String(repKey).split(" ")[0].toLowerCase();
-    var hit = vd.customers.filter(function(c){ return (String(c[2]) + " " + String(c[1]) + " " + String(c[3]) + " " + String(c[4])).toLowerCase().indexOf(nq) > -1; });
-    matches = hit.filter(function(c){ return String(c[5]).toLowerCase().indexOf(mine) > -1; }).concat(hit.filter(function(c){ return String(c[5]).toLowerCase().indexOf(mine) === -1; })).slice(0, 8);
-  }
-  function addVisit(c){
+  function addVisit(date, c){
     if (busy) return;
     setBusy(true);
-    gs("visitsAdd", vd.today, c[0], c[1], c[2], repKey).then(function(r){
+    gs("visitsAdd", date, c[0], c[1], c[2], repKey).then(function(r){
       setVd(function(d){ return Object.assign({}, d, { plan: d.plan.concat([r]) }); });
-      setBusy(false); setAdding(false); setAq(""); setNote("Added " + c[2] + " to today.");
-    }).catch(function(e){ setBusy(false); setNote((e && e.message) || "Could not add the visit."); });
+      setBusy(false); setAdding(false); setNote("Added " + c[2] + " to " + new Date(date + "T12:00:00").toLocaleDateString("en-US", { weekday:"short", month:"short", day:"numeric" }) + ".");
+    }).catch(function(e){ setBusy(false); setNote((e && e.message) || "Could not add the visit."); setAdding(false); });
   }
   var tones = { red:{ bg:"#F5E1DC", fg:"#B04A37" }, amber:{ bg:"#F7ECD3", fg:"#7A5A16" }, green:{ bg:"#E4ECE4", fg:"#2E5B44" }, gray:{ bg:"#EEF0EA", fg:"#5B655C" } };
   function tag(text, tone){
@@ -2506,25 +2498,14 @@ function TodayHome(p){
   function stop(fn){ return function(e){ e.stopPropagation(); fn(); }; }
   var openVisits = function(){ window.__ctNav.go("visits"); };
 
-  var picker = adding ? h("div", { style:{ padding:"12px 16px", background:C.band, borderBottom:"1px solid " + C.borderLight } },
-    h("div", { style:{ display:"flex", alignItems:"center", gap:8, border:"2px solid " + C.green, borderRadius:10, padding:"2px 12px", background:"#fff" } },
-      h(Search, { style:{ width:16, height:16, color:C.muted, flex:"none" } }),
-      h("input", { autoFocus:true, value:aq, onChange:function(e){ setAq(e.target.value); }, placeholder:"Type a customer name to add to today", autoComplete:"off",
-        style:{ flex:1, padding:"11px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } }),
-      h("button", { onClick:function(){ setAdding(false); setAq(""); }, "aria-label":"Close", style:{ display:"flex", padding:6 } }, h(X, { style:{ width:16, height:16, color:C.muted } }))),
-    aq.trim().length >= 2 && !matches.length ? h("div", { style:{ fontSize:13, color:C.muted, padding:"10px 4px 0" } }, "No customer found.") : null,
-    matches.map(function(c, i){
-      return h("div", { key:"m" + i, className:"lp-hover", onClick:function(){ addVisit(c); }, style:{ display:"flex", alignItems:"center", gap:10, padding:"10px 8px", marginTop:4, borderRadius:8, cursor:"pointer", minHeight:44 } },
-        h("div", { style:{ flex:1, minWidth:0 } },
-          h("div", { style:{ fontSize:14.5, fontWeight:600, color:C.text } }, c[2]),
-          h("div", { style:{ fontSize:12, color:C.muted } }, [c[3], c[4]].filter(Boolean).join(", "))),
-        h("span", { style:{ fontSize:12.5, fontWeight:600, color:C.greenText } }, busy ? "Adding..." : "Add to today"));
-    })) : null;
+  var picker = adding && vd ? h(VisitAddModal, { data:vd, rep:repKey, busy:busy, date:vd.today, planOn:function(d){ return vd.plan.filter(function(x){ return x.date === d; }); },
+    onClose:function(){ if (!busy) setAdding(false); }, onAdd:addVisit }) : null;
 
   var visitBody;
   if (verr) visitBody = empty(verr);
+  else if (vd && vd.tabErr && vd.tabErr[repKey]) visitBody = empty("The visits could not be read. " + vd.tabErr[repKey]);
   else if (!vd) visitBody = empty("Loading today's visits...");
-  else if (!visits.length && !adding) visitBody = empty("No visits planned for today.");
+  else if (!visits.length) visitBody = empty("No visits planned for today.");
   else visitBody = visits.map(function(x, i){
     var done = x.status === "Visited";
     var open = x.lead ? function(){ p.onOpenLead(x.lead); } : null;
@@ -2534,7 +2515,7 @@ function TodayHome(p){
   });
   var soon = (vd && vd.plan) ? vd.plan.filter(function(x){ return String(x.rep || "").toLowerCase() === repKey.toLowerCase() && x.date > vd.today && x.status !== "Visited"; })
     .sort(function(a, b){ return String(a.date).localeCompare(String(b.date)) || (a.order || 0) - (b.order || 0); }).slice(0, 2) : [];
-  if (vd && !verr && !visits.length && !adding && soon.length) visitBody = h("div", { style:{ padding:"12px 16px", fontSize:13.5, color:C.muted } }, "Nothing planned today.");
+  if (vd && !verr && !visits.length && soon.length) visitBody = h("div", { style:{ padding:"12px 16px", fontSize:13.5, color:C.muted } }, "Nothing planned today.");
   var soonRows = soon.map(function(x, i){
     var day = new Date(x.date + "T12:00:00").toLocaleDateString("en-US", { weekday:"short", month:"short", day:"numeric" });
     return listRow("s" + i, x.lead ? function(){ p.onOpenLead(x.lead); } : null, x.cust, x.cust, [day], null);
@@ -8780,7 +8761,8 @@ function VisitsReport() {
   if (!data) return h("div", { style: { fontFamily: FONT, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.muted, gap: 8 } },
     h(Loader2, { className: "lp-spin", style: { width: 18, height: 18 } }), "Loading your visits…");
 
-  const fromTab = data.plan.some(p => p.rep === viewRep && p.tab);
+  const fromTab = (data.tabReps || []).indexOf(viewRep) > -1;
+  const tabErr = (data.tabErr || {})[viewRep] || "";
   const mine = viewRep === data.me || (data.edit || []).indexOf(viewRep) > -1;
   const plan = data.plan.filter(p => p.rep === viewRep);
   const setPlan = fn => setData(d => ({ ...d, plan: fn(d.plan) }));
@@ -8824,7 +8806,7 @@ function VisitsReport() {
       return h("div", { key: p.pid, className: "ct-vrow" + (past ? " past" : ""), onClick: () => { if (mine && phone()) setModal({ t: "log", v: p }); } },
         h("div", { style: { minWidth: 0 } },
           h(mine && phone() ? "span" : "a", { className: "ct-vname", href: p.lead ? leadDetailUrl_(p.lead) : undefined, target: "_blank", rel: "noopener" }, p.cust),
-          p.tab && !p.lead ? h("span", { style: { marginLeft: 8, fontSize: 11, color: C.amberDark }, title: "The name in the route sheet does not match one customer in the CRM list." }, "not matched") : null,
+          !p.lead ? h("span", { style: { marginLeft: 8, fontSize: 11, color: C.amberDark }, title: "This name is not linked to a customer in the CRM." }, "not in CRM") : null,
           p.follow || p.arrive ? h("div", { style: { fontSize: 12, color: C.muted, marginTop: 2, display: "flex", gap: 10 } },
             p.arrive ? h("span", null, p.arrive + (p.leave ? "\u2013" + p.leave : "")) : null,
             p.follow ? h("span", { style: { color: C.red, fontWeight: 600 } }, "Follow-up needed") : null) : null,
@@ -8886,6 +8868,7 @@ function VisitsReport() {
           data.reps.length > 1 && h("select", { value: viewRep, onChange: e => setViewRep(e.target.value), title: "Whose plan to show.", style: { padding: "6px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 13, background: "#fff" } },
             data.reps.map(r => h("option", { key: r, value: r }, r === data.me ? r + " (me)" : r))),
           smallBtn(h("span", null, h("span", { className: "ct-vlbl" }, "Reload"), h("span", { className: "ct-vico" }, "\u21BB")), load, { title: "Reload" }))),
+      tabErr ? h("div", { role: "alert", style: { marginTop: 10, fontSize: 13.5, color: C.red, background: "#F5E1DC", padding: "8px 12px", borderRadius: 8 } }, "The visits could not be read. " + tabErr) : null,
       !mine ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.amberDark, background: C.amberPale, padding: "6px 12px", borderRadius: 8 } }, fromTab ? viewRep + "'s visits are saved in " + viewRep + "'s own route sheet. Only " + viewRep + " can change them." : "You are looking at " + viewRep + "'s plan. Only " + viewRep + " can change it.") : (fromTab ? h("div", { className: "ct-vinfo", style: { marginTop: 10, fontSize: 13, color: C.muted, background: C.chip, padding: "6px 12px", borderRadius: 8 } }, "These visits are saved in " + (viewRep === data.me ? "your" : viewRep + "'s") + " own route sheet, the same sheet the Sales Rep app uses. The visit note reaches the customer page within the hour.") : null),
       h("div", { style: { display: "flex", gap: 4, borderBottom: "1px solid " + C.border, marginTop: 12 } },
         tabBtn("week", "My week"), tabBtn("follow", "Follow-ups", followN), tabBtn("req", "Task requests")),
@@ -8894,8 +8877,8 @@ function VisitsReport() {
       tab === "req" ? h(TaskRequests, { tasks, tasksErr, reload: loadTasks, setToast }) : null),
     busy ? h("div", { style: { position: "fixed", right: 16, bottom: "var(--ct-fab, 16px)", background: C.green, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 13, display: "flex", gap: 8, alignItems: "center", zIndex: 970 } }, h(Loader2, { className: "lp-spin", style: { width: 14, height: 14 } }), "Saving…") : null,
     toast ? h("div", { style: { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: modal ? 90 : "var(--ct-fab, 20px)", background: C.text, color: "#fff", padding: "10px 16px", borderRadius: 8, fontSize: 13.5, maxWidth: "90vw", zIndex: 970 } }, toast) : null,
-    modal && modal.t === "add" ? h(VisitAddModal, { data, date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => setModal(null),
-      onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); load(); }) }) : null,
+    modal && modal.t === "add" ? h(VisitAddModal, { data, rep: viewRep, busy: busy === "add", date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => setModal(null),
+      onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); setWeekStart(vMonday_(date)); load(); }) }) : null,
     modal && modal.t === "card" ? h(VisitCardModal, { key: modal.kind + modal.v.pid, v: modal.v, kind: modal.kind, onClose: () => setModal(null), setToast }) : null,
     modal && modal.t === "move" ? h(VisitsModal, { title: "Move " + modal.v.cust, onClose: () => setModal(null) },
       h(MoveForm, { v: modal.v, onSave: d => run("mv", gs("visitsMove", modal.v.pid, d, 0), () => { setModal(null); load(); setWeekStart(vMonday_(d)); }) })) : null,
@@ -8964,29 +8947,46 @@ function VisitCardModal({ v, kind, onClose, setToast }) {
     : h("div", { style: { color: C.muted, fontSize: 14 } }, "No past visits recorded."));
 }
 
-function VisitAddModal({ data, date, planOn, onClose, onAdd }) {
+function VisitAddModal({ data, rep, date, planOn, busy, onClose, onAdd }) {
   const h = React.createElement;
   const [d, setD] = useState(date);
   const [q, setQ] = useState("");
-  const first = String(data.me).trim().split(/\s+/)[0].toLowerCase();
-  const already = {}; planOn(d).filter(p => p.rep === data.me).forEach(p => { already[p.lead] = true; });
+  const [sel, setSel] = useState(null);
+  const first = String(rep || data.me).trim().split(/\s+/)[0].toLowerCase();
+  const norm = x => String(x || "").trim().replace(/\s+/g, " ").toLowerCase();
+  const typed = q.trim().replace(/\s+/g, " ");
   const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const t = q.trim().toLowerCase();
     let a = data.customers;
-    if (s) a = a.filter(c => (c[2] + " " + c[1] + " " + c[3] + " " + c[4]).toLowerCase().indexOf(s) > -1);
-    const mineFirst = a.filter(c => String(c[5]).toLowerCase().indexOf(first) > -1);
+    if (t) a = a.filter(c => (c[2] + " " + c[1] + " " + c[3] + " " + c[4]).toLowerCase().indexOf(t) > -1);
+    const own = a.filter(c => String(c[5]).toLowerCase().indexOf(first) > -1);
     const rest = a.filter(c => String(c[5]).toLowerCase().indexOf(first) === -1);
-    return mineFirst.concat(rest).slice(0, 40);
+    return own.concat(rest).slice(0, 40);
   }, [q, data]);
-  return h(VisitsModal, { title: "Add a visit", onClose, wide: true },
-    h("div", { style: { display: "flex", gap: 8, alignItems: "center", marginBottom: 10 } },
-      h("span", { style: { fontSize: 13, color: C.muted } }, "Day"),
-      h("input", { type: "date", value: d, onChange: e => setD(e.target.value), style: { padding: "7px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } })),
-    h("input", { autoFocus: true, value: q, onChange: e => setQ(e.target.value), placeholder: "Search customer name, code or city…", style: { width: "100%", padding: "9px 11px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14, marginBottom: 8 } }),
-    h("div", { style: { fontSize: 12, color: C.muted, marginBottom: 6 } }, q ? "Your customers are listed first." : "Your customers are listed first. Type to search all " + data.customers.length.toLocaleString("en-US") + " customers."),
-    list.map(c => h("button", { key: c[0], disabled: !!already[c[0]], onClick: () => onAdd(d, c), className: "lp-hover", style: { display: "block", width: "100%", textAlign: "left", padding: "9px 6px", borderTop: "1px solid " + C.borderLight, opacity: already[c[0]] ? .45 : 1 } },
-      h("div", { style: { fontWeight: 600, fontSize: 14 } }, c[2], already[c[0]] ? h("span", { style: { fontWeight: 400, color: C.muted } }, "  (already on this day)") : null),
-      h("div", { style: { fontSize: 12, color: C.muted } }, [c[1], c[3], c[4], c[5]].filter(Boolean).join(" · ")))));
+  const same = !sel && typed ? data.customers.filter(c => norm(c[2]) === norm(typed)) : [];
+  const cust = sel || (same.length === 1 ? same[0] : typed.length > 1 ? ["", "", typed] : null);
+  const dup = !!cust && !!d && planOn(d).some(p => p.rep === (rep || data.me) && (cust[0] ? p.lead === cust[0] : norm(p.cust) === norm(cust[2])));
+  const ok = !!cust && !!d && !dup && !busy;
+  const lab = { fontSize: 12, fontWeight: 600, color: C.muted, textTransform: "uppercase", letterSpacing: ".4px", marginBottom: 4 };
+  const inp = { width: "100%", padding: "10px 11px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 };
+  const foot = h("div", { style: { display: "flex", gap: 8, justifyContent: "flex-end", padding: "10px 18px calc(10px + env(safe-area-inset-bottom))" } },
+    h("button", { type: "button", onClick: onClose, className: "ct-fbtn", style: { padding: "10px 16px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }, "Cancel"),
+    h("button", { type: "button", onClick: () => onAdd(d, cust), disabled: !ok, className: "ct-fbtn main", style: { padding: "10px 22px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14, opacity: ok ? 1 : .5 } }, busy ? "Adding\u2026" : "Add visit"));
+  const info = c => [c[1], c[3], c[4], c[5]].filter(Boolean).join(" \u00B7 ");
+  return h(VisitsModal, { title: "Add a visit", onClose, wide: true, footer: foot },
+    h("div", { style: { marginBottom: 14 } }, h("div", { style: lab }, "Day"), h(VisitPick, { type: "date", value: d, onChange: setD, style: inp })),
+    h("div", { style: lab }, "Customer"),
+    sel ? h("div", { className: "ct-vsel" },
+        h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { fontWeight: 600, fontSize: 15 } }, sel[2]), info(sel) ? h("div", { style: { fontSize: 12.5, color: C.muted } }, info(sel)) : null),
+        h("button", { type: "button", onClick: () => { setSel(null); setQ(""); }, className: "lp-hover", style: { padding: "6px 12px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 13, background: "#fff" } }, "Change"))
+      : h("input", { autoFocus: !window.matchMedia("(max-width:700px)").matches, value: q, onChange: e => setQ(e.target.value), placeholder: "Search or type a name", autoComplete: "off", style: inp }),
+    dup ? h("div", { role: "alert", style: { fontSize: 13, color: C.red, marginTop: 8 } }, cust[2] + " is already planned on this day.") : null,
+    !sel && cust && !dup ? h("div", { className: "ct-vfree" }, cust[0] ? "This is " + cust[2] + (info(cust) ? " (" + info(cust) + ")" : "") + " in the CRM." : list.length ? "Pick a customer below, or add \u201C" + typed + "\u201D as you typed it (not linked to a customer)." : "\u201C" + typed + "\u201D is not in the CRM list. It will be added as you typed it, not linked to a customer.") : null,
+    !sel ? h("div", { style: { marginTop: 10 } },
+      h("div", { style: { fontSize: 12, color: C.muted, marginBottom: 4 } }, typed ? "" : "Your customers are listed first. Type to search all " + data.customers.length.toLocaleString("en-US") + "."),
+      list.map(c => h("button", { key: c[0], type: "button", onClick: () => setSel(c), className: "lp-hover", style: { display: "block", width: "100%", textAlign: "left", padding: "9px 6px", borderTop: "1px solid " + C.borderLight } },
+        h("div", { style: { fontWeight: 600, fontSize: 14 } }, c[2]),
+        h("div", { style: { fontSize: 12, color: C.muted } }, info(c))))) : null);
 }
 
 function VisitLogModal({ v, past, extra, busy, onClose, onSave }) {
@@ -9756,6 +9756,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:700px){.ct-vempty{gap:8px}.ct-vempty>div{min-width:0}.ct-vempty>div>span:nth-child(2){display:block;margin-left:0 !important}.ct-vempty>button{flex:none;white-space:nowrap}}",
     ".ct-vmore>a.ct-vbtn,.ct-vmore>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:40px}.ct-vmore>a.ct-vbtn{padding:0 10px;border:1px solid #DDE1D6;border-radius:6px;background:#fff;color:#6B7368;font-size:12.5px;font-weight:500;text-decoration:none}",
     ".ct-vaddm{display:none}",
+    ".ct-vsel{display:flex;align-items:center;gap:10px;border:1px solid #2E5B44;background:#E4ECE4;border-radius:10px;padding:10px 12px}.ct-vfree{font-size:13px;color:#7A5A16;background:#F7ECD3;border-radius:8px;padding:8px 10px;margin-top:8px}",
     ".ct-vq{display:none}.ct-vtools{display:flex;gap:6px;margin-bottom:8px}.ct-vtools button{width:40px;height:36px;border:1px solid #DDE1D6;border-radius:8px;background:#fff;font-weight:700}.ct-vins{min-height:180px;border:1px solid #DDE1D6;border-radius:10px;padding:10px 12px;font-size:16px;outline:none;background:#fff}.ct-vins ul{margin:0 0 0 18px;padding:0;list-style:disc}.ct-vhist{padding:10px 0;border-top:1px solid #ECEEE7}.ct-vhist:first-child{border-top:0;padding-top:0}.ct-vhtop{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px;font-size:13.5px}",
     "@media (max-width:700px){.ct-vq{display:grid;grid-column:1 / -1;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px;cursor:default}.ct-vq>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;border:0;border-radius:10px;background:#EEF1EA;color:#1F3D2E;font-weight:600;font-size:11.5px;line-height:1.2;font-family:inherit;text-decoration:none;cursor:pointer}.ct-vq>*:active{background:#DDE6DA}.ct-vq>button:disabled{background:#F5F6F1;color:#B5BBB3;cursor:default}}",
     ".ct-list .ct-dupf{display:none !important}",
