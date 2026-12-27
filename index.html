@@ -1950,6 +1950,31 @@ function MergeReviewScreen({ suggestions, onBack, onReview, showAllReps }){
 
 
 
+
+const ADD_CUTOFF_DAYS_ = 2;
+function addDaysLeft_(isos, today){
+  const p = today || new Intl.DateTimeFormat("en-CA", { timeZone:"America/Los_Angeles", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date());
+  const day = t => { const m = String(t || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : null; };
+  const work = n => { const w = (n + 4) % 7; return w !== 0 && w !== 6; };
+  const now = day(p);
+  const left = (isos || []).map(day).filter(x => x !== null).map(ship => {
+    let last = ship;
+    for (let k = 0; k < ADD_CUTOFF_DAYS_;) { last--; if (work(last)) k++; }
+    if (last < now) return -1;
+    let n = 0;
+    for (let d = now + 1; d <= last; d++) if (work(d)) n++;
+    return n;
+  }).sort((a, b) => a - b);
+  if (!left.length) return null;
+  const open = left.filter(x => x >= 0);
+  return open.length ? open[0] : -1;
+}
+function AddLeftTag({ isos }){
+  const n = addDaysLeft_(isos);
+  if (n === null) return null;
+  const t = n < 0 ? ["Too late to add", "#EEF0EA", "#5B655C"] : n === 0 ? ["Last day to add", "#F5E1DC", "#B04A37"] : n === 1 ? ["1 day left to add", "#F5E1DC", "#B04A37"] : [n + " days left to add", n <= 3 ? "#F7ECD3" : "#E4ECE4", n <= 3 ? "#7A5A16" : "#2E5B44"];
+  return React.createElement("span", { title:"The last day to add is " + ADD_CUTOFF_DAYS_ + " working days before the ship date. Weekends do not count.", style:{ fontSize:11.5, fontWeight:700, padding:"2px 9px", borderRadius:999, background:t[1], color:t[2], whiteSpace:"nowrap", flex:"none" } }, t[0]);
+}
 function AddOrdersScreen({ groups, err, showAllReps, onBack, onOpenLead }){
   
   
@@ -1999,7 +2024,8 @@ function AddOrdersScreen({ groups, err, showAllReps, onBack, onOpenLead }){
           g.orderCount > 1 ? React.createElement(Chip, {
             s:{ bg:C.amberPale, fg:C.amberDark, br:"#E5C878" },
             title:`${g.orderCount} separate orders this week, shown as one line.`
-          }, `${g.orderCount} orders`) : null
+          }, `${g.orderCount} orders`) : null,
+          React.createElement(AddLeftTag, { isos:g.shipIsos })
         ),
         React.createElement("div", {
           style:{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap", marginTop:3, fontSize:12, color:C.muted }
@@ -2350,10 +2376,10 @@ function AdminScreen(){
     if (mBusy) return;
     setMBusy(true);
     gs("sendRepMessage", mTo, mText, vFrom, vUntil).then(function(r){
-      setMBusy(false); setMText(""); setNote("Message sent to " + r.to + ". Shows from " + r.from + " to " + r.until + ".");
+      setMBusy(false); setMText(""); setNote("Message posted for " + r.to + ". Shows from " + r.from + " to " + r.until + ".");
       setMFrom(""); setMUntil("");
       gs("getMyMessages").then(setMsgs);
-    }).catch(function(e){ setMBusy(false); setNote((e && e.message) || "Could not send the message."); });
+    }).catch(function(e){ setMBusy(false); setNote((e && e.message) || "Could not post the message."); });
   }
   var composing = true;
   var durs = [[1, "1 day"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"]];
@@ -2363,7 +2389,7 @@ function AdminScreen(){
   var vUntil = mUntil && mUntil >= vFrom ? mUntil : addDays(vFrom, 2);
   var dateBox = function(label, value, min, set){ return h("label", { style:{ flex:"1 1 150px", fontSize:12.5, color:C.muted } }, label, h("input", { type:"date", value:value, min:min, onChange:function(e){ set(e.target.value); }, style:{ display:"block", width:"100%", marginTop:4, fontSize:16, padding:"8px 10px", borderRadius:10, border:"1px solid " + C.border, background:"#fff", color:C.text } })); };
   var composer = composing ? h("div", { style:{ padding:"16px", marginBottom:16, borderRadius:14, background:"#fff", border:"2px solid " + C.green } },
-    h("div", { style:{ fontSize:16, fontWeight:700, color:C.text, fontFamily:FONT_DISPLAY, marginBottom:10 } }, "Send a message"),
+    h("div", { style:{ fontSize:16, fontWeight:700, color:C.text, fontFamily:FONT_DISPLAY, marginBottom:10 } }, "Post a message"),
     h("select", { value:mTo, onChange:function(e){ setMTo(e.target.value); }, style:{ width:"100%", fontSize:16, padding:"11px 10px", borderRadius:10, border:"1px solid " + C.border, background:"#fff", marginBottom:10, minHeight:44 } },
       h("option", { value:"" }, "Who is it for?"), h("option", { value:"Everyone" }, "Everyone"),
       ((msgs && msgs.reps) || []).map(function(n){ return h("option", { key:n, value:n }, n); })),
@@ -2374,7 +2400,7 @@ function AdminScreen(){
       var on = vUntil === addDays(vFrom, d[0] - 1);
       return h("button", { key:d[0], onClick:function(){ setMUntil(addDays(vFrom, d[0] - 1)); }, style:{ fontSize:13.5, padding:"0 14px", minHeight:38, borderRadius:999, cursor:"pointer", border:"1px solid " + (on ? C.green : C.border), background: on ? C.green : "#fff", color: on ? "#fff" : C.text } }, d[1]);
     })),
-    h("div", { style:{ display:"flex", gap:8 } }, btn(mBusy ? "Sending..." : "Send", sendMsg, true))) : null;
+    h("div", { style:{ display:"flex", gap:8 } }, btn(mBusy ? "Posting..." : "Post", sendMsg, true))) : null;
   var pill = function(text, on){ return h("span", { style:{ flex:"none", fontSize:12, fontWeight:700, padding:"2px 10px", borderRadius:999, border:"1px solid " + (on ? C.green : C.border), background: on ? C.green : "#fff", color: on ? "#fff" : C.text } }, text); };
   var accessCard = h("div", { style:{ padding:"16px", marginBottom:16, borderRadius:14, background:"#fff", border:"1px solid " + C.border } },
     h("div", { style:{ fontSize:16, fontWeight:700, color:C.text, fontFamily:FONT_DISPLAY, marginBottom:4 } }, "Who has access"),
@@ -2566,9 +2592,10 @@ function TodayHome(p){
         h("input", { value:term, onChange:function(e){ setTerm(e.target.value); },
           onKeyDown:function(e){ if (e.key === "Enter" && term.trim()) p.onSearchGo(term); },
           placeholder: window.matchMedia("(max-width:700px)").matches ? "Search customers" : "Search company, contact or ID", autoComplete:"off",
-          style:{ flex:1, padding:"13px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } })),
+          style:{ flex:1, padding:"13px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } }),
+        term ? h("button", { type:"button", className:"lp-nogrow", "aria-label":"Clear search", onClick:function(){ setTerm(""); }, style:{ display:"flex", padding:8, margin:-8, flex:"none" } }, h(X, { style:{ width:16, height:16, color:C.muted } })) : null),
       btn("Add lead", p.onAddLead, true, Plus)),
-      h("div", { style:{ fontSize:12, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", marginBottom:8 } }, "All views"),
+      term.trim() ? h("div", { className:"ct-hres", style:{ margin:"-4px 0 16px" } }, p.status !== "ok" && !all.length ? h("div", { style:{ fontSize:13.5, color:C.muted, padding:"6px 2px" } }, "Loading customers\u2026") : h(HomeSearchResults, { term:term, all:p.inScope || all, onOpenLead:p.onOpenLead, onSearchGo:p.onSearchGo })) : null,
       h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:22 } }, chips),
       note ? h("div", { role:"status", style:{ marginBottom:14, padding:"10px 14px", borderRadius:10, background:"#E4ECE4", color:"#2E5B44", fontSize:14, fontWeight:600 } }, note) : null,
       h("div", { style:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap:20, alignItems:"start" } }, visitCard, callCard),
@@ -4678,7 +4705,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   if (screen === "home") return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
     React.createElement(HomeScreen, {
-      tabCounts, status, errMsg, myName, all, routePlan,
+      tabCounts, status, errMsg, myName, all, routePlan, inScope: all.filter(isMyRep),
       mergeSuggestions: visibleMergeSuggestions,
       mergeTotal: visibleMergeSuggestions.length,
       onMergeReview: sug => setMergeConfirm(sug),
@@ -9885,7 +9912,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-sheet input:focus,.ct-sheet textarea:focus{outline:2px solid #1F3D2E !important;outline-offset:0}",
     "@media (max-width:700px){*::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important}[style*=\"IBM Plex Mono\"]{font-family:'IBM Plex Sans',-apple-system,sans-serif !important;font-variant-numeric:tabular-nums}:is(button,input,textarea,a)[style*=\"border-radius: 4px\"],:is(button,input,textarea,a)[style*=\"border-radius: 6px\"],:is(button,input,textarea,a)[style*=\"border-radius: 8px\"],.sbm-pbtn,.ct-act{border-radius:10px !important}}",
     "@media (max-width:700px){.lp-gutter,.lp-head.lp-gutter{padding-left:14px !important;padding-right:14px !important}.ct-list .lp-tbl tr.lp-row{margin:0 0 6px !important}.lp-head+.lp-gutter>div:first-child{border-radius:10px !important}.ct-swrap{padding:10px 14px 6px !important}.ct-swrap.v{display:none !important}.ct-swrap>div{flex:1}.ct-swrap>div>div{display:flex !important}.ct-swrap>div>div>button{flex:1}.ct-vpage{padding:12px 14px 40px !important}.ct-embed .ct-rhead.ct-rhead{padding:6px 14px 4px !important}.ct-embed .ct-rhead+div{padding:8px 14px 32px !important}.sm-wrap.sm-wrap{padding:8px 14px 32px !important}}",
-    "@media (max-width:700px){.ct-hsearch>button{border-radius:12px !important}.ct-av{display:none !important}.ct-lsub{flex-wrap:nowrap !important;white-space:nowrap;overflow:hidden;font-size:12px !important}.ct-lsub>span:last-child{overflow:hidden;text-overflow:ellipsis}.ct-ly{display:flex !important;flex-wrap:wrap;margin:4px 0 0 !important;gap:3px 6px !important}.ct-logbar{flex-wrap:wrap !important;overflow:visible !important}.ct-logbar>div{flex:1 1 100% !important;margin-left:0 !important}.ct-logbar>div:first-child>button{flex:1 1 0 !important}.ct-season{display:grid !important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto minmax(0,1.25fr) minmax(0,1fr)}.ct-season>button:first-child{grid-column:1 / -1;justify-self:start}.ct-season>select{padding-right:22px !important;background-position:right 6px center !important}.lp-insights-edit{background:#fff !important}.sbm-val{font-size:17px !important}.ct-logbar input[type=date]{width:auto !important;min-width:0;flex:1 1 150px !important}.ct-logbar>div:last-child>div:has(input[type=date]){flex:1 1 200px !important}.ct-taskrow{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.ct-taskrow>div{min-width:0}}",
+    "@media (max-width:700px){.ct-hsearch>button{border-radius:10px !important;padding:0 12px !important}.ct-hsearch{gap:8px !important;margin-bottom:12px !important}.ct-hsearch>div{padding:0 12px !important;border-width:1px !important;border-radius:10px !important;gap:8px !important}.ct-hsearch input{padding:8px 0 !important}.ct-av{display:none !important}.ct-lsub{flex-wrap:nowrap !important;white-space:nowrap;overflow:hidden;font-size:12px !important}.ct-lsub>span:last-child{overflow:hidden;text-overflow:ellipsis}.ct-ly{display:flex !important;flex-wrap:wrap;margin:4px 0 0 !important;gap:3px 6px !important}.ct-logbar{flex-wrap:wrap !important;overflow:visible !important}.ct-logbar>div{flex:1 1 100% !important;margin-left:0 !important}.ct-logbar>div:first-child>button{flex:1 1 0 !important}.ct-season{display:grid !important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto minmax(0,1.25fr) minmax(0,1fr)}.ct-season>button:first-child{grid-column:1 / -1;justify-self:start}.ct-season>select{padding-right:22px !important;background-position:right 6px center !important}.lp-insights-edit{background:#fff !important}.sbm-val{font-size:17px !important}.ct-logbar input[type=date]{width:auto !important;min-width:0;flex:1 1 150px !important}.ct-logbar>div:last-child>div:has(input[type=date]){flex:1 1 200px !important}.ct-taskrow{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.ct-taskrow>div{min-width:0}}",
     ".ct-ms-btn{padding-right:30px !important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231F3D2E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\") !important;background-repeat:no-repeat !important;background-position:right 10px center !important}",
     ".ct-ms-btn>:last-child:not(:first-child){display:none !important}",
     "@media (max-width:700px){.ct-ms-btn{font-size:16px !important}}"
