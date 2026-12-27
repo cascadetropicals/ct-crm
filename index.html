@@ -1332,7 +1332,7 @@ function AddLeadModal({ sources, say, onClose, onCreated }){
 
   return React.createElement("div", {
     onClick: saving ? undefined : onClose,
-    style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
+    className:"ct-modal", style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.45)" }
   },
     React.createElement("div", {
@@ -1458,7 +1458,7 @@ function VisitedModal({ lead, onClose, onSaved }){
 
   return React.createElement("div", {
     onClick: saving ? undefined : onClose,
-    style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
+    className:"ct-modal", style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.45)" }
   },
     React.createElement("div", {
@@ -1604,6 +1604,7 @@ function HomeTile({ tile, count, dot, onPick }){
 
 
 function HomeSearchResults({ term, all, onOpenLead, onSearchGo }){
+  const most = window.matchMedia("(max-width:760px)").matches ? 40 : 8;
   const needle = term.trim().toLowerCase();
   if (!needle) return null;
   const matches = (all || [])
@@ -1613,7 +1614,7 @@ function HomeSearchResults({ term, all, onOpenLead, onSearchGo }){
       const sw = x => (String(x.name || "").toLowerCase().indexOf(needle) === 0) ? 0 : 1;
       return sw(a) - sw(b) || String(a.name || "").localeCompare(String(b.name || ""));
     });
-  const shown = matches.slice(0, 8);
+  const shown = matches.slice(0, most);
 
   return React.createElement("div", {
     style:{ marginTop:10, border:`1px solid ${C.border}`, borderRadius:10, background:"#fff",
@@ -2193,7 +2194,7 @@ function MergeConfirmModal({ sug, busy, onMerge, onDismiss, onClose }){
 
   return React.createElement("div", {
     onClick: busy ? undefined : onClose,
-    style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
+    className:"ct-modal", style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.45)" }
   },
     React.createElement("div", {
@@ -2300,7 +2301,7 @@ function MergePickerModal({ record, onPick, onClose }){
 
   return React.createElement("div", {
     onClick: onClose,
-    style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
+    className:"ct-modal", style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.45)" }
   },
     React.createElement("div", {
@@ -2320,12 +2321,12 @@ function MergePickerModal({ record, onPick, onClose }){
         }, React.createElement(X, { style:{ width:18, height:18 } }))
       ),
       React.createElement("div", { style:{ padding:"14px 18px 8px" } },
-        React.createElement("p", { style:{ fontSize:13, color:C.muted, lineHeight:1.5, marginBottom:10 } },
+        React.createElement("p", { className:"ct-hid", style:{ fontSize:13, color:C.muted, lineHeight:1.5, marginBottom:10 } },
           isCustomer
             ? ("Find the lead that is the same business as " + (record.company || "this customer") + ". Names that look alike are listed first; type to search all leads.")
             : ("Find the ERP customer that is the same business as " + (record.company || "this lead") + ". Names that look alike are listed first; type to search all customers.")),
         React.createElement("input", {
-          autoFocus: true, value: term, onChange: e => setTerm(e.target.value),
+          "data-ctsearch":"1", enterKeyHint:"search", autoCorrect:"off", spellCheck:false, autoFocus: true, value: term, onChange: e => setTerm(e.target.value),
           placeholder: isCustomer ? "Search leads by name, contact, email or phone…" : "Search customers by name, contact, email or phone…",
           style:{ width:"100%", padding:"9px 11px", fontSize:14, border:`1px solid ${C.border}`, borderRadius:6, outline:"none" }
         })
@@ -2439,13 +2440,29 @@ function NoRepAlert({ leads, reps, onOpen, onAssign, onAll }){
         (reps || []).map(n => h("option", { key:n, value:n }, n))))),
     list.length > 5 ? h("button", { type:"button", className:"more", onClick:onAll }, "See all " + list.length) : null);
 }
+
+function SearchCancel({ onClear, label }){
+  return React.createElement("button", { type:"button", className:"ct-cancel lp-nogrow", onMouseDown:e => e.preventDefault(),
+    onClick:() => { if (onClear) onClear(); if (window.__ctSearch) window.__ctSearch.end(); } }, label || "Cancel");
+}
 function TodayHome(p){
   var h = React.createElement;
   var all = p.all || [], myName = p.myName || "";
   var first = myName.split(" ")[0] || "";
   var vS = useState(window.__ctVC.data), vd = vS[0], setVd = vS[1];
   var eS = useState(""), verr = eS[0], setVerr = eS[1];
-  var tS = useState(""), term = tS[0], setTerm = tS[1];
+  var back = useRef(window.__ctHS || {}).current;
+  var tS = useState(back.term || ""), term = tS[0], setTerm = tS[1];
+  
+  useEffect(function(){
+    window.__ctHS = null;
+    if (back.term && window.__ctSearch) window.__ctSearch.open(document.querySelector(".ct-hsearch input"));
+    var el = document.querySelector(".ct-hscroll"); if (el && back.top) el.scrollTop = back.top;
+    function reset(){ setTerm(""); var e2 = document.querySelector(".ct-hscroll"); if (e2) e2.scrollTop = 0; }
+    window.addEventListener("ct-reset", reset);
+    return function(){ window.removeEventListener("ct-reset", reset); };
+  }, []);
+  function openLead(id){ var el = document.querySelector(".ct-hscroll"); window.__ctHS = { term:term, top: el ? el.scrollTop : 0 }; p.onOpenLead(id); }
   var aS = useState(false), adding = aS[0], setAdding = aS[1];
   var bS = useState(false), busy = bS[0], setBusy = bS[1];
   var mS = useState(""), note = mS[0], setNote = mS[1];
@@ -2553,7 +2570,7 @@ function TodayHome(p){
   else if (!visits.length) visitBody = empty("No visits planned for today.");
   else visitBody = visits.map(function(x, i){
     var done = x.status === "Visited";
-    var open = x.lead ? function(){ p.onOpenLead(x.lead); } : null;
+    var open = x.lead ? function(){ openLead(x.lead); } : null;
     return listRow("v" + i, open, x.cust, x.cust,
       [tag(done ? "Visited" : (x.follow ? "Follow-up" : "Planned"), done ? "green" : "amber")],
       done ? null : btn("Log visit", stop(openVisits), true));
@@ -2563,7 +2580,7 @@ function TodayHome(p){
   if (vd && !verr && !visits.length && soon.length) visitBody = h("div", { style:{ padding:"12px 16px", fontSize:13.5, color:C.muted } }, "Nothing planned today.");
   var soonRows = soon.map(function(x, i){
     var day = new Date(x.date + "T12:00:00").toLocaleDateString("en-US", { weekday:"short", month:"short", day:"numeric" });
-    return listRow("s" + i, x.lead ? function(){ p.onOpenLead(x.lead); } : null, x.cust, x.cust, [day], null);
+    return listRow("s" + i, x.lead ? function(){ openLead(x.lead); } : null, x.cust, x.cust, [day], null);
   });
   var visitCard = cardShell("Visits", null,
     [btn("Add visit", function(){ setAdding(!adding); }, false, Plus), btn("All visits", openVisits, false, CalendarDays)],
@@ -2573,7 +2590,7 @@ function TodayHome(p){
     ? empty("Nobody is overdue. Nice.")
     : h("div", { style:{ maxHeight:520, overflowY:"auto", WebkitOverflowScrolling:"touch" } }, calls.map(function(c, i){
         var l = c.l, id = l.leadId || l.id;
-        return listRow("c" + i, function(){ p.onOpenLead(id); }, l.company || l.name, l.company || l.name,
+        return listRow("c" + i, function(){ openLead(id); }, l.company || l.name, l.company || l.name,
           [tag(c.why, c.tone), l.sales12Disp ? (l.sales12Disp + " in 12 mo") : null, [l.city, l.state].filter(Boolean).join(", ") || null], null);
       }));
   var callCard = cardShell("Call or email", calls.length || null, [btn("Open as list", function(){ p.onPick("call"); }, false, null)], callBody);
@@ -2599,23 +2616,25 @@ function TodayHome(p){
   });
   var isAdminUser = !!(msgs && msgs.admin);
   var dateLine = new Date().toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric" });
-  return h("div", { className:"lp-gutter", style:{ flex:1, overflowY:"auto", paddingTop:28, paddingBottom:40, WebkitOverflowScrolling:"touch" } },
-    h("div", { style:{ maxWidth:1040, margin:"0 auto" } },
+  return h("div", { className:"lp-gutter ct-hscroll", style:{ flex:1, overflowY:"auto", paddingTop:28, paddingBottom:40, WebkitOverflowScrolling:"touch" } },
+    h("div", { className:"ct-hin", style:{ maxWidth:1040, margin:"0 auto" } },
       h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0 } }, myName ? (timeGreeting_() + ", " + (acct && acct.admin ? acct.name : first)) : "Cascade Tropicals CRM"),
       acct && acct.admin && acct.viewing !== acct.name ? h("div", { style:{ display:"inline-block", marginTop:6, fontSize:13, fontWeight:700, padding:"4px 12px", borderRadius:999, background:"#F7ECD3", color:"#7A5A16" } }, "Viewing " + acct.viewing + "'s screen") : null,
       msgCards,
       h("div", { style:{ fontSize:14, color:C.muted, margin:"4px 0 16px" } }, dateLine),
-      acct && NO_REP_ALERT_FOR_.indexOf(acct.name) > -1 ? h(NoRepAlert, { leads:p.noRepLeads, reps:p.salesReps, onOpen:p.onOpenLead, onAssign:p.onAssign, onAll:function(){ p.onPick("noRep"); } }) : null,
+      acct && NO_REP_ALERT_FOR_.indexOf(acct.name) > -1 ? h(NoRepAlert, { leads:p.noRepLeads, reps:p.salesReps, onOpen:openLead, onAssign:p.onAssign, onAll:function(){ p.onPick("noRep"); } }) : null,
       h("div", { className:"ct-hsearch", style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:14 } },
       h("div", { style:{ display:"flex", alignItems:"center", gap:10, border:"2px solid " + (term ? C.green : C.border), borderRadius:12, padding:"2px 16px", background:"#fff", flex:"1 1 200px", minWidth:0 } },
         h(Search, { style:{ width:18, height:18, color:C.muted, flex:"none" } }),
-        h("input", { value:term, onChange:function(e){ setTerm(e.target.value); },
-          onKeyDown:function(e){ if (e.key === "Enter" && term.trim()) p.onSearchGo(term); },
+        h("input", { "data-ctsearch":"1", enterKeyHint:"search", autoCorrect:"off", autoCapitalize:"none", spellCheck:false, value:term, onChange:function(e){ setTerm(e.target.value); },
+          onKeyDown:function(e){ if (e.key === "Enter" && term.trim() && !(window.__ctSearch && window.__ctSearch.on())) p.onSearchGo(term); },
           placeholder: window.matchMedia("(max-width:700px)").matches ? "Search customers" : "Search company, contact or ID", autoComplete:"off",
           style:{ flex:1, padding:"13px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } }),
-        term ? h("button", { type:"button", className:"lp-nogrow", "aria-label":"Clear search", onClick:function(){ setTerm(""); }, style:{ display:"flex", padding:8, margin:-8, flex:"none" } }, h(X, { style:{ width:16, height:16, color:C.muted } })) : null),
-      btn("Add lead", p.onAddLead, true, Plus)),
-      term.trim() ? h("div", { className:"ct-hres", style:{ margin:"-4px 0 16px" } }, p.status !== "ok" && !all.length ? h("div", { style:{ fontSize:13.5, color:C.muted, padding:"6px 2px" } }, "Loading customers\u2026") : h(HomeSearchResults, { term:term, all:p.inScope || all, onOpenLead:p.onOpenLead, onSearchGo:p.onSearchGo })) : null,
+        term ? h("button", { type:"button", className:"lp-nogrow", "aria-label":"Clear search", onMouseDown:function(e){ e.preventDefault(); }, onClick:function(){ setTerm(""); }, style:{ display:"flex", padding:8, margin:-8, flex:"none" } }, h(X, { style:{ width:16, height:16, color:C.muted } })) : null),
+      btn("Add lead", p.onAddLead, true, Plus),
+      h(SearchCancel, { onClear:function(){ setTerm(""); } })),
+      term.trim() ? null : h("div", { className:"ct-shint" }, "Type a company, contact or ID."),
+      term.trim() ? h("div", { className:"ct-hres", style:{ margin:"-4px 0 16px" } }, p.status !== "ok" && !all.length ? h("div", { style:{ fontSize:13.5, color:C.muted, padding:"6px 2px" } }, "Loading customers\u2026") : h(HomeSearchResults, { term:term, all:p.inScope || all, onOpenLead:openLead, onSearchGo:p.onSearchGo })) : null,
       h("div", { style:{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:22 } }, chips),
       note ? h("div", { role:"status", style:{ marginBottom:14, padding:"10px 14px", borderRadius:10, background:"#E4ECE4", color:"#2E5B44", fontSize:14, fontWeight:600 } }, note) : null,
       h("div", { style:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap:20, alignItems:"start" } }, visitCard, callCard),
@@ -3596,12 +3615,14 @@ function SalesByMonthReport(){
           tip: SALES_BY_MONTH_TIP.thisMonth
         })
       ),
-      React.createElement("input", { className:"sbm-search",
+      React.createElement("div", { className:"ct-sbar" },
+        React.createElement("input", { className:"sbm-search", "data-ctsearch":"keep", enterKeyHint:"search", autoCorrect:"off", autoCapitalize:"none", spellCheck:false,
         type:"text", placeholder:"Search customer, region, or state…", value:q,
         onChange:e => setQ(e.target.value),
         style:{ width:"100%", maxWidth:360, padding:"8px 12px", borderRadius:6,
-          border:`1px solid ${C.border}`, fontSize:13, marginBottom:10, outline:"none", fontFamily:FONT }
+          border:`1px solid ${C.border}`, fontSize:13, outline:"none", fontFamily:FONT }
       }),
+        React.createElement(SearchCancel, { onClear:() => setQ("") })),
       React.createElement("div", { className:"sbm-phonebar" },
         React.createElement("button", { onClick:() => setShowF(s => !s), className:"sbm-pbtn" }, showF ? "Close filters" : "Filters" + (filtersActive ? " \u2022" : "")),
         React.createElement("select", { className:"sbm-pbtn", value:sort.key, title:"Sort", onChange:e => { const k = e.target.value; setSort(k ? { key:k, dir:SALES_BY_MONTH_SORTS[k].dir } : { key:"", dir:"" }); } },
@@ -3894,7 +3915,7 @@ function AnnualProjectionReport(){
     ),
     (showPacingInfo && data.pacing) ? React.createElement("div", {
       onClick:() => setShowPacingInfo(false),
-      style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
+      className:"ct-modal", style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
         justifyContent:"center", padding:16, background:"rgba(0,0,0,.4)" }
     },
       React.createElement("div", {
@@ -4035,6 +4056,19 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   const onRowClass = useCallback((id, v) => { if (rowClassRef.current) rowClassRef.current(id, v); }, []);
   const rowAssignRef = useRef(null);
   const onRowAssign = useCallback((id, v) => { if (rowAssignRef.current) rowAssignRef.current(id, v); }, []);
+  
+  useEffect(() => {
+    try {
+      const st = window.history.state;
+      if (openId) {
+        if (!(st && st.ctLead)) window.history.pushState({ ctLead:1 }, "");
+        const f = () => setOpenId(null);
+        window.addEventListener("popstate", f);
+        return () => window.removeEventListener("popstate", f);
+      }
+      if (st && st.ctLead) window.history.back();
+    } catch (e) {}
+  }, [openId]);
   const onListScroll = e => {
     const el = e.currentTarget;
     listScrollTop.current = el.scrollTop;
@@ -4043,7 +4077,9 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       setRowLimit(n => n + ROW_CHUNK_);
     }
   };
+  const listNode = useRef(null);
   const listScrollRef = useCallback(node => {
+    listNode.current = node;
     if (node) node.scrollTop = listScrollTop.current;
   }, []);
   const [statusHelp, setStatusHelp] = useState(null);
@@ -4215,7 +4251,8 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     return () => clearTimeout(t);
   }, [all, status]);
 
-  function onSearch(v){ setQ(v); }
+  function listTop(){ listScrollTop.current = 0; if (listNode.current) listNode.current.scrollTop = 0; }
+  function onSearch(v){ listTop(); setQ(v); }
   
   function pickFilter(id){ setFilter(cur => (cur === id && id !== "all") ? "all" : id); }
   function toggleOnly(){ setLeadsOnly(v => !v); }
@@ -4237,7 +4274,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   }
   
   
-  function goHome(){ setQ(""); setScreen("home"); clearOpenId(); }
+  function goHome(){ window.__ctHS = null; window.dispatchEvent(new Event("ct-reset")); setQ(""); setScreen("home"); clearOpenId(); }
   
   
   
@@ -4670,7 +4707,8 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   window.__ctNav = {
     tab: screen === "list" ? "customers" : (screen === "visits" || screen === "sales" || screen === "admin" ? screen : "home"),
     go: function(t){
-      setQ(""); clearOpenId();
+      window.__ctHS = null; if (window.__ctSearch) window.__ctSearch.end(); window.dispatchEvent(new Event("ct-reset"));
+      listTop(); setQ(""); clearOpenId();
       if (t === "customers") { setFilter("all"); setScreen("list"); } else setScreen(t);
     }
   };
@@ -4844,29 +4882,31 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     ),
 
     React.createElement("div", {
-      className:"lp-gutter" + (showFilt ? " lp-filtopen" : ""),
+      className:"lp-gutter ct-lbar" + (showFilt ? " lp-filtopen" : ""),
       style:{ paddingTop:10, paddingBottom:10, borderBottom:`1px solid ${C.borderLight}`,
         display:"flex", alignItems:"center", gap:8, flex:"none", flexWrap:"wrap" }
     },
-      React.createElement("div", {
+      React.createElement("div", { className:"ct-lsearch",
         style:{ display:"flex", alignItems:"center", gap:6, border:`1px solid ${C.border}`,
           borderRadius:4, padding:"0 8px", background:"#fff", flex:"1 1 220px", maxWidth:340 }
       },
         React.createElement(Search, { style:{ width:14, height:14, color:C.muted, flex:"none" } }),
         React.createElement("input", {
+          "data-ctsearch":"keep", enterKeyHint:"search", autoCorrect:"off", autoCapitalize:"none", spellCheck:false,
           value:q, onChange:e => onSearch(e.target.value),
           placeholder:"Search…",
           title:"Matches company name, contact name, and record ID.",
           style:{ flex:1, padding:"6px 0", fontSize:13, outline:"none", border:"none", minWidth:0 }
         }),
         q ? React.createElement("button", {
-          onClick:() => onSearch(""), title:"Clear", className:"lp-nogrow",
+          onMouseDown:e => e.preventDefault(), onClick:() => onSearch(""), title:"Clear", className:"lp-nogrow",
           style:{ display:"flex", alignItems:"center", justifyContent:"center", padding:6, margin:-6 }
         },
           React.createElement(X, { style:{ width:13, height:13, color:C.muted } })) : null
       ),
       
       
+      React.createElement(SearchCancel, { onClear:() => onSearch("") }),
       React.createElement("div", { className:"lp-tabs lp-hid", style:{ display:"flex", maxWidth:"100%", overflowX:"auto" } },
         FILTERS.map((f, i) => {
           const on = filter === f.id;
@@ -5357,7 +5397,7 @@ function HelpModal({ onClose, statusHelp, links, custMonths, newDays }){
 
   return React.createElement("div", {
     onClick:onClose,
-    style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
+    className:"ct-modal", style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.4)" }
   },
     React.createElement("div", {
@@ -9020,15 +9060,15 @@ function VisitAddModal({ data, rep, date, planOn, busy, onClose, onAdd }) {
   const inp = { width: "100%", padding: "10px 11px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 };
   const foot = h("div", { style: { display: "flex", gap: 8, justifyContent: "flex-end", padding: "10px 18px calc(10px + env(safe-area-inset-bottom))" } },
     h("button", { type: "button", onClick: onClose, className: "ct-fbtn", style: { padding: "10px 16px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }, "Cancel"),
-    h("button", { type: "button", onClick: () => onAdd(d, cust), disabled: !ok, className: "ct-fbtn main", style: { padding: "10px 22px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14, opacity: ok ? 1 : .5 } }, busy ? "Adding\u2026" : "Add visit"));
+    h("button", { type: "button", onClick: () => onAdd(d, cust), disabled: !ok, className: "ct-fbtn main", style: { padding: "10px 22px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14, opacity: ok ? 1 : .5 } }, busy ? "Adding\u2026" : !sel && cust && !cust[0] ? "Add \u201C" + (typed.length > 14 ? typed.slice(0, 13) + "\u2026" : typed) + "\u201D" : "Add visit"));
   const info = c => [c[1], c[3], c[4], c[5]].filter(Boolean).join(" \u00B7 ");
   return h(VisitsModal, { title: "Add a visit", onClose, wide: true, footer: foot },
-    h("div", { style: { marginBottom: 14 } }, h("div", { style: lab }, "Day"), h(VisitPick, { type: "date", value: d, onChange: setD, style: inp })),
-    h("div", { style: lab }, "Customer"),
+    h("div", { className:"ct-hid", style: { marginBottom: 14 } }, h("div", { style: lab }, "Day"), h(VisitPick, { type: "date", value: d, onChange: setD, style: inp })),
+    h("div", { className:"ct-hid", style: lab }, "Customer"),
     sel ? h("div", { className: "ct-vsel" },
         h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { fontWeight: 600, fontSize: 15 } }, sel[2]), info(sel) ? h("div", { style: { fontSize: 12.5, color: C.muted } }, info(sel)) : null),
         h("button", { type: "button", onClick: () => { setSel(null); setQ(""); }, className: "lp-hover", style: { padding: "6px 12px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 13, background: "#fff" } }, "Change"))
-      : h("input", { autoFocus: !window.matchMedia("(max-width:700px)").matches, value: q, onChange: e => setQ(e.target.value), placeholder: "Search or type a name", autoComplete: "off", style: inp }),
+      : h("div", { className:"ct-sbar" }, h("input", { "data-ctsearch":"1", enterKeyHint:"search", autoCorrect:"off", spellCheck:false, autoFocus: !window.matchMedia("(max-width:700px)").matches, value: q, onChange: e => setQ(e.target.value), placeholder: "Search or type a name", autoComplete: "off", style: inp }), h(SearchCancel, { label:"Done" })),
     dup ? h("div", { role: "alert", style: { fontSize: 13, color: C.red, marginTop: 8 } }, cust[2] + " is already planned on this day.") : null,
     !sel && cust && !dup ? h("div", { className: "ct-vfree" }, cust[0] ? "This is " + cust[2] + (info(cust) ? " (" + info(cust) + ")" : "") + " in the CRM." : list.length ? "Pick a customer below, or add \u201C" + typed + "\u201D as you typed it (not linked to a customer)." : "\u201C" + typed + "\u201D is not in the CRM list. It will be added as you typed it, not linked to a customer.") : null,
     !sel ? h("div", { style: { marginTop: 10 } },
@@ -9938,6 +9978,12 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-ms-btn{padding-right:30px !important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231F3D2E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\") !important;background-repeat:no-repeat !important;background-position:right 10px center !important}",
     ".ct-ms-btn>:last-child:not(:first-child){display:none !important}",
     ".ct-norep{border:1px solid #D98C7C;background:#FBEDE9;border-radius:12px;margin:0 0 14px;overflow:hidden}.ct-norep-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#B3382C;color:#fff;font-size:15px}.ct-norep-h button{border:1px solid rgba(255,255,255,.6);background:none;color:#fff;border-radius:10px;padding:0 12px;min-height:34px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.ct-norep-r{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid #F0CFC7}.ct-norep-r .nm{flex:1;min-width:0;text-align:left;border:0;background:none;padding:0;cursor:pointer;min-height:40px}.ct-norep-r .t,.ct-norep-r .s{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-norep-r .t{font-size:14.5px;font-weight:600;color:#1C1F1B}.ct-norep-r .s{font-size:12px;color:#5B655C;margin-top:1px}.ct-norep-r select{flex:none;width:136px;min-height:40px;border:1px solid #D98C7C;background-color:#fff;padding:6px 10px;font-size:14px;font-weight:600;color:#8A2B21}.ct-norep .more{display:block;width:100%;border:0;border-top:1px solid #F0CFC7;background:none;padding:10px;font-size:13px;font-weight:600;color:#8A2B21;cursor:pointer}",
+    ".ct-cancel{display:none;border:0;background:none;flex:none;padding:0 2px 0 4px;min-height:44px;font-size:16px;font-weight:600;color:#1F3D2E;cursor:pointer}.ct-shint{display:none}.ct-sbar{margin-bottom:10px}.ct-hsearch{position:sticky;top:-28px;z-index:5;background:#F5F6F1;padding:8px 0;margin-top:-8px}",
+    "html:has(.lp-shell),html:has(.lp-shell) body{height:100%;overflow:hidden;overscroll-behavior:none}html:has(.lp-shell) #root{min-height:0}",
+    "@media (max-width:760px){html.ct-kb .lp-shell.lp-shell{position:fixed;left:0;right:0;top:var(--ct-vt,0px);height:var(--ct-vh,100%) !important;padding-bottom:0 !important}html.ct-kb .ct-tabs{display:none !important}html.ct-kb :is(.ct-modal,.ct-fbg,[style*=\"z-index: 2147483001\"],[style*=\"z-index: 99999\"]){top:var(--ct-vt,0px) !important;bottom:auto !important;height:var(--ct-vh,100%) !important;padding:8px !important;box-sizing:border-box}html.ct-kb :is(.ct-modal,[style*=\"z-index: 2147483001\"],[style*=\"z-index: 99999\"])>div{max-height:100% !important}}",
+    "@media (max-width:760px){.ct-sbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#F5F6F1;padding:6px 0}.ct-sbar input{flex:1;min-width:0;max-width:none !important}.ct-sheet .ct-sbar{background:#fff;top:-14px}.lp-head:has(>.ct-ltitle){flex-wrap:nowrap !important}.ct-ltitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-lsearch{max-width:none !important}}@media (max-width:420px){.lp-head:has(>.ct-ltitle) .ct-ltitle{font-size:16px !important}.lp-head:has(>.ct-ltitle) button{padding-left:9px !important;padding-right:9px !important}}",
+    "@media (max-width:760px){html.ct-srch .ct-cancel{display:block}html.ct-srch :is(.lp-topbar,.ct-hid,.ct-newrow,.ct-swrap,.ct-embed .ct-rhead,.sbm-stats,.sbm-phonebar,.sbm-filters){display:none !important}html.ct-srch .lp-shell{padding-top:env(safe-area-inset-top)}html.ct-srch .lp-head:has(>.ct-ltitle),html.ct-srch body .lp-hid.lp-hid{display:none !important}html.ct-srch .ct-lbar{flex-wrap:nowrap !important;padding-top:8px !important;padding-bottom:8px !important}html.ct-srch .ct-lbar>*:not(.ct-lsearch):not(.ct-cancel){display:none !important}html.ct-srch .ct-sheet-wrap{padding-top:calc(8px + env(safe-area-inset-top)) !important}html.ct-srch .ct-sheet>div:first-child:not(.ct-sheet-body){display:none !important}html.ct-srch .ct-sheet-body{padding-top:8px !important}html.ct-srch .ct-sheet .ct-sbar{top:-8px}html.ct-srch .ct-embed .ct-rhead+div{padding-top:2px !important}}",
+    "@media (max-width:760px){html.ct-srch .ct-hscroll{padding-top:0 !important}html.ct-srch .ct-hin>*:not(.ct-hsearch):not(.ct-hres):not(.ct-shint){display:none !important}html.ct-srch .ct-hsearch.ct-hsearch{position:sticky;top:0;z-index:5;flex-wrap:nowrap !important;align-items:center !important;background:#F5F6F1;margin:0 -14px !important;padding:8px 14px !important}html.ct-srch .ct-hsearch>button:not(.ct-cancel){display:none !important}html.ct-srch .ct-hres{margin:0 !important}html.ct-srch .ct-hres>div{margin-top:2px !important}html.ct-srch .ct-shint{display:block;padding:14px 2px;font-size:14px;color:#5B655C}}",
     "@media (max-width:700px){.ct-ms-btn{font-size:16px !important}}"
   ].join("");
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
@@ -10006,6 +10052,61 @@ setTimeout(function(){var g=document.getElementById("diag");
   }, true);
   window.addEventListener("scroll", function(e){ if (box && !box.contains(e.target)) close(); }, true);
   window.addEventListener("resize", close);
+})();
+</script>
+<script>
+
+
+
+
+
+
+
+(function(){
+  var H = document.documentElement, phone = window.matchMedia("(max-width:760px)"), field = null, timer = 0, y0 = 0;
+  function typing(e){ return !!e && (e.tagName === "TEXTAREA" || e.isContentEditable || (e.tagName === "INPUT" && !/^(checkbox|radio|button|submit|date|time|file|range)$/.test(e.type))); }
+  function toTop(el){ for (var p = el && el.parentElement; p; p = p.parentElement) if (p.scrollTop) p.scrollTop = 0; }
+  function open(el){ if (!el || !phone.matches) return; field = el; H.classList.add("ct-srch"); }
+  function end(){ var f = field; field = null; H.classList.remove("ct-srch"); if (f && document.activeElement === f) f.blur(); }
+  function on(){ return !!field; }
+  function show(){
+    var a = document.activeElement, v = window.visualViewport; if (!typing(a) || a === field) return;
+    var r = a.getBoundingClientRect(), top = v.offsetTop, low = top + v.height;
+    if (r.bottom > low - 10 && r.height < v.height * .6) a.scrollIntoView({ block:"center" });
+    else if (r.top > low - 60) a.scrollIntoView({ block:"start" });
+    window.scrollTo(0, 0);
+  }
+  function fit(){
+    var v = window.visualViewport; if (!v) return;
+    var kb = phone.matches && typing(document.activeElement) && window.innerHeight - v.height * (v.scale || 1) > 120;
+    if (kb) { H.style.setProperty("--ct-vh", v.height + "px"); H.style.setProperty("--ct-vt", v.offsetTop + "px"); }
+    if (kb !== H.classList.contains("ct-kb")) { H.classList.toggle("ct-kb", kb); window.scrollTo(0, 0); if (kb) setTimeout(show, 80); }
+  }
+  document.addEventListener("focusin", function(e){
+    clearTimeout(timer);
+    var t = e.target;
+    if (t.hasAttribute && t.hasAttribute("data-ctsearch")) { open(t); if (field) toTop(t); }
+    else if (field && typing(t)) end();
+    fit();
+  });
+  document.addEventListener("focusout", function(e){
+    if (e.target !== field) return;
+    clearTimeout(timer);
+    timer = setTimeout(function(){ if (field && !field.value && document.activeElement !== field) end(); }, 200);
+  });
+  document.addEventListener("keydown", function(e){
+    if (!field || e.target !== field || e.key !== "Enter") return;
+    if (field.getAttribute("data-ctsearch") === "keep") end(); else field.blur();
+  });
+  document.addEventListener("touchstart", function(e){ y0 = e.touches[0] ? e.touches[0].clientY : 0; }, { passive:true });
+  document.addEventListener("touchmove", function(e){
+    if (field && document.activeElement === field && e.target !== field && e.touches[0] && Math.abs(e.touches[0].clientY - y0) > 10) field.blur();
+  }, { passive:true });
+  
+  window.addEventListener("click", function(){ setTimeout(function(){ if (field && !field.isConnected) end(); }, 0); }, true);
+  window.addEventListener("popstate", function(){ setTimeout(function(){ if (field && !field.isConnected) end(); }, 0); });
+  if (window.visualViewport) { window.visualViewport.addEventListener("resize", fit); window.visualViewport.addEventListener("scroll", fit); }
+  window.__ctSearch = { open:open, end:end, on:on };
 })();
 </script>
 </body>
