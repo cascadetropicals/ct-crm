@@ -2420,6 +2420,25 @@ function AdminScreen(){
       !msgs ? h("div", { style:{ color:C.muted } }, "Loading...") : (msgs.admin ? h("div", null, composer, accessCard) : h("div", { style:{ color:C.muted } }, "This page is for admins."))));
 }
 
+
+const NO_REP_ALERT_FOR_ = ["Chelsey"];
+function NoRepAlert({ leads, reps, onOpen, onAssign, onAll }){
+  const h = React.createElement;
+  const list = (leads || []).slice().sort((a, b) => (Number(b.addedTs) || 0) - (Number(a.addedTs) || 0));
+  if (!list.length) return null;
+  const age = l => { const n = Math.floor((Date.now() - Number(l.addedTs)) / 86400000); return n <= 0 ? "added today" : n === 1 ? "added yesterday" : "added " + n + " days ago"; };
+  return h("section", { className:"ct-norep", role:"status" },
+    h("div", { className:"ct-norep-h" }, h("b", null, list.length === 1 ? "1 lead has no sales rep" : list.length + " leads have no sales rep"),
+      h("button", { type:"button", onClick:onAll }, "Open list")),
+    list.slice(0, 5).map(l => h("div", { key:l.id, className:"ct-norep-r" },
+      h("button", { type:"button", className:"nm", onClick:() => onOpen(l.id), title:"Open this lead" },
+        h("span", { className:"t" }, l.name || l.company || ("Record #" + l.id)),
+        h("span", { className:"s" }, [age(l), [l.city, l.state].filter(Boolean).join(", "), l.source].filter(Boolean).join(" \u00B7 "))),
+      h("select", { value:"", "aria-label":"Assign " + (l.name || "this lead") + " to a sales rep", onChange:e => { if (e.target.value) onAssign(l.id, e.target.value); } },
+        h("option", { value:"" }, "Assign to\u2026"),
+        (reps || []).map(n => h("option", { key:n, value:n }, n))))),
+    list.length > 5 ? h("button", { type:"button", className:"more", onClick:onAll }, "See all " + list.length) : null);
+}
 function TodayHome(p){
   var h = React.createElement;
   var all = p.all || [], myName = p.myName || "";
@@ -2430,8 +2449,8 @@ function TodayHome(p){
   var aS = useState(false), adding = aS[0], setAdding = aS[1];
   var bS = useState(false), busy = bS[0], setBusy = bS[1];
   var mS = useState(""), note = mS[0], setNote = mS[1];
-  var acS = useState(null), acct = acS[0], setAcct = acS[1];
-  useEffect(function(){ gs("getAccount").then(setAcct).catch(function(){}); }, []);
+  var acS = useState(window.__ctAcct || null), acct = acS[0], setAcct = acS[1];
+  useEffect(function(){ gs("getAccount").then(function(a){ window.__ctAcct = a; setAcct(a); }).catch(function(){}); }, []);
   var gS = useState(null), msgs = gS[0], setMsgs = gS[1];
   useEffect(function(){
     gs("getMyMessages").then(setMsgs).catch(function(){ setMsgs({ list:[], admin:false, reps:[] }); });
@@ -2586,6 +2605,7 @@ function TodayHome(p){
       acct && acct.admin && acct.viewing !== acct.name ? h("div", { style:{ display:"inline-block", marginTop:6, fontSize:13, fontWeight:700, padding:"4px 12px", borderRadius:999, background:"#F7ECD3", color:"#7A5A16" } }, "Viewing " + acct.viewing + "'s screen") : null,
       msgCards,
       h("div", { style:{ fontSize:14, color:C.muted, margin:"4px 0 16px" } }, dateLine),
+      acct && NO_REP_ALERT_FOR_.indexOf(acct.name) > -1 ? h(NoRepAlert, { leads:p.noRepLeads, reps:p.salesReps, onOpen:p.onOpenLead, onAssign:p.onAssign, onAll:function(){ p.onPick("noRep"); } }) : null,
       h("div", { className:"ct-hsearch", style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:14 } },
       h("div", { style:{ display:"flex", alignItems:"center", gap:10, border:"2px solid " + (term ? C.green : C.border), borderRadius:12, padding:"2px 16px", background:"#fff", flex:"1 1 200px", minWidth:0 } },
         h(Search, { style:{ width:18, height:18, color:C.muted, flex:"none" } }),
@@ -4330,9 +4350,8 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   
   
   
-  const noRepBase = useMemo(() => {
-    const search = q.toLowerCase().trim();
-    const today = new Date(); today.setHours(0, 0, 0, 0);
+  const noRepAll = useMemo(() => {
+        const today = new Date(); today.setHours(0, 0, 0, 0);
     return all.filter(l => {
       if (String(l.classification).toLowerCase() === "junk") return false;
       if (!l.notInErp) return false;
@@ -4340,10 +4359,13 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       if (l.addedTs == null) return false;
       const added = new Date(l.addedTs); added.setHours(0, 0, 0, 0);
       if (Math.round((today - added) / 86400000) > (newDays || 30)) return false;
-      if (search && (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(search) === -1) return false;
       return true;
     });
-  }, [all, q, newDays]);
+  }, [all, newDays]);
+  const noRepBase = useMemo(() => {
+    const search = q.toLowerCase().trim();
+    return search ? noRepAll.filter(l => (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(search) > -1) : noRepAll;
+  }, [noRepAll, q]);
 
   const journeyBase = useMemo(() => {
     const search = q.toLowerCase().trim();
@@ -4705,7 +4727,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   if (screen === "home") return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
     React.createElement(HomeScreen, {
-      tabCounts, status, errMsg, myName, all, routePlan, inScope: all.filter(isMyRep),
+      tabCounts, status, errMsg, myName, all, routePlan, inScope: all.filter(isMyRep), noRepLeads: noRepAll, salesReps, onAssign: onRowAssign,
       mergeSuggestions: visibleMergeSuggestions,
       mergeTotal: visibleMergeSuggestions.length,
       onMergeReview: sug => setMergeConfirm(sug),
@@ -9915,6 +9937,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:700px){.ct-hsearch>button{border-radius:10px !important;padding:0 12px !important}.ct-hsearch{gap:8px !important;margin-bottom:12px !important}.ct-hsearch>div{padding:0 12px !important;border-width:1px !important;border-radius:10px !important;gap:8px !important}.ct-hsearch input{padding:8px 0 !important}.ct-av{display:none !important}.ct-lsub{flex-wrap:nowrap !important;white-space:nowrap;overflow:hidden;font-size:12px !important}.ct-lsub>span:last-child{overflow:hidden;text-overflow:ellipsis}.ct-ly{display:flex !important;flex-wrap:wrap;margin:4px 0 0 !important;gap:3px 6px !important}.ct-logbar{flex-wrap:wrap !important;overflow:visible !important}.ct-logbar>div{flex:1 1 100% !important;margin-left:0 !important}.ct-logbar>div:first-child>button{flex:1 1 0 !important}.ct-season{display:grid !important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto minmax(0,1.25fr) minmax(0,1fr)}.ct-season>button:first-child{grid-column:1 / -1;justify-self:start}.ct-season>select{padding-right:22px !important;background-position:right 6px center !important}.lp-insights-edit{background:#fff !important}.sbm-val{font-size:17px !important}.ct-logbar input[type=date]{width:auto !important;min-width:0;flex:1 1 150px !important}.ct-logbar>div:last-child>div:has(input[type=date]){flex:1 1 200px !important}.ct-taskrow{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.ct-taskrow>div{min-width:0}}",
     ".ct-ms-btn{padding-right:30px !important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231F3D2E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\") !important;background-repeat:no-repeat !important;background-position:right 10px center !important}",
     ".ct-ms-btn>:last-child:not(:first-child){display:none !important}",
+    ".ct-norep{border:1px solid #D98C7C;background:#FBEDE9;border-radius:12px;margin:0 0 14px;overflow:hidden}.ct-norep-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#B3382C;color:#fff;font-size:15px}.ct-norep-h button{border:1px solid rgba(255,255,255,.6);background:none;color:#fff;border-radius:10px;padding:0 12px;min-height:34px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.ct-norep-r{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid #F0CFC7}.ct-norep-r .nm{flex:1;min-width:0;text-align:left;border:0;background:none;padding:0;cursor:pointer;min-height:40px}.ct-norep-r .t,.ct-norep-r .s{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-norep-r .t{font-size:14.5px;font-weight:600;color:#1C1F1B}.ct-norep-r .s{font-size:12px;color:#5B655C;margin-top:1px}.ct-norep-r select{flex:none;width:136px;min-height:40px;border:1px solid #D98C7C;background-color:#fff;padding:6px 10px;font-size:14px;font-weight:600;color:#8A2B21}.ct-norep .more{display:block;width:100%;border:0;border-top:1px solid #F0CFC7;background:none;padding:10px;font-size:13px;font-weight:600;color:#8A2B21;cursor:pointer}",
     "@media (max-width:700px){.ct-ms-btn{font-size:16px !important}}"
   ].join("");
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
