@@ -1253,7 +1253,7 @@ function Chip({ s, children, title }){
 function Toast({ msg }){
   if (!msg) return null;
   return React.createElement("div", {
-    style:{ position:"fixed", left:"50%", bottom:"calc(22px + env(safe-area-inset-bottom))",
+    className:"ct-toast", style:{ position:"fixed", left:"50%", bottom:"calc(22px + env(safe-area-inset-bottom))",
       transform:"translateX(-50%)", maxWidth:"calc(100vw - 32px)",
       background:"#2F2F2F", color:"#fff", padding:"9px 16px", borderRadius:6,
       fontSize:13, zIndex:120, boxShadow:"0 6px 18px rgba(0,0,0,.20)" }
@@ -6064,8 +6064,8 @@ function CustomerSinceLine({ d }){
   },
     React.createElement(CheckCircle2, { style:{ width:15, height:15, color:C.greenText, flex:"none" } }),
     React.createElement("span", null,
-      "Customer since ", React.createElement("b", null, d.added),
-      d.addedAgo ? ` (${d.addedAgo} ago)` : ""
+      isPhone_() ? "Since " : "Customer since ", React.createElement("b", null, d.added),
+      d.addedAgo ? (isPhone_() ? ` (${d.addedAgo})` : ` (${d.addedAgo} ago)`) : ""
     )
   );
 }
@@ -6124,7 +6124,36 @@ function journeyTip_(d, stepId, inferred){
 
 
 
-function JourneySteps({ d, onSetMilestoneDate, savingStep }){
+
+function isPhone_(){ return window.matchMedia("(max-width:700px)").matches; }
+
+function grow_(el){ if (!el || !isPhone_()) return; el.rows = 1; el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight + 2, 260) + "px"; }
+
+function ClampText({ text, lines }){
+  const [open, setOpen] = useState(false), [long, setLong] = useState(false), ref = useRef(null);
+  useEffect(() => { const el = ref.current; if (el) setLong(el.scrollHeight > el.clientHeight + 4); }, [text]);
+  if (!isPhone_()) return text;
+  return React.createElement(React.Fragment, null,
+    React.createElement("div", { ref, style: open ? null : { display:"-webkit-box", WebkitLineClamp:lines, WebkitBoxOrient:"vertical", overflow:"hidden" } }, open ? String(text).trim() : String(text).trim().replace(/\n\s*\n/g, "\n")),
+    long ? React.createElement("button", { type:"button", className:"ct-more lp-nogrow", onClick:() => setOpen(o => !o) }, open ? "Show less" : "Show all") : null);
+}
+function JourneySteps(props){
+  const [open, setOpen] = useState(false);
+  if (!isPhone_()) return React.createElement(JourneyStepsFull, props);
+  const d = props.d;
+  const done = JOURNEY_STEPS.map(s => s.manual ? journeyEffectiveDone_(d, s.id) : journeyDone_(d, s.id));
+  const cur = done.indexOf(false), step = cur > -1 ? JOURNEY_STEPS[cur] : null;
+  const pick = e => window.__ctPickDate(e.currentTarget, { title: step.label.replace(/\n/g, " "), value: d[step.field + "Iso"] || "", onPick: v => props.onSetMilestoneDate(step, v) });
+  return React.createElement("div", { className:"ct-jr" },
+    React.createElement("div", { className:"ct-jr-line" },
+      React.createElement("button", { type:"button", className:"ct-jr-t lp-nogrow", onClick:() => setOpen(o => !o), "aria-expanded":open },
+        React.createElement("span", { className:"ct-jr-bar", "aria-hidden":true }, done.map((x, i) => React.createElement("i", { key:i, className: x ? "d" : (i === cur ? "c" : "") }))),
+        React.createElement("span", null, step ? "Step " + (cur + 1) + " of " + done.length + ": " + step.label.replace(/\n/g, " ") : "All steps done"),
+        React.createElement("em", null, open ? "Hide" : "Show")),
+      step && step.manual ? React.createElement("button", { type:"button", className:"ct-jr-set lp-nogrow", disabled: props.savingStep === step.id, onClick:pick }, props.savingStep === step.id ? "Saving…" : "Set date") : null),
+    open ? React.createElement(JourneyStepsFull, props) : null);
+}
+function JourneyStepsFull({ d, onSetMilestoneDate, savingStep }){
   const rawDone = JOURNEY_STEPS.map(s => journeyDone_(d, s.id));
   
   
@@ -6381,6 +6410,7 @@ const BLANK_ORDER_FREQ_HALF = { orders:0, years:[], yearsLabel:"", avgGapDays:nu
   spanLabel:null, usedYears:[], usedYearsLabel:"", usedOrders:0, windowPending:false };
 
 function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSuggestions, onMergeReview, onMergePick, onClose, onPatch }){
+  const [seasonOpen, setSeasonOpen] = useState(false); 
   const [d, setD]       = useState(null);
   const [err, setErr]   = useState("");
   const [note, setNote] = useState("");
@@ -7314,6 +7344,7 @@ title:"Back",
     const range = h.spanLabel ? `, actual orders ${h.spanLabel}` : (h.yearsLabel ? ` (${h.yearsLabel})` : "");
     const usedOrderWord = h.usedOrders === 1 ? "order-week" : "order-weeks";
     const sub = h.orders === 0 ? ""
+      : h.avgGapDays && isPhone_() ? `${h.usedOrders} ${usedOrderWord}, ${h.usedYearsLabel}`
       : h.avgGapDays ? `${h.usedOrders} ${usedOrderWord}, based on ${h.usedYearsLabel}${h.windowPending ? " (this year still in progress)" : ""}`
       : h.windowPending ? `${h.orders} ${orderWord}${range} — this half isn't over yet`
       : `${h.orders} ${orderWord}${range} — not enough complete history yet for a cadence`;
@@ -7326,7 +7357,7 @@ title:"Back",
   
   
   const LockIcon = React.createElement(Lock, {
-    title:"Locked",
+    className:"ct-lock", title:"Locked",
     style:{ width:11, height:11, color:C.muted, flex:"none", opacity:.65 }
   });
   const PencilIcon = React.createElement(Pencil, {
@@ -7335,7 +7366,7 @@ title:"Back",
   });
 
   const Field = (k, v, tip) => v ? React.createElement("div", {
-    key:k, title:tip || "",
+    key:k, className:"ct-frow", title:tip || "",
     style:{ display:"flex", alignItems:"baseline", gap:10, padding:"8px 0",
       borderBottom:`1px solid ${C.borderLight}`, fontSize:13 }
   },
@@ -7347,7 +7378,7 @@ title:"Back",
   const EditRow = (label, key, opts) => {
     opts = opts || {};
     return React.createElement("div", {
-      key:key,
+      key:key, className:"ct-frow",
       style:{ display:"flex", alignItems:"center", gap:10, padding:"8px 0",
         borderBottom:`1px solid ${C.borderLight}`, fontSize:13 }
     },
@@ -7388,7 +7419,8 @@ title:"Back",
   
   
   
-  const Label = (t, extra) => React.createElement("div", {
+  const Label = (t, extra, cls) => React.createElement("div", {
+    className:"ct-lab" + (cls ? " " + cls : ""),
     title: LABEL_TIP[t] || "",
     style:{ fontSize:11, fontWeight:600, color:C.muted, textTransform:"uppercase",
       letterSpacing:".4px", margin:"12px 0 6px",
@@ -7510,9 +7542,23 @@ title:"Back",
       )
     : null;
 
+  const mergeBtn_ = onMergePick ? React.createElement("div", { style:{ marginTop:10 } },
+            React.createElement("button", {
+              onClick: () => onMergePick({ id: String(d.id), company: d.company || d.name || "", code: d.code || "",
+                contact: d.contact || "", phone: d.phone || "", email: d.email || "", city: d.city || "", state: d.state || "",
+                salesRep: d.salesRep || "" }),
+              className:"lp-hover",
+              title: d.code
+                ? "Same business as a lead that isn't linked to this customer yet? Pick it and merge."
+                : "Same business as an ERP customer? Pick it and merge this lead into it.",
+              style:{ padding:"5px 11px", border:`1px solid ${C.border}`, borderRadius:4, fontSize:12.5, color:"#5B655C",
+                display:"inline-flex", alignItems:"center", gap:6 }
+            }, React.createElement(Link2, { style:{ width:13, height:13 } }), "Merge with…")
+          ) : null;
+
   return React.createElement(React.Fragment, null, head,
     React.createElement("div", { style:{ flex:1, overflowY:"auto" } },
-      React.createElement("div", { style:{ maxWidth:1180, margin:"0 auto",
+      React.createElement("div", { className:"ct-det", style:{ maxWidth:1180, margin:"0 auto",
         padding:"14px 16px 20px", paddingBottom:"calc(20px + env(safe-area-inset-bottom))" } },
 
         
@@ -7651,7 +7697,9 @@ title:"Back",
           ),
           
           
-          (isEstablishedCustomer_(d) || d.addedFrom === "erp") ? React.createElement(CustomerSinceLine, { d }) : null
+          isPhone_() ? React.createElement("div", { className:"ct-since" },
+            (isEstablishedCustomer_(d) || d.addedFrom === "erp") ? React.createElement(CustomerSinceLine, { d }) : React.createElement("span", null), mergeBtn_)
+          : (isEstablishedCustomer_(d) || d.addedFrom === "erp") ? React.createElement(CustomerSinceLine, { d }) : null
           ),
           (curOrdersCard || xmasOrdersCard) ? React.createElement("div", {
             style:{ display:"flex", flexDirection:"column", gap:8, flex:"none" }
@@ -7680,19 +7728,7 @@ title:"Back",
               }, "Review") : null
             );
           }),
-          onMergePick ? React.createElement("div", { style:{ marginTop:10 } },
-            React.createElement("button", {
-              onClick: () => onMergePick({ id: String(d.id), company: d.company || d.name || "", code: d.code || "",
-                contact: d.contact || "", phone: d.phone || "", email: d.email || "", city: d.city || "", state: d.state || "",
-                salesRep: d.salesRep || "" }),
-              className:"lp-hover",
-              title: d.code
-                ? "Same business as a lead that isn't linked to this customer yet? Pick it and merge."
-                : "Same business as an ERP customer? Pick it and merge this lead into it.",
-              style:{ padding:"5px 11px", border:`1px solid ${C.border}`, borderRadius:4, fontSize:12.5, color:"#5B655C",
-                display:"inline-flex", alignItems:"center", gap:6 }
-            }, React.createElement(Link2, { style:{ width:13, height:13 } }), "Merge with…")
-          ) : null,
+          isPhone_() ? null : mergeBtn_,
 
           d.message ? React.createElement("div", {
             style:{ marginTop:12, padding:"10px 12px", borderRadius:4, fontSize:13,
@@ -7701,7 +7737,7 @@ title:"Back",
             React.createElement("div", { style:{ fontSize:11, fontWeight:600, color:C.muted,
               textTransform:"uppercase", letterSpacing:".4px", marginBottom:4 },
               title:"What they typed into the website inquiry form." }, "They wrote"),
-            d.message) : null,
+            React.createElement(ClampText, { text:d.message, lines:6 })) : null,
           React.createElement("div", { style:{ height:14 } }),
             React.createElement("div", {
               style:{ border:`1px solid ${C.border}`, borderRadius:14, padding:"2px 14px", background:"#fff", boxShadow:CARD_SHADOW }
@@ -7724,7 +7760,7 @@ title:"Back",
               
               
               React.createElement("div", {
-                key:"source",
+                key:"source", className:"ct-frow",
                 style:{ display:"flex", alignItems:"center", gap:10, padding:"8px 0",
                   borderBottom:`1px solid ${C.borderLight}`, fontSize:13 }
               },
@@ -7782,7 +7818,7 @@ title:"Back",
               Field("Last order", lastOrder, "Most recent order date from the ERP. " + LAST_ORDER_LOOKBACK_NOTE),
               Field("Sales 12 mo", s12, "Total invoiced over the last twelve months. The arrow compares against the same twelve months last year."),
               Field("Sales 3 mo", s3, "Total invoiced over the last three months. Compare with the 12 month figure to see if they have slowed down. The arrow compares against the same three months last year."),
-              Field("Sales this month", sThisMonth, "Total invoiced so far this calendar month. The arrow compares against the same month last year."),
+              Field(isPhone_() ? "This month" : "Sales this month", sThisMonth, "Total invoiced so far this calendar month. The arrow compares against the same month last year."),
             ),
 
             
@@ -7791,7 +7827,7 @@ title:"Back",
             
             (d.salesByYear || []).some(y => y.disp) ? Label("Sales by Year") : null,
             (d.salesByYear || []).some(y => y.disp)
-              ? React.createElement("div", {
+              ? React.createElement("div", { className:"ct-years",
                   style:{ border:`1px solid ${C.border}`, borderRadius:14, padding:"2px 14px", background:"#fff", boxShadow:CARD_SHADOW }
                 },
                   (d.salesByYear || []).map(y => Field(
@@ -7813,7 +7849,7 @@ title:"Back",
             
             
             Label("Order Frequency"),
-            React.createElement("div", { style:{ display:"flex", gap:8, flexWrap:"wrap" } },
+            React.createElement("div", { className:"ct-freq", style:{ display:"flex", gap:8, flexWrap:"wrap" } },
               React.createElement(SalesByMonthStat, {
                 label:"Jan – Jun", value: orderFreqH1.value, sub: orderFreqH1.sub,
                 tip:"Days in the full Jan–Jun window (181 or 182) ÷ how many separate weeks had a delivery that half — multiple deliveries in the same week (Mon–Sun) count as one, so the fastest this can ever read is \"every ~7 days.\" Computed per year, only for a year whose Jan–Jun has actually finished, then averaged across those years — a still-in-progress year is left out entirely until it's over. \"Based on\" says exactly which year(s) fed the number."
@@ -7828,7 +7864,7 @@ title:"Back",
             }, orderFrequency.insight) : null,
             orderFrequency && orderFrequency.dataSince ? React.createElement("div", {
               style:{ marginTop:4, fontSize:11, color:C.muted }
-            }, `Based on delivery dates (Ship Date) since ${orderFrequency.dataSince} — this gets more accurate as more history builds up.`) : null
+            }, isPhone_() ? `Based on ship dates since ${orderFrequency.dataSince}.` : `Based on delivery dates (Ship Date) since ${orderFrequency.dataSince} — this gets more accurate as more history builds up.`) : null
 
             
             
@@ -7840,8 +7876,8 @@ title:"Back",
           React.createElement("div", { style:{ flex:"1 1 320px", minWidth:280 } },
 
             
-            Label("Temperature"),
-            React.createElement("div", { style:{ display:"flex", gap:6 } },
+            Label("Temperature", null, "ct-in"),
+            React.createElement("div", { className:"ct-tmp", style:{ display:"flex", gap:6 } },
               classes.map(c => {
                 const on = d.classification === c;
                 const s = CLS_STYLE[c] || CLS_STYLE.Cold;
@@ -7858,9 +7894,9 @@ title:"Back",
 
 
             Label("Insights"),
-            React.createElement("div", { style:{ position:"relative" } },
+            React.createElement("div", { className:"ct-ins", style:{ position:"relative" } },
               React.createElement("div", {
-                style:{ display:"flex", gap:4, marginBottom:5 }
+                className:"ct-instb", style:{ display:"flex", gap:4, marginBottom:5 }
               },
                 React.createElement("button", {
                   type:"button", title:"Bold", onMouseDown: insightsCmd("bold"),
@@ -7930,7 +7966,7 @@ title:"Back",
               React.createElement("div", { style:{ fontSize:11, fontWeight:600, color:C.muted,
                 textTransform:"uppercase", letterSpacing:".4px", marginBottom:4 },
                 title:"From the ERP — read-only." }, "Delivery Instructions"),
-              d.deliveryInstructions) : null,
+              React.createElement(ClampText, { text:d.deliveryInstructions, lines:3 })) : null,
 
             
             
@@ -7939,7 +7975,7 @@ title:"Back",
               Label("Other Vendors"),
               React.createElement("div", { style:{ position:"relative" } },
                 React.createElement("textarea", {
-                  value: shared.otherVendors, onChange: e => onSharedChange("otherVendors", e.target.value),
+                  ref: el => grow_(el), value: shared.otherVendors, onChange: e => onSharedChange("otherVendors", e.target.value),
                   rows: shared.otherVendors ? 2 : 1,
                   onBlur: () => flushShared("otherVendors"),
                   placeholder:"Who else they buy from…",
@@ -7954,7 +7990,7 @@ title:"Back",
               Label("Retail Markup & Notes", retailPricingChip),
               React.createElement("div", { style:{ position:"relative" } },
                 React.createElement("textarea", {
-                  value: shared.retailMarkup, onChange: e => onSharedChange("retailMarkup", e.target.value),
+                  ref: el => grow_(el), value: shared.retailMarkup, onChange: e => onSharedChange("retailMarkup", e.target.value),
                   rows: shared.retailMarkup ? 2 : 1,
                   onBlur: () => flushShared("retailMarkup"),
                   placeholder:"Their retail markup and any pricing notes…",
@@ -7983,7 +8019,7 @@ title:"Back",
                   }, opt);
                 }),
                 paperSaving ? React.createElement("span", { style:{ fontSize:10.5, color:C.muted } }, "Saving…") : null
-              )
+              ), "ct-yn"
               ),
               Label("Liftgate Needed", React.createElement("div", { style:{ display:"flex", gap:6, alignItems:"center", marginLeft:6 } },
                 ["No","Yes"].map(opt => {
@@ -7999,14 +8035,14 @@ title:"Back",
                   }, opt);
                 }),
                 liftgateSaving ? React.createElement("span", { style:{ fontSize:10.5, color:C.muted } }, "Saving…") : null
-              )
+              ), "ct-yn"
               ),
-              React.createElement("div", { style:{ position:"relative" } },
+              React.createElement("div", { className: liftgate || shared.liftgateNote ? "" : "ct-phide", style:{ position:"relative" } },
                 React.createElement("textarea", {
-                  value: shared.liftgateNote, onChange: e => onSharedChange("liftgateNote", e.target.value),
+                  ref: el => grow_(el), value: shared.liftgateNote, onChange: e => onSharedChange("liftgateNote", e.target.value),
                   rows: shared.liftgateNote ? 2 : 1,
                   onBlur: () => flushShared("liftgateNote"),
-                  placeholder:"Confirm if they really need one, or add a note…",
+                  placeholder: isPhone_() ? "Note about the liftgate…" : "Confirm if they really need one, or add a note…",
                   title:"Saves automatically a moment after you stop typing. Shared with the Sales Rep app.",
                   style:{ width:"100%", minHeight:32, border:`1px solid ${C.borderLight}`, borderRadius:4,
                     padding:"6px 9px", fontSize:12.5, outline:"none", resize:"vertical", color:C.text, background:"#fff", display:"block" }
@@ -8164,8 +8200,8 @@ title:"Back",
             ) : null,
 
             
-            Label("Seasonality"),
-            React.createElement("div", { className:"ct-season", style:{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" } },
+            Label("Seasonality", null, "ct-in ct-in2"),
+            React.createElement("div", { className:"ct-season" + (d.yearRound && !seasonOpen ? " shut" : ""), style:{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" } },
               React.createElement("button", {
                 onClick:() => setSeason("year-round"),
                 disabled: saving === "season",
@@ -8177,6 +8213,7 @@ title:"Back",
                   opacity: saving === "season" ? .6 : 1,
                   display:"flex", alignItems:"center", justifyContent:"center" }
               }, saving === "season" ? "Saving…" : "Year round"),
+              isPhone_() && d.yearRound ? React.createElement("button", { type:"button", className:"ct-more ct-setseason lp-nogrow", onClick:() => setSeasonOpen(o => !o) }, seasonOpen ? "Close" : "Set a season") : null,
               
               
               React.createElement("select", {
@@ -8249,9 +8286,9 @@ title:"Back",
             ),
             React.createElement("div", { style:{ position:"relative", marginTop:6 } },
               React.createElement("textarea", {
-                value: seasonNote, onChange: e => onSeasonNoteChange(e.target.value),
+                ref: el => grow_(el), value: seasonNote, onChange: e => onSeasonNoteChange(e.target.value),
                 onBlur: flushSeasonNote,
-                placeholder:"Note about seasonality — e.g. closed Nov–Feb, call ahead in spring…",
+                rows: isPhone_() ? 1 : 2, placeholder: isPhone_() ? "Note about the season…" : "Note about seasonality — e.g. closed Nov–Feb, call ahead in spring…",
                 title:"Saves automatically a moment after you stop typing. No history — this is the current value only.",
                 style:{ width:"100%", minHeight:34, border:`1px solid ${C.borderLight}`, borderRadius:4,
                   padding:"6px 9px", fontSize:12.5, outline:"none", resize:"vertical", color:C.text, background:"#fff" }
@@ -8366,7 +8403,7 @@ title:"Back",
                 ),
                 React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:5, flex:"none" } },
                   React.createElement("label", {
-                    style:{ fontSize:11, fontWeight:600, color:C.muted, whiteSpace:"nowrap" },
+                    className:"ct-molab", style:{ fontSize:11, fontWeight:600, color:C.muted, whiteSpace:"nowrap" },
                     title:"Manually log the date you spotted a missed opportunity for this customer — never set automatically."
                   }, "Missed Opps"),
                   React.createElement("input", {
@@ -9980,10 +10017,11 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-norep{border:1px solid #D98C7C;background:#FBEDE9;border-radius:12px;margin:0 0 14px;overflow:hidden}.ct-norep-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#B3382C;color:#fff;font-size:15px}.ct-norep-h button{border:1px solid rgba(255,255,255,.6);background:none;color:#fff;border-radius:10px;padding:0 12px;min-height:34px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.ct-norep-r{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid #F0CFC7}.ct-norep-r .nm{flex:1;min-width:0;text-align:left;border:0;background:none;padding:0;cursor:pointer;min-height:40px}.ct-norep-r .t,.ct-norep-r .s{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-norep-r .t{font-size:14.5px;font-weight:600;color:#1C1F1B}.ct-norep-r .s{font-size:12px;color:#5B655C;margin-top:1px}.ct-norep-r select{flex:none;width:136px;min-height:40px;border:1px solid #D98C7C;background-color:#fff;padding:6px 10px;font-size:14px;font-weight:600;color:#8A2B21}.ct-norep .more{display:block;width:100%;border:0;border-top:1px solid #F0CFC7;background:none;padding:10px;font-size:13px;font-weight:600;color:#8A2B21;cursor:pointer}",
     ".ct-cancel{display:none;border:0;background:none;flex:none;padding:0 2px 0 4px;min-height:44px;font-size:16px;font-weight:600;color:#1F3D2E;cursor:pointer}.ct-shint{display:none}.ct-sbar{margin-bottom:10px}.ct-hsearch{position:sticky;top:-28px;z-index:5;background:#F5F6F1;padding:8px 0;margin-top:-8px}",
     "html:has(.lp-shell),html:has(.lp-shell) body{height:100%;overflow:hidden;overscroll-behavior:none}html:has(.lp-shell) #root{min-height:0}",
-    "@media (max-width:760px){html.ct-kb .lp-shell.lp-shell{position:fixed;left:0;right:0;top:var(--ct-vt,0px);height:var(--ct-vh,100%) !important;padding-bottom:0 !important}html.ct-kb .ct-tabs{display:none !important}html.ct-kb :is(.ct-modal,.ct-fbg,[style*=\"z-index: 2147483001\"],[style*=\"z-index: 99999\"]){top:var(--ct-vt,0px) !important;bottom:auto !important;height:var(--ct-vh,100%) !important;padding:8px !important;box-sizing:border-box}html.ct-kb :is(.ct-modal,[style*=\"z-index: 2147483001\"],[style*=\"z-index: 99999\"])>div{max-height:100% !important}}",
+    "@media (max-width:760px){html.ct-kb .lp-shell.lp-shell{position:fixed;left:0;right:0;top:var(--ct-vt,0px);height:var(--ct-vh,100%) !important;padding-bottom:0 !important}html.ct-kb .ct-tabs{display:none !important}.ct-toast{bottom:calc(74px + env(safe-area-inset-bottom)) !important}html.ct-kb .ct-toast{bottom:auto !important;top:calc(var(--ct-vt,0px) + 14px) !important}html.ct-kb :is(.ct-modal,.ct-fbg,[style*=\"z-index: 2147483001\"],[style*=\"z-index: 99999\"]){top:var(--ct-vt,0px) !important;bottom:auto !important;height:var(--ct-vh,100%) !important;padding:8px !important;box-sizing:border-box}html.ct-kb :is(.ct-modal,[style*=\"z-index: 2147483001\"],[style*=\"z-index: 99999\"])>div{max-height:100% !important}}",
     "@media (max-width:760px){.ct-sbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#F5F6F1;padding:6px 0}.ct-sbar input{flex:1;min-width:0;max-width:none !important}.ct-sheet .ct-sbar{background:#fff;top:-14px}.lp-head:has(>.ct-ltitle){flex-wrap:nowrap !important}.ct-ltitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-lsearch{max-width:none !important}}@media (max-width:420px){.lp-head:has(>.ct-ltitle) .ct-ltitle{font-size:16px !important}.lp-head:has(>.ct-ltitle) button{padding-left:9px !important;padding-right:9px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-cancel{display:block}html.ct-srch :is(.lp-topbar,.ct-hid,.ct-newrow,.ct-swrap,.ct-embed .ct-rhead,.sbm-stats,.sbm-phonebar,.sbm-filters){display:none !important}html.ct-srch .lp-shell{padding-top:env(safe-area-inset-top)}html.ct-srch .lp-head:has(>.ct-ltitle),html.ct-srch body .lp-hid.lp-hid{display:none !important}html.ct-srch .ct-lbar{flex-wrap:nowrap !important;padding-top:8px !important;padding-bottom:8px !important}html.ct-srch .ct-lbar>*:not(.ct-lsearch):not(.ct-cancel){display:none !important}html.ct-srch .ct-sheet-wrap{padding-top:calc(8px + env(safe-area-inset-top)) !important}html.ct-srch .ct-sheet>div:first-child:not(.ct-sheet-body){display:none !important}html.ct-srch .ct-sheet-body{padding-top:8px !important}html.ct-srch .ct-sheet .ct-sbar{top:-8px}html.ct-srch .ct-embed .ct-rhead+div{padding-top:2px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-hscroll{padding-top:0 !important}html.ct-srch .ct-hin>*:not(.ct-hsearch):not(.ct-hres):not(.ct-shint){display:none !important}html.ct-srch .ct-hsearch.ct-hsearch{position:sticky;top:0;z-index:5;flex-wrap:nowrap !important;align-items:center !important;background:#F5F6F1;margin:0 -14px !important;padding:8px 14px !important}html.ct-srch .ct-hsearch>button:not(.ct-cancel){display:none !important}html.ct-srch .ct-hres{margin:0 !important}html.ct-srch .ct-hres>div{margin-top:2px !important}html.ct-srch .ct-shint{display:block;padding:14px 2px;font-size:14px;color:#5B655C}}",
+    "@media (max-width:700px){.ct-det{padding:8px 14px calc(16px + env(safe-area-inset-bottom)) !important}.ct-det>div:last-child{gap:0 !important;margin-top:10px !important}.ct-det h2{font-size:21px !important;line-height:1.25}.ct-det [style*=\"margin: 10px 0px 0px\"]{margin-top:6px !important}.ct-jr{background:#fff;border:1px solid #DDE2D8;border-radius:10px;padding:0 10px}.ct-jr-line{display:flex;align-items:center;gap:8px}.ct-jr-t{flex:1;min-width:0;display:flex;align-items:center;gap:9px;min-height:40px;border:0;background:none;padding:0;font-size:12.5px;font-weight:600;color:#1C1F1B;text-align:left}.ct-jr-t>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-jr-t em{font-style:normal;color:#1F6B3A}.ct-jr-bar{display:flex;gap:2px;width:72px;flex:none}.ct-jr-bar i{flex:1;height:6px;border-radius:3px;background:#DDE2D8}.ct-jr-bar i.d{background:#1F3D2E}.ct-jr-bar i.c{background:#D9A441}.ct-jr-set{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:9px;background:#1F3D2E;color:#fff;font-size:12.5px;font-weight:600}.ct-since{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}.ct-since>div{margin:0 !important;padding:4px 0 !important;font-size:12.5px !important}.ct-since button{min-height:34px !important;padding:0 10px !important;font-size:12px !important;white-space:nowrap}.ct-frow{padding:7px 0 !important;gap:8px !important}.ct-frow:last-child{border-bottom:0 !important}.ct-frow>span:first-child{width:92px !important}.ct-frow>span:first-child .ct-lock{display:none !important}.ct-det button[title*=\"follow-ups\"]>span:last-child{font-size:20px !important;line-height:1}.ct-det .ct-lab.ct-in.ct-in2{margin-top:6px !important}.ct-frow select{min-height:32px !important;height:32px}.ct-frow:has(select),.ct-frow:has(input){padding:3px 0 !important}.ct-frow input{min-height:30px}.ct-years{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px 10px;padding:8px 14px !important}.ct-years .ct-frow{display:block !important;border:0 !important;padding:0 !important}.ct-years .ct-frow>span{display:block !important;width:auto !important;font-size:13.5px;font-weight:600}.ct-years .ct-frow>span:first-child{font-size:11.5px;font-weight:400}.ct-freq{flex-wrap:nowrap !important}.ct-freq>div{padding:8px 10px !important;min-width:0 !important}.ct-det .ct-lab{margin:12px 0 5px !important;clear:both}.ct-det .ct-lab.ct-in{float:left;height:36px;margin:12px 10px 0 0 !important}.ct-tmp{margin-top:12px}.ct-det .ct-tmp button{min-height:36px !important}.ct-ins{display:flex;flex-direction:column}.ct-instb{order:2;margin:6px 0 0 !important}.ct-ins:not(:focus-within) .ct-instb{display:none !important}.ct-ins .lp-insights-edit{height:auto !important;min-height:42px;max-height:240px;resize:none !important}.ct-det textarea{resize:none !important}.ct-frow:has(+div:not(.ct-frow)){border-bottom:0 !important}.ct-det input[style*=Fraunces]{font-size:20px !important}.ct-since:has(>span:empty){position:relative;width:fit-content;margin:-37px 0 0 auto}.ct-more{border:0;background:none;color:#1F6B3A;font-size:12.5px;font-weight:600;padding:4px 0 0;min-height:30px;text-align:left}.ct-det .ct-lab.ct-yn{justify-content:flex-start;margin:6px 0 0 !important;min-height:40px}.ct-det .ct-yn>span:last-child{margin-left:auto}.ct-det .ct-yn button{min-height:34px !important;min-width:48px}.ct-phide{display:none}.ct-season{margin-top:12px;clear:both}.ct-season.shut{display:flex !important;clear:none;justify-content:flex-end;min-height:36px}.ct-season.shut>select,.ct-season.shut>span{display:none !important}.ct-season>button{min-height:34px !important}.ct-season .ct-more{padding:0 0 0 6px}.ct-season:not(.shut):has(>.ct-setseason)>button:first-child{grid-column:1 / 4}.ct-season:not(.shut)>.ct-setseason{grid-column:4 / -1;justify-self:end}.ct-det button[title^=Hide]+.ct-lab{display:none !important}.ct-jr>div+div{display:grid !important;grid-template-columns:repeat(4,1fr);row-gap:10px;overflow:visible !important;padding:4px 0 12px !important}.ct-jr>div+div>div{width:auto !important}.ct-jr .lp-journeyline{display:none !important}.ct-det .ct-logbar{gap:6px !important}.ct-det .ct-logbar button{min-height:36px !important}.ct-molab{white-space:normal !important;width:44px;line-height:1.15}.ct-logbar>div:last-child{gap:8px !important}.ct-det .ct-logbar input[type=date]{flex:1 1 0 !important;width:0 !important;min-width:118px;max-width:100%;min-height:36px;padding:3px 6px !important;font-size:16px}}",
     "@media (max-width:700px){.ct-ms-btn{font-size:16px !important}}"
   ].join("");
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
