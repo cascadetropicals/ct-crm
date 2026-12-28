@@ -3615,7 +3615,7 @@ function AnnualProjectionReport(){
         yearRows.map(r => React.createElement("div", {
           key:r.label, style:{ display:"flex", alignItems:"center", gap:12, padding:"7px 0" }
         },
-          React.createElement("div", { style:{ flex:"0 0 70px", fontSize:12.5, color:C.muted, fontWeight:600 } }, r.label),
+          React.createElement("div", { style:{ flex:"0 0 84px", fontSize:12.5, color:C.muted, fontWeight:600 } }, r.label === String(new Date().getFullYear()) ? r.label + " so far" : r.label),
           React.createElement("div", { style:{ flex:"1 1 auto", background:C.band, borderRadius:4, height:16, position:"relative", overflow:"hidden" } },
             React.createElement("div", {
               style:{ height:"100%", borderRadius:4, background:C.sage, width: `${Math.max(2, r.num / maxYearNum * 100)}%` }
@@ -7560,7 +7560,7 @@ title:"Back",
                   (d.salesByYear || []).map(y => Field(
                     y.year + (y.ytd ? " (YTD)" : ""),
                     y.disp,
-                    y.ytd ? `Total invoiced so far in ${y.year} — year to date, not a full 12 months.` : `Total invoiced in ${y.year}.`
+                    y.ytd ? `Sales so far in ${y.year}, including this month's orders that are not invoiced yet.` : `Total invoiced in ${y.year}.`
                   ))
                 )
               : null,
