@@ -432,18 +432,20 @@
     return Promise.resolve(true);
   }
 
-  function setDown(v){ if (down === v) return; down = v; if (v) { fire(); probeSoon(5000); } else { slow = false; fire(); flush().then(function(){ fire("ct-online"); }); } }
-  var probeT = null;
+  function setDown(v){ if (down === v) return; down = v; if (v) { fire(); probeSoon(1500); } else { slow = false; fire(); flush().then(function(){ fire("ct-online"); }); } }
+  var probeT = null, fastTill = 0, flying = 0;
   function probeSoon(ms){ clearTimeout(probeT); probeT = setTimeout(probe, ms); }
+  function wake(){ fastTill = Date.now() + 60000; probeSoon(50); }
   function probe(){
     if (!down) return;
-    if (document.hidden) return probeSoon(15000);
-    if (navigator.onLine === false) return probeSoon(5000);
-    tmo(fetch("apple-touch-icon.png?ctprobe=" + Date.now(), { cache: "no-store" }), 8000).then(function(r){ if (r && r.ok) setDown(false); else probeSoon(15000); }, function(){ probeSoon(15000); });
+    probeSoon(Date.now() < fastTill ? 1000 : 4000);
+    if (document.hidden || navigator.onLine === false || flying >= 5) return;
+    flying++;
+    tmo(fetch("apple-touch-icon.png?ctprobe=" + Date.now(), { method: "HEAD", cache: "no-store" }), 15000).then(function(r){ flying--; if (r && r.ok) setDown(false); }, function(){ flying--; });
   }
-  window.addEventListener("online", function(){ probeSoon(300); });
+  window.addEventListener("online", wake);
   window.addEventListener("offline", function(){ setDown(true); });
-  document.addEventListener("visibilitychange", function(){ if (!document.hidden) { if (down) probeSoon(300); else flush(); } });
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) { if (down) wake(); else flush(); } });
 
   function noData(fn){ return new Error(fn === "getLead" ? "No connection. This customer is not stored on this phone yet." : NO_NET); }
   function read(fn, args){
