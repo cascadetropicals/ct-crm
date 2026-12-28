@@ -1150,6 +1150,7 @@ function AccountMenu(p){
   var aS = useState(null), acct = aS[0], setAcct = aS[1];
   var oS = useState(false), open = oS[0], setOpen = oS[1];
   var mS = useState(""), msg = mS[0], setMsg = mS[1];
+  var voS = useState(false), viewOpen = voS[0], setViewOpen = voS[1];
   useEffect(function(){ gs("getAccount").then(setAcct).catch(function(){}); }, []);
   var name = (acct && acct.name) || p.myName || "";
   var ini = (name || "?").trim().split(/\s+/).map(function(w){ return w[0]; }).join("").slice(0, 2).toUpperCase();
@@ -1167,22 +1168,30 @@ function AccountMenu(p){
   }
   var viewKey = acct && acct.viewing === acct.name ? "me" : (acct && acct.viewing);
   return h("div", { style:{ position:"relative", flex:"none" } },
-    h("button", { onClick:function(){ setOpen(!open); setMsg(""); }, "aria-label":"Account menu", "aria-expanded":open, title: name ? ("Signed in as " + name) : "Account", style:{ width:40, height:40, borderRadius:"50%", background:C.sage, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, cursor:"pointer", border:"2px solid rgba(255,255,255,.5)" } }, ini),
+    h("button", { onClick:function(){ setOpen(!open); setMsg(""); }, className:"ct-ava", "aria-label":"Account menu", "aria-expanded":open, title: name ? ("Signed in as " + name) : "Account", style:{ width:40, height:40, borderRadius:"50%", background:C.sage, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, cursor:"pointer", border:"2px solid rgba(255,255,255,.5)" } }, ini),
+    h("button", { type:"button", className:"ct-round ct-dots lp-nogrow", onClick:function(){ setOpen(!open); setMsg(""); }, "aria-label":"Menu", "aria-expanded":open },
+      h("svg", { width:24, height:24, viewBox:"0 0 24 24", fill:"currentColor", "aria-hidden":true }, [5, 12, 19].map(function(y){ return h("circle", { key:y, cx:12, cy:y, r:1.8 }); }))),
     open ? h("div", null,
       h("div", { onClick:function(){ setOpen(false); }, style:{ position:"fixed", top:0, left:0, right:0, bottom:0, zIndex:9500 } }),
       h("div", { role:"menu", style:{ position:"fixed", top:"calc(58px + env(safe-area-inset-top))", right:10, width:270, maxWidth:"calc(100vw - 20px)", maxHeight:"calc(100vh - 80px)", overflowY:"auto", background:"#fff", color:C.text, borderRadius:14, border:"1px solid " + C.border, boxShadow:"0 10px 30px rgba(20,40,30,.22)", zIndex:9501, paddingBottom:6, textAlign:"left" } },
         h("div", { style:{ padding:"14px 16px", borderBottom:"1px solid " + C.borderLight } },
           h("div", { style:{ fontSize:16, fontWeight:700 } }, name || "Loading..."),
           h("div", { style:{ fontSize:13, color:C.muted, wordBreak:"break-all", marginTop:2 } }, (acct && acct.email) || "")),
+        isPhone_() && window.__ctMenu ? h("div", { style:{ padding:"6px 0", borderBottom:"1px solid " + C.borderLight } },
+          window.__ctMenu.map(function(m){ return m.href
+            ? h("a", { key:m.text, className:"ct-mitem", href:m.href, target:"_blank", rel:"noopener", onClick:function(){ setOpen(false); } }, m.text)
+            : h("button", { key:m.text, type:"button", className:"ct-mitem", onClick:function(){ setOpen(false); m.run(); } }, m.text); })) : null,
         acct && acct.admin ? h("div", { style:{ padding:"6px 0", borderBottom:"1px solid " + C.borderLight } },
-          h("div", { style:{ fontSize:11.5, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", padding:"6px 16px" } }, "Viewing as"),
-          row("me", "Me (" + acct.name + ")", viewKey === "me", function(){ pick("me"); }),
-          acct.reps.map(function(n){ return row(n, n, viewKey === n, function(){ pick(n); }); })) : null,
-        p.onToggleAllReps ? h("div", { style:{ padding:"6px 0", borderBottom:"1px solid " + C.borderLight } },
-          h("div", { style:{ fontSize:11.5, fontWeight:700, color:C.muted, textTransform:"uppercase", letterSpacing:".5px", padding:"6px 16px" } }, "Leads to show"),
-          row("mine", "My leads only", !p.showAllReps, function(){ setOpen(false); if (p.showAllReps) p.onToggleAllReps(); }),
-          row("allr", "All reps", !!p.showAllReps, function(){ setOpen(false); if (!p.showAllReps) p.onToggleAllReps(); })) : null,
-        hosted && window.ctcrmSignOut ? row("out", "Sign out", false, function(){ window.ctcrmSignOut(); })
+          h("button", { type:"button", className:"ct-mitem", "aria-expanded":viewOpen, onClick:function(){ setViewOpen(!viewOpen); } },
+            h("span", { style:{ flex:1 } }, "Viewing as"), h("span", { style:{ color:C.greenText, fontWeight:700 } }, acct.viewing === acct.name ? "Me" : acct.viewing),
+            h("svg", { width:18, height:18, viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", strokeWidth:2, strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":true, style:{ marginLeft:8, transform: viewOpen ? "rotate(180deg)" : "none" } }, h("path", { d:"M6 9l6 6 6-6" }))),
+          !viewOpen ? null : row("me", "Me (" + acct.name + ")", viewKey === "me", function(){ pick("me"); }),
+          !viewOpen ? null : acct.reps.map(function(n){ return row(n, n, viewKey === n, function(){ pick(n); }); })) : null,
+        p.onToggleAllReps ? h("div", { className:"ct-mseg" }, h("span", null, "Leads"),
+          h("div", { role:"group", "aria-label":"Leads to show" },
+            h("button", { type:"button", "aria-pressed":!p.showAllReps, onClick:function(){ if (p.showAllReps) p.onToggleAllReps(); } }, "Mine"),
+            h("button", { type:"button", "aria-pressed":!!p.showAllReps, onClick:function(){ if (!p.showAllReps) p.onToggleAllReps(); } }, "All reps"))) : null,
+        hosted && window.ctcrmSignOut ? row("out", h("b", { style:{ fontSize:16, fontWeight:600 } }, "Sign out"), false, function(){ window.ctcrmSignOut(); })
           : h("div", { style:{ padding:"12px 16px", fontSize:13, color:C.muted } }, "To switch account, change the Google account in your browser."),
         msg ? h("div", { role:"status", style:{ padding:"8px 16px", fontSize:13, color:C.greenText, fontWeight:600 } }, msg) : null)) : null);
 }
@@ -1235,6 +1244,8 @@ function TopBarHead({ myName, showAllReps, onToggleAllReps, onHome }){
         style:{ fontSize:11, fontWeight:600, padding:"5px 11px", borderRadius:999, whiteSpace:"nowrap",
           background:"rgba(255,255,255,.12)", color:"#fff", border:"1px solid rgba(255,255,255,.4)", cursor:"pointer" }
       }, "Feedback"),
+      React.createElement("button", { type:"button", className:"ct-round ct-find lp-nogrow", "aria-label":"Search", title:"Search", onClick:() => window.__ctNav && window.__ctNav.search() },
+        React.createElement(Search, { style:{ width:22, height:22 } })),
       React.createElement(AccountMenu, { myName: myName, showAllReps: showAllReps, onToggleAllReps: onToggleAllReps })
     )
   );
@@ -1631,7 +1642,7 @@ function HomeSearchResults({ term, all, onOpenLead, onSearchGo }){
               }, l.name || ("Record #" + l.id)),
               place ? React.createElement("div", { style:{ fontSize:12, color:C.muted, marginTop:1 } }, place) : null
             ),
-            effStatus_(l) ? React.createElement(Chip, { s:statusStyle(effStatus_(l)), title:statusTip(effStatus_(l)) },
+            /^Quiet/.test((callInfo_(l) || {}).why) ? ctNext_(l) : effStatus_(l) ? React.createElement(Chip, { s:statusStyle(effStatus_(l)), title:statusTip(effStatus_(l)) },
               shortStatus(effStatus_(l))) : null
           );
         }),
@@ -2313,7 +2324,7 @@ function NoRepAlert({ leads, reps, onOpen, onAssign, onAll }){
 
 function SearchCancel({ onClear, label }){
   return React.createElement("button", { type:"button", className:"ct-cancel lp-nogrow", onMouseDown:e => e.preventDefault(),
-    onClick:() => { if (onClear) onClear(); if (window.__ctSearch) window.__ctSearch.end(); } }, label || "Cancel");
+    onClick:() => { if (onClear) onClear(); var back = window.__ctSrchBack; window.__ctSrchBack = null; if (window.__ctSearch) window.__ctSearch.end(); if (back) back(); } }, label || "Cancel");
 }
 function TodayHome(p){
   var h = React.createElement;
@@ -2526,7 +2537,7 @@ function TodayHome(p){
       p.status === "loading" && !all.length ? h("div", { role:"status", style:{ display:"flex", alignItems:"center", gap:8, margin:"6px 0", fontSize:13.5, color:C.muted } }, h(Loader2, { className:"lp-spin", style:{ width:15, height:15 } }), "Loading your customers…") : null,
       h("div", { style:{ height:14 } }),
       acct && NO_REP_ALERT_FOR_.indexOf(acct.name) > -1 ? h(NoRepAlert, { leads:p.noRepLeads, reps:p.salesReps, onOpen:openLead, onAssign:p.onAssign, onAll:function(){ p.onPick("noRep"); } }) : null,
-      h("div", { className:"ct-hsearch", style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:14 } },
+      h("div", { className:"ct-hsearch" + (term ? "" : " nq"), style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:14 } },
       h("div", { style:{ display:"flex", alignItems:"center", gap:10, border:"2px solid " + (term ? C.green : C.border), borderRadius:12, padding:"2px 16px", background:"#fff", flex:"1 1 200px", minWidth:0 } },
         h(Search, { style:{ width:18, height:18, color:C.muted, flex:"none" } }),
         h("input", { "data-ctsearch":"1", enterKeyHint:"search", autoCorrect:"off", autoCapitalize:"none", spellCheck:false, value:term, onChange:function(e){ setTerm(e.target.value); },
@@ -3352,7 +3363,7 @@ function SalesByMonthReport(){
           tip: SALES_BY_MONTH_TIP.thisMonth
         })
       ),
-      React.createElement("div", { className:"ct-sbar" },
+      React.createElement("div", { className:"ct-sbar" + (q ? "" : " nq") },
         React.createElement("input", { className:"sbm-search", "data-ctsearch":"keep", enterKeyHint:"search", autoCorrect:"off", autoCapitalize:"none", spellCheck:false,
         type:"text", placeholder:"Search customer, region, or state…", value:q,
         onChange:e => setQ(e.target.value),
@@ -4465,12 +4476,36 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       .catch(() => { patchLead(id, { classification: was }); say("Not saved: " + (target || "temperature"), () => setRowClass(id, value)); });
   }
 
+  window.__ctMenu = [
+    { text:"Add lead", run:() => setAddOpen(true) },
+    { text: refreshing ? "Refreshing…" : "Refresh data", run:refreshAll },
+    { text:"How this works", run:() => setHelp(true) },
+    { text:"Open sales rep app", href:APPSHEET_URL },
+    { text:"Data source", href:links.leads },
+    { text:"Notes log", href:links.notes }
+  ].filter(m => m.run || m.href);
+  const addLeadModal_ = addOpen ? React.createElement(AddLeadModal, {
+    sources, say,
+    onClose: () => setAddOpen(false),
+    onCreated: (id) => { setAddOpen(false); say("Lead created"); load(); if (id) setOpenId(id); }
+  }) : null;
+  const helpModal_ = help ? React.createElement(HelpModal, { onClose: () => setHelp(false), statusHelp, links, custMonths, newDays }) : null;
   window.__ctNav = {
+    search: function(){
+      var find = function(){ return document.querySelector(".lp-shell [data-ctsearch]"); }, el = find();
+      if (!el) {
+        var id = openId, scr = screen;
+        window.__ctSrchBack = function(){ if (id) setOpenId(id); setScreen(scr); };
+        ReactDOM.flushSync(function(){ clearOpenId(); setScreen("home"); });
+        el = find();
+      }
+      if (el && window.__ctSearch) { window.__ctSearch.open(el); el.focus(); }
+    },
     tab: screen === "list" ? "customers" : (screen === "visits" || screen === "sales" || screen === "admin" ? screen : "home"),
     go: function(t){
       var same = t === window.__ctNav.tab && !openId, hs = document.querySelector(".ct-hscroll"), was = window.__ctHS;
       if (hs) window.__ctHomeTop = hs.scrollTop; else if (openId && was) window.__ctHomeTop = was.top;
-      window.__ctHS = null;
+      window.__ctHS = null; window.__ctSrchBack = null;
       if (window.__ctSearch) window.__ctSearch.end();
       if (same) { window.__ctHomeTop = 0; window.dispatchEvent(new Event("ct-reset")); }
       else if (t === "home") window.__ctHS = { term:"", top:window.__ctHomeTop || 0 };
@@ -4505,13 +4540,14 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       onClose: () => setMergeConfirm(null)
     }) : null,
     help ? React.createElement(HelpModal, { onClose: () => setHelp(false), statusHelp, links, custMonths, newDays }) : null,
+    addLeadModal_,
     React.createElement(Tooltips, null),
     React.createElement(Toast, { msg: toast })
   );
 
   if (screen === "admin") return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
-    React.createElement(AdminScreen, null));
+    React.createElement(AdminScreen, null), addLeadModal_, helpModal_, React.createElement(Toast, { msg: toast }));
 
   if (screen === "visits" || screen === "sales") return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
@@ -4525,6 +4561,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     ctNewBtn_("?report=" + (screen === "visits" ? "visits" : salesView))),
     React.createElement("div", { className:"ct-embed", key: screen === "visits" ? "visits" : salesView, style:{ flex:1, minHeight:0, overflow:"auto" } },
       React.createElement(__REPORT_COMPONENTS[screen === "visits" ? "visits" : salesView])),
+    addLeadModal_, helpModal_,
     React.createElement(Tooltips, null),
     React.createElement(Toast, { msg: toast })
   );
@@ -4598,6 +4635,15 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     React.createElement(Toast, { msg: toast })
   );
 
+  const phoneBar_ = window.matchMedia("(max-width:760px)").matches;
+  const sortBtn_ = React.createElement("label", { className:"ct-psort" + (sort.key ? " on" : ""), title:"Sort" },
+        React.createElement(ArrowUpDown, { style:{ width:17, height:17 } }),
+        React.createElement("select", { "aria-label":"Sort the list", value: sort.key ? sort.key + ":" + sort.dir : "",
+          onChange:e => { const v = e.target.value.split(":"); listTop(); setSort(v[0] ? { key:v[0], dir:v[1] } : { key:"", dir:"" }); } },
+          PHONE_SORTS_.map(o => React.createElement("option", { key:o[0], value:o[0] }, o[1]))));
+  const filtBtn_ = React.createElement("button", { type:"button", className:"lp-filtbtn lp-hover", onClick:() => setShowFilt(v => !v),
+        style:{ padding:"6px 12px", fontSize:13, border:`1px solid ${C.border}`, borderRadius:4, color:C.greenDark, background:"#fff", alignItems:"center", gap:6, whiteSpace:"nowrap" } },
+        (n => n ? "Filters (" + n + ")" : "Filters")([onlySource, onlySalesRep, leadsOnly, pick.tz, pick.state.length, pick.ship, pick.region, pick.code.length, filter !== "all" && (window.innerWidth <= 600 || ["due","winback","quiet","stale","hot","Hot"].indexOf(filter) < 0)].filter(Boolean).length));
   return React.createElement(Shell, null,
 
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
@@ -4607,13 +4653,13 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       style:{ paddingTop:12, paddingBottom:12, borderBottom:`1px solid ${C.borderLight}`,
         display:"flex", alignItems:"center", gap:12, flex:"none", flexWrap:"wrap" }
     },
-      React.createElement("h1", { className:"ct-ltitle", style:{ fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600, color:C.text } }, "Customers/Leads"),
+      React.createElement("h1", { className:"ct-ltitle", style:{ fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600, color:C.text } }, phoneBar_ ? "Customers" : "Customers/Leads"),
       React.createElement("div", {
         style:{ marginLeft:"auto", display:"flex", alignItems:"center", gap:8, fontSize:12, color:C.muted }
       },
         errMsg ? React.createElement("span", { style:{ color:C.red } }, errMsg) : null,
         React.createElement("span", {
-          title:"Signed in as this account — verified against the DD tab, not something you can change here.",
+          className:"ct-who", title:"Signed in as this account — verified against the DD tab, not something you can change here.",
           style:{ display:"flex", alignItems:"center", gap:5, fontSize:11, padding:"2px 9px",
             borderRadius:999, background: myName ? "#E4ECE4" : "#F5E1DC",
             color: myName ? C.greenDark : "#C0533F",
@@ -4631,8 +4677,10 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
           React.createElement(X, { style:{ width:10, height:10, opacity:.7 } })
         ) : null
       ),
+      phoneBar_ ? sortBtn_ : null, phoneBar_ ? filtBtn_ : null,
       React.createElement("button", {
         onClick: () => setAddOpen(true),
+        className:"ct-addl", "aria-label":"Add lead",
         title:"Add a new lead. You can fill in the rest later.",
         style:{ padding:"4px 10px", border:`1px solid ${C.greenDark}`, borderRadius:4, fontSize:12,
           color:"#fff", background:C.green, display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
@@ -4649,7 +4697,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     ),
 
     React.createElement("div", {
-      className:"lp-gutter ct-lbar" + (showFilt ? " lp-filtopen" : ""),
+      className:"lp-gutter ct-lbar" + (q ? "" : " nq") + (showFilt ? " lp-filtopen" : ""),
       style:{ paddingTop:10, paddingBottom:10, borderBottom:`1px solid ${C.borderLight}`,
         display:"flex", alignItems:"center", gap:8, flex:"none", flexWrap:"wrap" }
     },
@@ -4704,14 +4752,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
           );
         })
       ),
-      React.createElement("label", { className:"ct-psort" + (sort.key ? " on" : ""), title:"Sort" },
-        React.createElement(ArrowUpDown, { style:{ width:17, height:17 } }),
-        React.createElement("select", { "aria-label":"Sort the list", value: sort.key ? sort.key + ":" + sort.dir : "",
-          onChange:e => { const v = e.target.value.split(":"); listTop(); setSort(v[0] ? { key:v[0], dir:v[1] } : { key:"", dir:"" }); } },
-          PHONE_SORTS_.map(o => React.createElement("option", { key:o[0], value:o[0] }, o[1])))),
-      React.createElement("button", { type:"button", className:"lp-filtbtn lp-hover", onClick:() => setShowFilt(v => !v),
-        style:{ padding:"6px 12px", fontSize:13, border:`1px solid ${C.border}`, borderRadius:4, color:C.greenDark, background:"#fff", alignItems:"center", gap:6, whiteSpace:"nowrap" } },
-        (n => n ? "Filters (" + n + ")" : "Filters")([onlySource, onlySalesRep, leadsOnly, pick.tz, pick.state.length, pick.ship, pick.region, pick.code.length, filter !== "all" && (window.innerWidth <= 600 || ["due","winback","quiet","stale","hot","Hot"].indexOf(filter) < 0)].filter(Boolean).length)),
+      phoneBar_ ? null : filtBtn_,
       
     ),
 
@@ -9867,6 +9908,9 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:760px){.ct-sbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#F5F6F1;padding:6px 0}.ct-sbar input{flex:1;min-width:0;max-width:none !important}.ct-sheet .ct-sbar{background:#fff;top:-14px}.lp-head:has(>.ct-ltitle){flex-wrap:nowrap !important}.ct-ltitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-lsearch{max-width:none !important}}@media (max-width:420px){.lp-head:has(>.ct-ltitle) .ct-ltitle{font-size:16px !important}.lp-head:has(>.ct-ltitle) button{padding-left:9px !important;padding-right:9px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-cancel{display:block}html.ct-srch :is(.lp-topbar,.ct-hid,.ct-newrow,.ct-swrap,.ct-embed .ct-rhead,.sbm-stats,.sbm-phonebar,.sbm-filters){display:none !important}html.ct-srch .lp-shell{padding-top:env(safe-area-inset-top)}html.ct-srch .lp-head:has(>.ct-ltitle),html.ct-srch body .lp-hid.lp-hid{display:none !important}html.ct-srch .ct-lbar{flex-wrap:nowrap !important;padding-top:8px !important;padding-bottom:8px !important}html.ct-srch .ct-lbar>*:not(.ct-lsearch):not(.ct-cancel){display:none !important}html.ct-srch .ct-sheet-wrap{padding-top:calc(8px + env(safe-area-inset-top)) !important}html.ct-srch .ct-sheet>div:first-child:not(.ct-sheet-body){display:none !important}html.ct-srch .ct-sheet-body{padding-top:8px !important}html.ct-srch .ct-sheet .ct-sbar{top:-8px}html.ct-srch .ct-embed .ct-rhead+div{padding-top:2px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-hscroll{padding-top:0 !important}html.ct-srch .ct-hin>*:not(.ct-hsearch):not(.ct-hres):not(.ct-shint){display:none !important}html.ct-srch .ct-hsearch.ct-hsearch{position:sticky;top:0;z-index:5;flex-wrap:nowrap !important;align-items:center !important;background:#F5F6F1;margin:0 -14px !important;padding:8px 14px !important}html.ct-srch .ct-hsearch>button:not(.ct-cancel){display:none !important}html.ct-srch .ct-hres{margin:0 !important}html.ct-srch .ct-hres>div{margin-top:2px !important}html.ct-srch .ct-shint{display:block;padding:14px 2px;font-size:14px;color:#5B655C}}",
+    ".ct-round{display:none;width:44px;height:44px;flex:none;padding:0;place-items:center;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;cursor:pointer}.ct-mitem{display:flex;align-items:center;box-sizing:border-box;width:100%;height:46px;min-height:46px !important;padding:0 16px;border:0;background:none;font-size:16px;font-weight:600;color:#1C1F1B;text-align:left;text-decoration:none;cursor:pointer}.ct-mitem:active{background:#E4ECE4}.ct-mseg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-bottom:1px solid #EEF0EA;font-size:16px;font-weight:600}.ct-mseg>div{display:flex;padding:2px;border-radius:11px;background:#E4ECE4}.ct-mseg button{white-space:nowrap;min-height:36px !important;padding:0 11px;border:0;border-radius:9px;background:none;color:#1F3D2E;font-size:14px;font-weight:600;cursor:pointer}.ct-mseg button[aria-pressed=true]{background:#1F3D2E;color:#fff}",
+    "@media (max-width:760px){.ct-round{display:grid}.ct-ava{display:none !important}.lp-topbar{padding-left:calc(14px + env(safe-area-inset-left)) !important;padding-right:calc(14px + env(safe-area-inset-right)) !important;padding-bottom:10px !important;padding-top:calc(10px + env(safe-area-inset-top)) !important}.lp-topbar>div:last-child{gap:8px !important}html:not(.ct-srch) :is(.ct-hsearch,.ct-lbar,.ct-sbar).nq{display:none !important}.ct-who,.lp-head .ct-more{display:none !important}.ct-addl{width:42px;height:38px;min-height:38px;padding:0 !important;justify-content:center;border-radius:10px !important}.ct-addl .lp-linklab{display:none !important}.ct-addl svg{display:block !important;width:18px !important;height:18px !important}.lp-shell .lp-head .ct-ltitle.ct-ltitle{flex:1;font-size:20px !important}}",
+    "@media (max-width:760px){.lp-shell.lp-shell{padding-bottom:calc(65px + env(safe-area-inset-bottom))}.lp-shell .ct-tabs button{flex:1 1 0;min-width:0;min-height:64px;justify-content:center;gap:3px;padding:7px 2px;border-top:3px solid transparent;font-size:12px;font-weight:600}.lp-shell .ct-tabs button[aria-current=page]{background:#E4ECE4;border-top-color:#1F3D2E;font-weight:800}.lp-shell .ct-tabs svg{width:24px;height:24px}.lp-shell .ct-tabs .ct-cl>span{display:none}}",
     ".ct-bad{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:975;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:8px 8px 8px 16px;border-radius:12px;background:#B04A37;color:#fff;font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.25)}.ct-bad.up{bottom:calc(84px + env(safe-area-inset-bottom)) !important}.ct-bad>span{flex:1;min-width:0}.ct-bad button{flex:none;min-height:38px;padding:0 14px;border:0;border-radius:9px;background:#fff;color:#8E3524;font-size:14px;font-weight:700}.ct-bad button.x{background:none;color:#fff;padding:0 10px}.ct-psort{display:none}.ct-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.ct-quick>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:54px;padding:0;border:1px solid #DDE2D8;border-radius:12px;background:#fff;color:#1F3D2E;font-size:12.5px;font-weight:600;text-decoration:none}.ct-quick svg{width:18px;height:18px}.ct-quick>:disabled{opacity:.4}",
     "@media (max-width:760px){.ct-psort{display:inline-flex;position:relative;flex:none;width:42px;height:38px;align-items:center;justify-content:center;border:1px solid #DDE2D8;border-radius:10px;background:#fff;color:#1F3D2E}.ct-psort.on{background:#1F3D2E;border-color:#1F3D2E;color:#fff}.ct-psort select{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;font-size:16px}.ct-sorttag{display:none !important}}",
     "@media (max-width:700px){.ct-det{padding:8px 14px calc(16px + env(safe-area-inset-bottom)) !important}.ct-det>div:last-child{gap:0 !important;margin-top:10px !important}.ct-det h2{font-size:21px !important;line-height:1.25}.ct-det [style*=\"margin: 10px 0px 0px\"]{margin-top:6px !important}.ct-jr{background:#fff;border:1px solid #DDE2D8;border-radius:10px;padding:0 10px}.ct-jr-line{display:flex;align-items:center;gap:8px}.ct-jr-t{flex:1;min-width:0;display:flex;align-items:center;gap:9px;min-height:40px;border:0;background:none;padding:0;font-size:12.5px;font-weight:600;color:#1C1F1B;text-align:left}.ct-jr-t>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-jr-t em{font-style:normal;color:#1F6B3A}.ct-jr-bar{display:flex;gap:2px;width:72px;flex:none}.ct-jr-bar i{flex:1;height:6px;border-radius:3px;background:#DDE2D8}.ct-jr-bar i.d{background:#1F3D2E}.ct-jr-bar i.c{background:#D9A441}.ct-jr-set{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:9px;background:#1F3D2E;color:#fff;font-size:12.5px;font-weight:600}.ct-since{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}.ct-since>div{margin:0 !important;padding:4px 0 !important;font-size:12.5px !important}.ct-since button{min-height:34px !important;padding:0 10px !important;font-size:12px !important;white-space:nowrap}.ct-frow{padding:7px 0 !important;gap:8px !important}.ct-frow:last-child{border-bottom:0 !important}.ct-frow>span:first-child{width:92px !important}.ct-frow>span:first-child .ct-lock{display:none !important}.ct-det button[title*=\"follow-ups\"]>span:last-child{font-size:20px !important;line-height:1}.ct-det .ct-lab.ct-in.ct-in2{margin-top:6px !important}.ct-frow select{min-height:32px !important;height:32px}.ct-frow:has(select),.ct-frow:has(input){padding:3px 0 !important}.ct-frow input{min-height:30px}.ct-years{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px 10px;padding:8px 14px !important}.ct-years .ct-frow{display:block !important;border:0 !important;padding:0 !important}.ct-years .ct-frow>span{display:block !important;width:auto !important;font-size:13.5px;font-weight:600}.ct-years .ct-frow>span:first-child{font-size:11.5px;font-weight:400}.ct-freq{flex-wrap:nowrap !important}.ct-freq>div{padding:8px 10px !important;min-width:0 !important}.ct-det .ct-lab{margin:12px 0 5px !important;clear:both}.ct-det .ct-lab.ct-in{float:left;height:36px;margin:12px 10px 0 0 !important}.ct-tmp{margin-top:12px}.ct-det .ct-tmp button{min-height:36px !important}.ct-ins{display:flex;flex-direction:column}.ct-instb{order:2;margin:6px 0 0 !important}.ct-ins:not(:focus-within) .ct-instb{display:none !important}.ct-ins .lp-insights-edit{height:auto !important;min-height:42px;max-height:240px;resize:none !important}.ct-det textarea{resize:none !important}.ct-frow:has(+div:not(.ct-frow)){border-bottom:0 !important}.ct-det input[style*=Fraunces]{font-size:20px !important}.ct-since:has(>span:empty){position:relative;width:fit-content;margin:-37px 0 0 auto}.ct-mlink{border:0;background:none;color:#1F6B3A;font-size:12.5px;font-weight:600;padding:4px 0 0;min-height:30px;text-align:left}.ct-det .ct-lab.ct-yn{justify-content:flex-start;margin:6px 0 0 !important;min-height:40px}.ct-det .ct-yn>span:last-child{margin-left:auto}.ct-det .ct-yn button{min-height:34px !important;min-width:48px}.ct-phide{display:none}.ct-season{margin-top:12px;clear:both}.ct-season.shut{display:flex !important;clear:none;justify-content:flex-end;min-height:36px}.ct-season.shut>select,.ct-season.shut>span{display:none !important}.ct-season>button{min-height:34px !important}.ct-season .ct-mlink{padding:0 0 0 6px}.ct-season:not(.shut):has(>.ct-setseason)>button:first-child{grid-column:1 / 4}.ct-season:not(.shut)>.ct-setseason{grid-column:4 / -1;justify-self:end}.ct-det button[title^=Hide]+.ct-lab{display:none !important}.ct-jr>div+div{display:grid !important;grid-template-columns:repeat(4,1fr);row-gap:10px;overflow:visible !important;padding:4px 0 12px !important}.ct-jr>div+div>div{width:auto !important}.ct-jr .lp-journeyline{display:none !important}.ct-det .ct-logbar{gap:6px !important}.ct-det .ct-logbar button{min-height:36px !important}.ct-molab{white-space:normal !important;width:44px;line-height:1.15}.ct-logbar>div:last-child{gap:8px !important}.ct-det .ct-logbar input[type=date]{flex:1 1 0 !important;width:0 !important;min-width:118px;max-width:100%;min-height:36px;padding:3px 6px !important;font-size:16px}}",
