@@ -7684,7 +7684,7 @@ title:"Back",
   
   const LABEL_ICON = {
     Insights: PencilIcon, "Visits/Communications Log": PencilIcon,
-    Temperature: PencilIcon, "Follow up": PencilIcon, Seasonality: PencilIcon,
+    Temperature: PencilIcon, "Follow-ups": PencilIcon, Seasonality: PencilIcon,
     "Other Vendors": PencilIcon, "Retail Markup & Notes": PencilIcon, "Liftgate Needed": PencilIcon,
     History: LockIcon, "Sales by Year": LockIcon
   };
@@ -8338,23 +8338,21 @@ title:"Back",
             
             
             
-            React.createElement("button", {
-              type:"button", onClick: () => setFuOpen(o => !o), className:"lp-hover",
+            Label("Follow-ups", React.createElement("button", {
+              type:"button", onClick: () => setFuOpen(o => !o), "aria-expanded": fuOpen, className:"lp-hover",
               title: fuOpen ? "Hide follow-ups" : "Show follow-ups: one-off and recurring, and add new ones.",
-              style:{ width:"100%", display:"flex", alignItems:"center", gap:8, margin:"12px 0 6px", padding:"6px 10px",
-                border:`1px solid ${fuState === "due" ? C.red : (fuState === "set" ? C.sage : C.border)}`, borderRadius:6,
+              style:{ display:"inline-flex", alignItems:"center", gap:6, padding:"4px 12px", marginLeft:6, borderRadius:999, cursor:"pointer", fontSize:12.5, fontWeight:600,
+                border:`1px solid ${fuState === "due" ? C.red : (fuState === "set" ? C.sage : C.border)}`,
                 background: fuState === "due" ? C.coralPale : (fuState === "set" ? C.sagePale : "#fff"),
-                cursor:"pointer", textAlign:"left" }
+                color: fuState === "due" ? C.red : (fuState === "set" ? C.greenText : C.muted) }
             },
-              React.createElement("span", { style:{ fontSize:11, fontWeight:600, color: fuState === "due" ? C.red : C.muted, textTransform:"uppercase", letterSpacing:".4px" } }, "Follow-ups"),
-              React.createElement("span", { style:{ fontSize:12.5, fontWeight: fuState === "due" ? 600 : 400, color: fuState === "due" ? C.red : ((followUpsOneoff.length + followUpsRecurring.length) ? C.greenText : C.muted), flex:1 } },
-                (followUpsOneoff.length + followUpsRecurring.length) === 0
-                  ? "None set"
-                  : (fuState === "due" ? "Due · " : "") + [followUpsOneoff.length ? followUpsOneoff.length + " set" : "", followUpsRecurring.length ? followUpsRecurring.length + " recurring" : ""].filter(Boolean).join(" · ")),
-              React.createElement("span", { style:{ fontSize:12, color:C.muted } }, fuOpen ? "▾" : "▸")
-            ),
+              (followUpsOneoff.length + followUpsRecurring.length) === 0
+                ? "None set"
+                : (fuState === "due" ? "Due \u00b7 " : "") + [followUpsOneoff.length ? followUpsOneoff.length + " set" : "", followUpsRecurring.length ? followUpsRecurring.length + " recurring" : ""].filter(Boolean).join(" \u00b7 "),
+              React.createElement(fuOpen ? ArrowUp : ArrowDown, { style:{ width:13, height:13 } })
+            ), "ct-yn"),
             fuOpen ? React.createElement(React.Fragment, null,
-            Label("Follow-ups"),
+            Label("One-time Follow-ups"),
             React.createElement("div", { style:{ marginBottom:4 } },
               followUpsOneoff.length === 0
                 ? React.createElement("div", { style:{ fontSize:13, color:C.muted, padding:"2px 0 6px" } }, "None set")
@@ -9804,13 +9802,13 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
     closeAll();
     pickOn = true;
     if (fab) fab.style.display = 'none';
-    banner = mk('div', 'position:fixed;left:0;right:0;top:0;z-index:2147483000;background:' + INK + ';color:#fff;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:14px/1.3 ' + FONTS + ';');
+    banner = mk('div', 'position:fixed;left:0;right:0;top:0;z-index:2147483000;background:' + INK + ';color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:14px/1.3 ' + FONTS + ';');
     msgEl = mk('div', 'flex:1 1 110px;min-width:0;', 'Tap what your feedback is about');
     var whole = mk('button', btnCss(true), 'Whole screen');
     var cancel = mk('button', btnCss(false), 'Cancel');
     whole.addEventListener('click', function (e) { e.stopPropagation(); chosen(null); });
     cancel.addEventListener('click', function (e) { e.stopPropagation(); closeAll(); });
-    banner.appendChild(msgEl); banner.appendChild(whole); banner.appendChild(cancel);
+    banner.appendChild(mk('style', '', '*{cursor:pointer !important}')); banner.appendChild(msgEl); banner.appendChild(whole); banner.appendChild(cancel);
     box = mk('div', 'position:fixed;z-index:2147482990;pointer-events:none;display:none;border:2px solid ' + ORANGE + ';background:rgba(232,133,26,.15);border-radius:4px;');
     document.body.appendChild(box); document.body.appendChild(banner);
     document.addEventListener('mousemove', onMove, true);
@@ -9878,8 +9876,8 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
   function openForm() {
     closeAll();
     if (fab) fab.style.display = 'none';
-    back = mk('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483001;background:rgba(0,0,0,.35);display:flex;align-items:' + (window.innerWidth > 600 ? 'center' : 'flex-end') + ';justify-content:center;padding:12px;box-sizing:border-box;font:14px/1.4 ' + FONTS + ';color:' + INK + ';');
-    card = mk('div', 'background:#fff;border-radius:14px;width:100%;max-width:480px;max-height:92vh;overflow:auto;padding:14px 16px;box-sizing:border-box;box-shadow:0 20px 40px rgba(0,0,0,.25);');
+    back = mk('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483001;background:rgba(0,0,0,.35);display:flex;align-items:' + (window.innerWidth > 600 ? 'center' : 'flex-end') + ';justify-content:center;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + var(--ct-sb,0px));box-sizing:border-box;font:14px/1.4 ' + FONTS + ';color:' + INK + ';');
+    card = mk('div', 'background:#fff;border-radius:14px;width:100%;max-width:480px;max-height:100%;overflow:auto;padding:14px 16px;box-sizing:border-box;box-shadow:0 20px 40px rgba(0,0,0,.25);');
     back.appendChild(card);
     document.body.appendChild(back);
     paint();
@@ -9915,7 +9913,7 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
       chips.appendChild(b);
     });
     card.appendChild(chips);
-    var ta = mk('textarea', 'width:100%;box-sizing:border-box;min-height:84px;border:1px solid #C9CFC9;border-radius:8px;padding:9px 10px;font:15px/1.4 ' + FONTS + ';resize:vertical;');
+    var ta = mk('textarea', 'width:100%;box-sizing:border-box;min-height:84px;border:1px solid #C9CFC9;border-radius:8px;padding:9px 10px;font:16px/1.4 ' + FONTS + ';resize:vertical;');
     ta.maxLength = 600; ta.value = st.text;
     ta.placeholder = HINT[st.type] || 'Write one line: what happened, or what you would like';
     card.appendChild(ta);
