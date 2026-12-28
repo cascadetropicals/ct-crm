@@ -2489,15 +2489,20 @@ function TodayHome(p){
       m.canAck ? btn("Thanks", function(){ readMsg(m); }, true) : null);
   });
   var isAdminUser = !!(msgs && msgs.admin);
-  var dateLine = new Date().toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric" });
+  var now = new Date(), small = isPhone_();
+  var dateLine = small
+    ? [h("div", { key:"w" }, now.toLocaleDateString(undefined, { weekday:"short" })), h("div", { key:"d" }, now.toLocaleDateString(undefined, { month:"short", day:"numeric" }))]
+    : now.toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric" });
   return h("div", { className:"lp-gutter ct-hscroll", style:{ flex:1, overflowY:"auto", paddingTop:28, paddingBottom:40, WebkitOverflowScrolling:"touch" } },
     h("div", { className:"ct-hin", style:{ maxWidth:1040, margin:"0 auto" } },
-      h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0 } }, myName ? (timeGreeting_() + ", " + (acct && acct.admin ? acct.name : first)) : "Cascade Tropicals CRM"),
+      h("div", { style:{ display:"flex", justifyContent:"space-between", alignItems: small ? "center" : "baseline", gap:12 } },
+        h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0, minWidth:0 } }, myName ? (timeGreeting_() + ", " + (acct && acct.admin ? acct.name : first)) : "Cascade Tropicals CRM"),
+        h("div", { className:"ct-hdate", style:{ flex:"none", textAlign:"right", whiteSpace:"nowrap", fontSize: small ? 12.5 : 14, lineHeight:1.3, color:C.muted } }, dateLine)),
       acct && acct.admin && acct.viewing !== acct.name ? h("div", { style:{ display:"inline-block", marginTop:6, fontSize:13, fontWeight:700, padding:"4px 12px", borderRadius:999, background:"#F7ECD3", color:"#7A5A16" } }, "Viewing " + acct.viewing + "'s screen") : null,
       msgCards,
       p.status === "error" ? h("div", { role:"alert", style:{ margin:"10px 0", padding:"10px 14px", borderRadius:10, fontSize:13.5, background:"#F5E1DC", color:"#B04A37", border:"1px solid #E8B9AC" } }, "The customers could not be loaded. ", p.errMsg, " Tap Refresh data at the bottom to try again.") : null,
       p.status === "loading" && !all.length ? h("div", { role:"status", style:{ display:"flex", alignItems:"center", gap:8, margin:"6px 0", fontSize:13.5, color:C.muted } }, h(Loader2, { className:"lp-spin", style:{ width:15, height:15 } }), "Loading your customers…") : null,
-      h("div", { style:{ fontSize:14, color:C.muted, margin:"4px 0 16px" } }, dateLine),
+      h("div", { style:{ height:14 } }),
       acct && NO_REP_ALERT_FOR_.indexOf(acct.name) > -1 ? h(NoRepAlert, { leads:p.noRepLeads, reps:p.salesReps, onOpen:openLead, onAssign:p.onAssign, onAll:function(){ p.onPick("noRep"); } }) : null,
       h("div", { className:"ct-hsearch", style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:14 } },
       h("div", { style:{ display:"flex", alignItems:"center", gap:10, border:"2px solid " + (term ? C.green : C.border), borderRadius:12, padding:"2px 16px", background:"#fff", flex:"1 1 200px", minWidth:0 } },
