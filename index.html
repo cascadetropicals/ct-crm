@@ -726,12 +726,16 @@ const pad = n => (n<10?"0":"")+n;
 const isoInDays = n => { const d=new Date(); d.setDate(d.getDate()+n);
   return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
 
+function netErr_(e){
+  const m = String((e && e.message) || e);
+  return /No connection to the CRM server|Failed to fetch|Load failed|NetworkError/i.test(m) ? new Error("No connection. Check your internet and try again.") : e;
+}
 const gs = (fn, ...args) => new Promise((resolve, reject) => {
   let rec = null;
   try { rec = window.__perfCall ? window.__perfCall(fn) : null; } catch (e) {}   
   google.script.run
     .withSuccessHandler(v => { try { if (rec) rec.done(true, v); } catch (e) {} resolve(v); })
-    .withFailureHandler(e => { try { if (rec) rec.done(false, e); } catch (x) {} reject(e); })[fn](...args);
+    .withFailureHandler(e => { try { if (rec) rec.done(false, e); } catch (x) {} reject(netErr_(e)); })[fn](...args);
 });
 
 
@@ -756,6 +760,7 @@ const COL_ABOUT = {
 };
 
 const TEMP_RANK = { hot:3, warm:2, cold:1 };
+const PHONE_SORTS_ = [["","Standard order"],["lead:asc","Name A to Z"],["sales12:desc","Highest sales, 12 months"],["sales3:desc","Highest sales, 3 months"],["salesThisMonth:desc","Highest sales, this month"],["lastOrder:desc","Last order: newest first"],["lastOrder:asc","Last order: oldest first"],["followUp:asc","Next follow-up first"]];
 const SORTS = {
   lead:      { label:"Account",     dir:"asc",  type:"text", get:l => l.name || "" },
   followUp:  { label:"Follow-up",   dir:"asc",  type:"num",  get:l => l.followUpTs },
@@ -1273,6 +1278,10 @@ function Chip({ s, children, title }){
   }, children);
 }
 function Toast({ msg }){
+  if (msg && msg.text) return React.createElement("div", { className:"ct-toast ct-bad", role:"alert" },
+    React.createElement("span", null, msg.text),
+    msg.retry ? React.createElement("button", { type:"button", className:"lp-nogrow", onClick:msg.retry }, "Try again") : null,
+    React.createElement("button", { type:"button", className:"x lp-nogrow", "aria-label":"Close", onClick:msg.close }, "\u2715"));
   if (!msg) return null;
   return React.createElement("div", {
     className:"ct-toast", style:{ position:"fixed", left:"50%", bottom:"calc(22px + env(safe-area-inset-bottom))",
@@ -1353,7 +1362,7 @@ function AddLeadModal({ sources, say, onClose, onCreated }){
   });
 
   return React.createElement("div", {
-    onClick: saving ? undefined : onClose,
+    onClick: saving ? undefined : () => { if (![company, contact, email, phone, city, state, newSource].some(x => String(x).trim())) onClose(); },
     className:"ct-modal", style:{ position:"fixed", inset:0, zIndex:950, display:"flex", alignItems:"center",
       justifyContent:"center", padding:16, background:"rgba(0,0,0,.45)" }
   },
@@ -2327,6 +2336,7 @@ function TodayHome(p){
   var aS = useState(false), adding = aS[0], setAdding = aS[1];
   var bS = useState(false), busy = bS[0], setBusy = bS[1];
   var mS = useState(""), note = mS[0], setNote = mS[1];
+  var aeS = useState(""), addErr = aeS[0], setAddErr = aeS[1];
   var acS = useState(window.__ctAcct || null), acct = acS[0], setAcct = acS[1];
   useEffect(function(){ gs("getAccount").then(function(a){ window.__ctAcct = a; setAcct(a); }).catch(function(){}); }, []);
   var gS = useState(null), msgs = gS[0], setMsgs = gS[1];
@@ -2335,8 +2345,15 @@ function TodayHome(p){
   }, []);
   useEffect(function(){ if (vd) window.__ctVC.data = vd; }, [vd]);
       useEffect(function(){
-    gs("visitsInit").then(setVd).catch(function(e){ setVerr((e && e.message) || "Could not load today's visits."); });
+    loadVisits();
+    function again(){
+      gs("visitsInit").then(function(d){ setVd(d); setVerr(""); }).catch(function(){});
+      gs("getMyMessages").then(setMsgs).catch(function(){});
+    }
+    window.addEventListener("ct-resume", again);
+    return function(){ window.removeEventListener("ct-resume", again); };
   }, []);
+  function loadVisits(){ setVerr(""); gs("visitsInit").then(setVd).catch(function(e){ setVerr((e && e.message) || "Could not load today's visits."); }); }
   useEffect(function(){
     if (!note) return;
     var t = setTimeout(function(){ setNote(""); }, 4000);
@@ -2353,6 +2370,11 @@ function TodayHome(p){
       .map(function(l){ var c = callInfo_(l); return c ? Object.assign({ l:l }, c) : null; }).filter(Boolean)
       .sort(function(a, b){ return b.score - a.score; });
   }, [all, p.gaps, p.scopeKey]);
+  useEffect(function(){
+    if (p.status !== "ok") return undefined;
+    var t = setTimeout(function(){ prefetchBatch_(calls.slice(0, 6).map(function(c){ return c.l; })); }, 1500);
+    return function(){ clearTimeout(t); };
+  }, [p.status, calls]);
   var moS = useState(false), callAll = moS[0], setCallAll = moS[1];
   var hlS = useState(""), helpFor = hlS[0], setHelpFor = hlS[1];
   var obS = useState(false), onbOpen = obS[0], setOnbOpen = obS[1];
@@ -2366,11 +2388,11 @@ function TodayHome(p){
   }
   function addVisit(date, c){
     if (busy) return;
-    setBusy(true);
+    setBusy(true); setAddErr("");
     gs("visitsAdd", date, c[0], c[1], c[2], repKey).then(function(r){
       setVd(function(d){ return Object.assign({}, d, { plan: d.plan.concat([r]) }); });
       setBusy(false); setAdding(false); setNote("Added " + c[2] + " to " + new Date(date + "T12:00:00").toLocaleDateString("en-US", { weekday:"short", month:"short", day:"numeric" }) + ".");
-    }).catch(function(e){ setBusy(false); setNote((e && e.message) || "Could not add the visit."); setAdding(false); });
+    }).catch(function(e){ setBusy(false); setAddErr("The visit was not saved. " + ((e && e.message) || "Please try again.")); });
   }
   var tones = { red:{ bg:"#F5E1DC", fg:"#B04A37" }, amber:{ bg:"#F7ECD3", fg:"#7A5A16" }, green:{ bg:"#E4ECE4", fg:"#2E5B44" }, gray:{ bg:"#EEF0EA", fg:"#5B655C" } };
   function tag(text, tone){
@@ -2418,11 +2440,11 @@ function TodayHome(p){
   function stop(fn){ return function(e){ e.stopPropagation(); fn(); }; }
   var openVisits = function(){ window.__ctNav.go("visits"); };
 
-  var picker = adding && vd ? h(VisitAddModal, { data:vd, rep:repKey, busy:busy, date:vd.today, planOn:function(d){ return vd.plan.filter(function(x){ return x.date === d; }); },
-    onClose:function(){ if (!busy) setAdding(false); }, onAdd:addVisit }) : null;
+  var picker = adding && vd ? h(VisitAddModal, { data:vd, rep:repKey, busy:busy, err:addErr, date:vd.today, planOn:function(d){ return vd.plan.filter(function(x){ return x.date === d; }); },
+    onClose:function(){ if (!busy) { setAdding(false); setAddErr(""); } }, onAdd:addVisit }) : null;
 
   var visitBody;
-  if (verr) visitBody = empty(verr);
+  if (verr) visitBody = empty(verr, [btn("Try again", loadVisits)]);
   else if (vd && vd.tabErr && vd.tabErr[repKey]) visitBody = empty("The visits could not be read. " + vd.tabErr[repKey]);
   else if (!vd) visitBody = empty("Loading today's visits...");
   else if (!visits.length) visitBody = empty("No visits planned for today.");
@@ -3848,10 +3870,11 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   const toastTimer  = useRef(null);
   const bootstrapRef = useRef(null);   
 
-  const say = msg => {
-    setToast(msg);
+  const say = (msg, retry) => {
+    const bad = !!retry || /fail|couldn.t|could not|didn.t save|no connection/i.test(String(msg));
+    setToast(bad ? { text:String(msg), retry: retry ? () => { setToast(""); retry(); } : null, close:() => setToast("") } : msg);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 1800);
+    if (!retry) toastTimer.current = setTimeout(() => setToast(""), bad ? 8000 : 1800);
   };
 
   
@@ -3925,6 +3948,26 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       .catch(e => setAddOrdersErr(String((e && e.message) || e)));
   }, []);
   useEffect(() => { loadAddOrders(); }, [loadAddOrders]);
+  useEffect(() => {
+    let last = Date.now(), pending = false;
+    const run = () => {
+      pending = false;
+      gs("getBootstrapAndLeads").then(res => {
+        last = Date.now();
+        bootstrapRef.current = (res && res.bootstrap) || bootstrapRef.current;
+        applyBootstrap(res && res.bootstrap);
+        if (res && res.leads) { prefetchClear_(); setAll(res.leads); }
+        setStatus("ok"); setErrMsg("");
+      }).catch(() => { pending = true; });
+      gs("getAddableOrders").then(rows => { setAddOrders(rows || []); setAddOrdersErr(""); }).catch(() => {});
+      window.dispatchEvent(new Event("ct-resume"));
+    };
+    const back = () => { if (!document.hidden && (pending || Date.now() - last > (window.__ctStaleMs || 600000))) setTimeout(run, 600); };
+    const online = () => { if (pending) run(); };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("online", online);
+    return () => { document.removeEventListener("visibilitychange", back); window.removeEventListener("online", online); };
+  }, []);
 
   useEffect(() => {
     
@@ -4289,7 +4332,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   
   useEffect(() => {
     if (screen !== "list" || openId || status !== "ok") return;
-    const t = setTimeout(() => { prefetchLead_(rows[0]); prefetchLead_(rows[1]); }, 1200);
+    const t = setTimeout(() => prefetchBatch_(rows.slice(0, 6)), 1200);
     return () => clearTimeout(t);
   }, [rows, screen, openId, status]);
 
@@ -4405,7 +4448,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     patchLead(id, { salesRep: v, salesRepManual: v });
     gs("setSalesRep", id, v)
       .then(() => say("Assigned to " + v))
-      .catch(() => { patchLead(id, { salesRep: was, salesRepManual: wasManual }); say("Assign failed - nothing was saved"); });
+      .catch(() => { patchLead(id, { salesRep: was, salesRepManual: wasManual }); say("Not saved: sales rep", () => assignRowRep(id, v)); });
   }
   function setRowClass(id, value){
     const prev = all.filter(l => l.id === id)[0];
@@ -4419,14 +4462,20 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     patchLead(id, { classification: target });
     gs("setClassification", id, target)
       .then(() => say(target ? ("Marked " + target) : "Temperature cleared"))
-      .catch(() => { patchLead(id, { classification: was }); say("Save failed"); });
+      .catch(() => { patchLead(id, { classification: was }); say("Not saved: " + (target || "temperature"), () => setRowClass(id, value)); });
   }
 
   window.__ctNav = {
     tab: screen === "list" ? "customers" : (screen === "visits" || screen === "sales" || screen === "admin" ? screen : "home"),
     go: function(t){
-      window.__ctHS = null; if (window.__ctSearch) window.__ctSearch.end(); window.dispatchEvent(new Event("ct-reset"));
-      listTop(); setQ(""); clearOpenId();
+      var same = t === window.__ctNav.tab && !openId, hs = document.querySelector(".ct-hscroll"), was = window.__ctHS;
+      if (hs) window.__ctHomeTop = hs.scrollTop; else if (openId && was) window.__ctHomeTop = was.top;
+      window.__ctHS = null;
+      if (window.__ctSearch) window.__ctSearch.end();
+      if (same) { window.__ctHomeTop = 0; window.dispatchEvent(new Event("ct-reset")); }
+      else if (t === "home") window.__ctHS = { term:"", top:window.__ctHomeTop || 0 };
+      if (same || q || filter !== "all") listTop();
+      setQ(""); clearOpenId();
       if (t === "customers") { setFilter("all"); setScreen("list"); } else setScreen(t);
     }
   };
@@ -4571,7 +4620,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
             border:`1px solid ${myName ? "#C9DDCB" : "#E8B9AC"}`, whiteSpace:"nowrap" }
         }, myName || "Not authorized"),
         sort.key ? React.createElement("button", {
-          onClick:() => setSort({ key:"", dir:"" }),
+          className:"ct-sorttag", onClick:() => setSort({ key:"", dir:"" }),
           title:"Sorted by column — ranking off. Click to restore.",
           style:{ display:"flex", alignItems:"center", gap:5, fontSize:11, padding:"2px 8px",
             borderRadius:999, background:"#E4ECE4", color:C.greenDark,
@@ -4655,6 +4704,11 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
           );
         })
       ),
+      React.createElement("label", { className:"ct-psort" + (sort.key ? " on" : ""), title:"Sort" },
+        React.createElement(ArrowUpDown, { style:{ width:17, height:17 } }),
+        React.createElement("select", { "aria-label":"Sort the list", value: sort.key ? sort.key + ":" + sort.dir : "",
+          onChange:e => { const v = e.target.value.split(":"); listTop(); setSort(v[0] ? { key:v[0], dir:v[1] } : { key:"", dir:"" }); } },
+          PHONE_SORTS_.map(o => React.createElement("option", { key:o[0], value:o[0] }, o[1])))),
       React.createElement("button", { type:"button", className:"lp-filtbtn lp-hover", onClick:() => setShowFilt(v => !v),
         style:{ padding:"6px 12px", fontSize:13, border:`1px solid ${C.border}`, borderRadius:4, color:C.greenDark, background:"#fff", alignItems:"center", gap:6, whiteSpace:"nowrap" } },
         (n => n ? "Filters (" + n + ")" : "Filters")([onlySource, onlySalesRep, leadsOnly, pick.tz, pick.state.length, pick.ship, pick.region, pick.code.length, filter !== "all" && (window.innerWidth <= 600 || ["due","winback","quiet","stale","hot","Hot"].indexOf(filter) < 0)].filter(Boolean).length)),
@@ -5046,7 +5100,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
           React.createElement("tbody", null, rows.length ? [
             rows.slice(0, rowLimit).map(l =>
               React.createElement(LeadRow, {
-                key:l.id, l, classes, staleDays, newDays,
+                key:l.id, l, classes, staleDays, newDays, gv: gaps ? 1 : 0,
                 onOpenId:setOpenId,
                 onClass:onRowClass, assignReps: filter === "noRep" ? salesReps : null, onAssign:onRowAssign,
                 onVisitedLead:setVisitedFor,
@@ -5493,7 +5547,8 @@ function PickHead({ label, sortKey, sort, onSort, vals, selected, open, setOpen,
 
 function ctNext_(l){
   var q = quietDays_(l), s = effStatus_(l);
-  if (q != null && q >= 60 && l.sales12Disp) return React.createElement("span", { className:"ct-next ct-temp-warm" }, "Quiet " + q + " days");
+  var ci = q != null && l.sales12Disp ? callInfo_(l) : null;
+  if (q != null && l.sales12Disp && (q >= 60 || (ci && /^Quiet/.test(ci.why)))) return React.createElement("span", { className:"ct-next ct-temp-warm" }, "Quiet " + q + " days");
   if (s) return React.createElement(React.Fragment, null, React.createElement("span", { className:"ct-dup" }, React.createElement(Chip, { s:statusStyle(s), title:statusTip(s) }, shortStatus(s))), React.createElement("span", { className:"ct-dash", style:{ color:C.muted } }, "\u2014"));
   return React.createElement("span", { style:{ color:C.muted } }, "\u2014");
 }
@@ -6093,7 +6148,7 @@ function insightsInitialHtml_(raw){
 
 
 
-const PREFETCH_TTL_MS_ = 120000, PREFETCH_MAX_ = 8;
+const PREFETCH_TTL_MS_ = 120000, PREFETCH_MAX_ = 16, PREFETCH_BATCH_TTL_ = 300000;
 const ROW_CHUNK_ = 150;   
 const prefetchMap_ = new Map();
 function prefetchDrop_(id){ try { prefetchMap_.delete(String(id)); } catch(e){} }
@@ -6101,7 +6156,31 @@ function prefetchClear_(){ try { prefetchMap_.clear(); } catch(e){} }
 function prefetchTake_(id){
   const k = String(id), e = prefetchMap_.get(k);
   prefetchMap_.delete(k);
+  if (e && e.batch) return e.ready && Date.now() - e.t < PREFETCH_BATCH_TTL_ ? e : null;   
   return (e && Date.now() - e.t < PREFETCH_TTL_MS_) ? e : null;
+}
+function prefetchBatch_(list){
+  try {
+    const want = (list || []).filter(l => {
+      const o = l && l.id != null && prefetchMap_.get(String(l.id));
+      return l && l.id != null && !(o && Date.now() - o.t < (o.batch ? PREFETCH_BATCH_TTL_ : PREFETCH_TTL_MS_));
+    }).slice(0, 6);
+    if (!want.length) return;
+    const all = gs("getLeadsWarm", want.map(l => l.id));
+    want.forEach(l => {
+      const k = String(l.id), company = String(l.company || "").trim();
+      const part = (name, fn) => all.then(r => (r && r[k] && r[k][name]) || gs(fn, company));
+      const e = { t: Date.now(), company, batch:true, ready:false, cur:null, xmas:null, freq:null,
+        lead: all.then(r => { if (!r || !r[k] || !r[k].lead) throw new Error("not loaded"); e.ready = true; return r[k].lead; }) };
+      e.lead.then(() => {
+        if (!company || l.notInErp) return;
+        e.cur = part("cur", "getLeadCurrentOrders"); e.xmas = part("xmas", "getLeadXmasOrders"); e.freq = part("freq", "getLeadOrderFrequency");
+        [e.cur, e.xmas, e.freq].forEach(p => p.catch(() => {}));
+      }).catch(() => { if (prefetchMap_.get(k) === e) prefetchMap_.delete(k); });
+      prefetchMap_.set(k, e);
+    });
+    while (prefetchMap_.size > PREFETCH_MAX_) prefetchMap_.delete(prefetchMap_.keys().next().value);
+  } catch (err) {}
 }
 function prefetchLead_(l){
   try {
@@ -6140,6 +6219,13 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
   const [seasonOpen, setSeasonOpen] = useState(false); 
   const [d, setD]       = useState(null);
   const [err, setErr]   = useState("");
+  const [tryN, setTryN] = useState(0);
+  const loadAgain = () => { setErr(""); setTryN(n => n + 1); };
+  useEffect(() => {
+    if (!err) return undefined;
+    window.addEventListener("online", loadAgain);
+    return () => window.removeEventListener("online", loadAgain);
+  }, [err]);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState("");
   const [staff, setStaff]         = useState(null);
@@ -6255,7 +6341,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
     setPaperSaving(true);
     gs("setPaperInvoice", id, next)
       .then(function(){ setPaperSaving(false); })
-      .catch(function(){ setPaper(was); setPaperSaving(false); say("Paper invoice save failed"); });
+      .catch(function(){ setPaper(was); setPaperSaving(false); say("Paper invoice not saved", () => onPaperChange(next)); });
   }
 
   const EDITABLE_KEYS = ["company","contact","role","email","phone","mobile","street","city","state","zip","source"];
@@ -6374,7 +6460,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
       const draft = localStorage.getItem("lp_noteDraft_" + id);
       setNote(draft || "");
     } catch(e) {}
-  }, [id]);
+  }, [id, tryN]);
 
   function flushInsights(){
     clearTimeout(insightsTimer.current);
@@ -6389,7 +6475,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
     setInsightsSaving(true);
     gs("setInsights", id, clean)
       .then(() => { insightsDirty.current = false; setInsightsSaving(false); })
-      .catch(() => { setInsightsSaving(false); say("Insights save failed"); });
+      .catch(() => { setInsightsSaving(false); say("Insights not saved", flushInsights); });
   }
 
   function flushSeasonNote(){
@@ -6398,7 +6484,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
     setSeasonNoteSaving(true);
     gs("setSeasonNote", id, seasonNoteRef.current)
       .then(() => { seasonNoteDirty.current = false; setSeasonNoteSaving(false); })
-      .catch(() => { setSeasonNoteSaving(false); say("Seasonality note save failed"); });
+      .catch(() => { setSeasonNoteSaving(false); say("Seasonality note not saved", flushSeasonNote); });
   }
   function onSeasonNoteChange(v){
     setSeasonNoteText(v);
@@ -6417,7 +6503,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
     setSharedSaving(m => ({ ...m, [key]: true }));
     gs("setSharedText", id, key, sharedRef.current[key])
       .then(() => { sharedDirty.current[key] = false; setSharedSaving(m => ({ ...m, [key]: false })); })
-      .catch(() => { setSharedSaving(m => ({ ...m, [key]: false })); say(SHARED_LABEL[key] + " save failed"); });
+      .catch(() => { setSharedSaving(m => ({ ...m, [key]: false })); say(SHARED_LABEL[key] + " not saved", () => flushShared(key)); });
   }
   function onSharedChange(key, v){
     setSharedState(m => ({ ...m, [key]: v }));
@@ -6433,7 +6519,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
     setLiftgateSaving(true);
     gs("setLiftgateNeeded", id, next)
       .then(() => { setLiftgateSaving(false); })
-      .catch(() => { setLiftgate(was); setLiftgateSaving(false); say("Liftgate save failed"); });
+      .catch(() => { setLiftgate(was); setLiftgateSaving(false); say("Liftgate not saved", () => onLiftgateChange(next)); });
   }
 
   
@@ -6453,7 +6539,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
       .catch(() => {
         setSalesRepSaving(false);
         setSalesRepManualText(was);
-        say("Sales Rep save failed");
+        say("Sales rep not saved", () => onSalesRepManualChange(v));
       });
   }
 
@@ -6513,7 +6599,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
         setMilestoneSaving("");
         say(res && res.done ? `${step.label.replace(/\n/g, " ")}: ${res.date}` : `${step.label.replace(/\n/g, " ")} cleared`);
       })
-      .catch(() => { setMilestoneSaving(""); say("Save failed"); });
+      .catch(() => { setMilestoneSaving(""); say("Date not saved", () => onSetMilestoneDate(step, iso)); });
   }
 
   
@@ -6693,7 +6779,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
           onPatch({ source: fieldsRef.current.source });
         }
       })
-      .catch(() => say("Save failed"));
+      .catch(() => say("Change not saved", () => saveField(key, value)));
   }
 
   
@@ -6845,14 +6931,14 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
       "This removes it from every tab and from search, immediately. The row itself stays on the sheet — " +
       "someone has to clear its Classification cell there to bring it back into the app."
     )) return;
-    setD({ ...d, classification: target });
+    setD(x => ({ ...x, classification: target }));
     onPatch({ classification: target });
     gs("setClassification", d.id, target)
       .then(() => say(target ? ("Marked " + target) : "Temperature cleared"))
       .catch(() => {
         setD(x => ({ ...x, classification: was }));
         onPatch({ classification: was });
-        say("Save failed");
+        say("Not saved: " + (target || "temperature"), () => setCls(value));
       });
   }
   
@@ -6878,7 +6964,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
         cancelAddFollowUp();
         say("Follow-up added");
       })
-      .catch(() => { setFuBusy(""); say("Save failed"); });
+      .catch(() => { setFuBusy(""); say("Follow-up not saved", () => submitAddFollowUp()); });
   }
   function removeFollowUpEntry(entryId){
     setFuBusy(entryId);
@@ -6889,7 +6975,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
         setFuBusy("");
         say("Follow-up removed");
       })
-      .catch(() => { setFuBusy(""); say("Save failed"); });
+      .catch(() => { setFuBusy(""); say("Follow-up not removed", () => removeFollowUpEntry(entryId)); });
   }
   function resetRecurringEntry(entryId){
     setFuBusy(entryId);
@@ -6900,7 +6986,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
         setFuBusy("");
         say("Marked done for this year");
       })
-      .catch(() => { setFuBusy(""); say("Save failed"); });
+      .catch(() => { setFuBusy(""); say("Follow-up not saved", () => resetRecurringEntry(entryId)); });
   }
   function setSeason(mode, startIso, endIso){
     setSaving("season");
@@ -6912,7 +6998,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
         setSaving("");
         say(res.yearRound ? "Set to year round" : "Seasonality set");
       })
-      .catch(() => { setSaving(""); say("Save failed"); });
+      .catch(() => { setSaving(""); say("Season not saved", () => setSeason(mode, startIso, endIso)); });
   }
   
   
@@ -6935,7 +7021,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
         onPatch({ noteCount: (notes || []).length });
         say("Note added");
       })
-      .catch(e => { setSaving(""); say(String(e.message || "Save failed")); });
+      .catch(e => { setSaving(""); say("Note not saved. " + String((e && e.message) || ""), addNote); });
   }
   
   
@@ -6972,7 +7058,10 @@ title:"Back",
   }, Back);
 
   if (err) return React.createElement(React.Fragment, null, head,
-    React.createElement("div", { style:{ padding:40, textAlign:"center", fontSize:13, color:C.red } }, err));
+    React.createElement("div", { role:"alert", style:{ padding:"28px 24px", textAlign:"center" } },
+      ship ? React.createElement("h2", { style:{ fontFamily:FONT_DISPLAY, fontSize:21, fontWeight:600, color:C.text, marginBottom:10 } }, ship.name || ship.company || "") : null,
+      React.createElement("div", { style:{ fontSize:14, color:C.red, marginBottom:16 } }, err),
+      React.createElement("button", { onClick:loadAgain, style:{ minHeight:42, padding:"0 20px", borderRadius:10, fontSize:14, fontWeight:600, color:"#fff", background:C.green, border:0 } }, "Try again")));
   
   if (!d && ship) return React.createElement(React.Fragment, null, head,
     React.createElement("div", { style:{ flex:1, overflowY:"auto" } },
@@ -7083,6 +7172,20 @@ title:"Back",
   
   
   
+  const mapUrl_ = a => "https://maps.apple.com/?q=" + encodeURIComponent(a);
+  const fullAddr = [d.street, place, d.zip].filter(Boolean).join(", ");
+  const actRow_ = () => {
+    const people = staff || d.staffContacts || [];
+    const tel = d.phone || d.mobile || (people.find(c => c.phone) || {}).phone, mail = d.email || (people.find(c => c.email) || {}).email;
+    const act = (icon, text, href, why, newTab) => href
+      ? React.createElement("a", { href, target: newTab ? "_blank" : "_top", rel:"noopener" }, React.createElement(icon, null), text)
+      : React.createElement("button", { type:"button", disabled:true, title:why }, React.createElement(icon, null), text);
+    return React.createElement("div", { className:"ct-quick" },
+      act(Phone, "Call", tel ? "tel:" + tel : "", "No phone number"),
+      act(Mail, "Email", mail ? "mailto:" + mail : "", "No email address"),
+      act(MapPin, "Maps", d.street ? mapUrl_(fullAddr) : "", "No street address", true),
+      React.createElement("button", { type:"button", onClick:() => { const el = noteRef.current; if (!el) return; el.focus({ preventScroll:true }); el.scrollIntoView({ block:"center" }); } }, React.createElement(Pencil, null), "Add note"));
+  };
   const LockIcon = React.createElement(Lock, {
     className:"ct-lock", title:"Locked",
     style:{ width:11, height:11, color:C.muted, flex:"none", opacity:.65 }
@@ -7426,7 +7529,8 @@ title:"Back",
           
           isPhone_() ? React.createElement("div", { className:"ct-since" },
             (isEstablishedCustomer_(d) || d.addedFrom === "erp") ? React.createElement(CustomerSinceLine, { d }) : React.createElement("span", null), mergeBtn_)
-          : (isEstablishedCustomer_(d) || d.addedFrom === "erp") ? React.createElement(CustomerSinceLine, { d }) : null
+          : (isEstablishedCustomer_(d) || d.addedFrom === "erp") ? React.createElement(CustomerSinceLine, { d }) : null,
+          isPhone_() ? actRow_() : null
           ),
           (curOrdersCard || xmasOrdersCard) ? React.createElement("div", {
             style:{ display:"flex", flexDirection:"column", gap:8, flex:"none" }
@@ -7474,7 +7578,7 @@ title:"Back",
                 EditRow("City", "city", { placeholder:"City" }),
                 EditRow("State", "state", { placeholder:"State" }),
                 EditRow("Zip", "zip", { placeholder:"Zip" })
-              ] : Field("Address", [d.street, place, d.zip].filter(Boolean).join(", "),
+              ] : Field("Address", d.street ? React.createElement("a", { href:mapUrl_(fullAddr), target:"_blank", rel:"noopener", style:{ color:C.greenText } }, fullAddr) : fullAddr,
                 
                 
                 
@@ -8535,6 +8639,7 @@ const V_MON_ = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const vLabel_ = s => { const d = vParse_(s); return V_DAYS_[(d.getDay() + 6) % 7] + " " + V_MON_[d.getMonth()] + " " + d.getDate(); };
 
 function VisitsModal({ title, onClose, children, wide, footer }) {
+  const typed = useRef(false);
   const [vv, setVv] = useState(null);
   useEffect(() => {
     const w = window.visualViewport; if (!w) return;
@@ -8547,8 +8652,8 @@ function VisitsModal({ title, onClose, children, wide, footer }) {
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
-  return ReactDOM.createPortal(React.createElement("div", { className: "ct-sheet-wrap", onClick: onClose, style: { position: "fixed", left: 0, right: 0, top: vv && window.innerHeight - vv.h > 80 ? vv.t : 0, height: vv && window.innerHeight - vv.h > 80 ? vv.h : "100%", zIndex: 950, display: "flex", justifyContent: "center", background: "rgba(0,0,0,.45)", fontFamily: FONT, color: C.text } },
-    React.createElement("div", { className: "ct-sheet", role: "dialog", "aria-modal": true, onClick: e => e.stopPropagation(), style: { background: "#fff", boxShadow: "0 20px 25px -5px rgba(0,0,0,.15)", maxWidth: wide ? 560 : 460, width: "100%", maxHeight: "100%", minHeight: 0, display: "flex", flexDirection: "column" } },
+  return ReactDOM.createPortal(React.createElement("div", { className: "ct-sheet-wrap", onClick: () => { if (!typed.current) onClose(); }, style: { position: "fixed", left: 0, right: 0, top: vv && window.innerHeight - vv.h > 80 ? vv.t : 0, height: vv && window.innerHeight - vv.h > 80 ? vv.h : "100%", zIndex: 950, display: "flex", justifyContent: "center", background: "rgba(0,0,0,.45)", fontFamily: FONT, color: C.text } },
+    React.createElement("div", { className: "ct-sheet", role: "dialog", "aria-modal": true, onChangeCapture: () => { typed.current = true; }, onClick: e => e.stopPropagation(), style: { background: "#fff", boxShadow: "0 20px 25px -5px rgba(0,0,0,.15)", maxWidth: wide ? 560 : 460, width: "100%", maxHeight: "100%", minHeight: 0, display: "flex", flexDirection: "column" } },
       React.createElement("div", { style: { flex: "none", padding: "14px 18px", borderBottom: "1px solid " + C.border, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
         React.createElement("h2", { style: { fontFamily: FONT_DISPLAY, fontSize: 17, fontWeight: 600, minWidth: 0 } }, title),
         React.createElement("button", { onClick: onClose, title: "Close", style: { padding: 11, margin: -11, display: "flex" } }, React.createElement(X, { style: { width: 18, height: 18 } }))),
@@ -8589,6 +8694,7 @@ function VisitsReport() {
   const [modal, setModal] = useState(null);
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState("");
+  const [fail, setFail] = useState("");
   const [sure, setSure] = useState("");
   const [tasks, setTasks] = useState(window.__ctVC.tasks);
   const [tasksErr, setTasksErr] = useState("");
@@ -8606,6 +8712,18 @@ function VisitsReport() {
     gs("tasksInit").then(setTasks).catch(e => setTasksErr((e && e.message) || "Couldn't load the requests."));
   }
   useEffect(() => { document.title = "Visits - Cascade Tropicals CRM"; load(); }, []);
+  useEffect(() => {
+    const f = () => {
+      const gen = window.__ctVC.gen, was = window.__ctVC.data;
+      gs("visitsInit").then(d => {
+        if (gen !== window.__ctVC.gen) return;
+        setData(d); setErr("");
+        setWeekStart(w => !w || (was && w === vMonday_(was.today)) ? vMonday_(d.today) : w);
+      }).catch(() => {});
+    };
+    window.addEventListener("ct-resume", f);
+    return () => window.removeEventListener("ct-resume", f);
+  }, []);
   useEffect(() => { if (tab === "req") loadTasks(); }, [tab]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 4000); return () => clearTimeout(t); }, [toast]);
 
@@ -8622,8 +8740,8 @@ function VisitsReport() {
   const patch = (pid, o) => setPlan(a => a.map(p => p.pid === pid ? { ...p, ...o } : p));
   function run(label, p, ok) {
     window.__ctVC.gen++;
-    setBusy(label);
-    return p.then(r => { setBusy(""); if (ok) ok(r); }).catch(e => { setBusy(""); setToast((e && e.message) || "Something went wrong."); });
+    setBusy(label); setFail("");
+    return p.then(r => { setBusy(""); if (ok) ok(r); }).catch(e => { setBusy(""); setToast(""); setFail("Not saved. " + ((e && e.message) || "Please try again.")); });
   }
   const dayItems = d => plan.filter(p => p.date === d).sort((a, b) => a.order - b.order);
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => vAdd_(weekStart, i));
@@ -8729,8 +8847,9 @@ function VisitsReport() {
       tab === "follow" ? followView : null,
       tab === "req" ? h(TaskRequests, { tasks, tasksErr, reload: loadTasks, setToast }) : null),
     busy ? h("div", { style: { position: "fixed", right: 16, bottom: "var(--ct-fab, 16px)", background: C.green, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 13, display: "flex", gap: 8, alignItems: "center", zIndex: 970 } }, h(Loader2, { className: "lp-spin", style: { width: 14, height: 14 } }), "Saving…") : null,
+    fail && !(modal && modal.t === "add") ? h("div", { className: "ct-toast ct-bad" + (modal ? " up" : ""), role: "alert" }, h("span", null, fail), h("button", { type: "button", className: "x lp-nogrow", "aria-label": "Close", onClick: () => setFail("") }, "\u2715")) : null,
     toast ? h("div", { style: { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: modal ? 90 : "var(--ct-fab, 20px)", background: C.text, color: "#fff", padding: "10px 16px", borderRadius: 8, fontSize: 13.5, maxWidth: "90vw", zIndex: 970 } }, toast) : null,
-    modal && modal.t === "add" ? h(VisitAddModal, { data, rep: viewRep, busy: busy === "add", date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => setModal(null),
+    modal && modal.t === "add" ? h(VisitAddModal, { data, rep: viewRep, busy: busy === "add", err: fail, date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => { setModal(null); setFail(""); },
       onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); setWeekStart(vMonday_(date)); load(); }) }) : null,
     modal && modal.t === "card" ? h(VisitCardModal, { key: modal.kind + modal.v.pid, v: modal.v, kind: modal.kind, onClose: () => setModal(null), setToast }) : null,
     modal && modal.t === "move" ? h(VisitsModal, { title: "Move " + modal.v.cust, onClose: () => setModal(null) },
@@ -8800,7 +8919,7 @@ function VisitCardModal({ v, kind, onClose, setToast }) {
     : h("div", { style: { color: C.muted, fontSize: 14 } }, "No past visits recorded."));
 }
 
-function VisitAddModal({ data, rep, date, planOn, busy, onClose, onAdd }) {
+function VisitAddModal({ data, rep, date, planOn, busy, err, onClose, onAdd }) {
   const h = React.createElement;
   const [d, setD] = useState(date);
   const [q, setQ] = useState("");
@@ -8826,7 +8945,7 @@ function VisitAddModal({ data, rep, date, planOn, busy, onClose, onAdd }) {
     h("button", { type: "button", onClick: onClose, className: "ct-fbtn", style: { padding: "10px 16px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }, "Cancel"),
     h("button", { type: "button", onClick: () => onAdd(d, cust), disabled: !ok, className: "ct-fbtn main", style: { padding: "10px 22px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14, opacity: ok ? 1 : .5 } }, busy ? "Adding\u2026" : !sel && cust && !cust[0] ? "Add \u201C" + (typed.length > 14 ? typed.slice(0, 13) + "\u2026" : typed) + "\u201D" : "Add visit"));
   const info = c => [c[1], c[3], c[4], c[5]].filter(Boolean).join(" \u00B7 ");
-  return h(VisitsModal, { title: "Add a visit", onClose, wide: true, footer: foot },
+  return h(VisitsModal, { title: "Add a visit", onClose, wide: true, footer: err ? h("div", null, h("div", { role: "alert", style: { margin: "10px 18px 0", padding: "9px 12px", borderRadius: 8, fontSize: 13.5, background: "#F5E1DC", color: "#B04A37", border: "1px solid #E8B9AC" } }, err), foot) : foot },
     h("div", { className:"ct-hid", style: { marginBottom: 14 } }, h("div", { style: lab }, "Day"), h(VisitPick, { type: "date", value: d, onChange: setD, style: inp })),
     h("div", { className:"ct-hid", style: lab }, "Customer"),
     sel ? h("div", { className: "ct-vsel" },
@@ -9748,6 +9867,8 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:760px){.ct-sbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#F5F6F1;padding:6px 0}.ct-sbar input{flex:1;min-width:0;max-width:none !important}.ct-sheet .ct-sbar{background:#fff;top:-14px}.lp-head:has(>.ct-ltitle){flex-wrap:nowrap !important}.ct-ltitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-lsearch{max-width:none !important}}@media (max-width:420px){.lp-head:has(>.ct-ltitle) .ct-ltitle{font-size:16px !important}.lp-head:has(>.ct-ltitle) button{padding-left:9px !important;padding-right:9px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-cancel{display:block}html.ct-srch :is(.lp-topbar,.ct-hid,.ct-newrow,.ct-swrap,.ct-embed .ct-rhead,.sbm-stats,.sbm-phonebar,.sbm-filters){display:none !important}html.ct-srch .lp-shell{padding-top:env(safe-area-inset-top)}html.ct-srch .lp-head:has(>.ct-ltitle),html.ct-srch body .lp-hid.lp-hid{display:none !important}html.ct-srch .ct-lbar{flex-wrap:nowrap !important;padding-top:8px !important;padding-bottom:8px !important}html.ct-srch .ct-lbar>*:not(.ct-lsearch):not(.ct-cancel){display:none !important}html.ct-srch .ct-sheet-wrap{padding-top:calc(8px + env(safe-area-inset-top)) !important}html.ct-srch .ct-sheet>div:first-child:not(.ct-sheet-body){display:none !important}html.ct-srch .ct-sheet-body{padding-top:8px !important}html.ct-srch .ct-sheet .ct-sbar{top:-8px}html.ct-srch .ct-embed .ct-rhead+div{padding-top:2px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-hscroll{padding-top:0 !important}html.ct-srch .ct-hin>*:not(.ct-hsearch):not(.ct-hres):not(.ct-shint){display:none !important}html.ct-srch .ct-hsearch.ct-hsearch{position:sticky;top:0;z-index:5;flex-wrap:nowrap !important;align-items:center !important;background:#F5F6F1;margin:0 -14px !important;padding:8px 14px !important}html.ct-srch .ct-hsearch>button:not(.ct-cancel){display:none !important}html.ct-srch .ct-hres{margin:0 !important}html.ct-srch .ct-hres>div{margin-top:2px !important}html.ct-srch .ct-shint{display:block;padding:14px 2px;font-size:14px;color:#5B655C}}",
+    ".ct-bad{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:975;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:8px 8px 8px 16px;border-radius:12px;background:#B04A37;color:#fff;font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.25)}.ct-bad.up{bottom:calc(84px + env(safe-area-inset-bottom)) !important}.ct-bad>span{flex:1;min-width:0}.ct-bad button{flex:none;min-height:38px;padding:0 14px;border:0;border-radius:9px;background:#fff;color:#8E3524;font-size:14px;font-weight:700}.ct-bad button.x{background:none;color:#fff;padding:0 10px}.ct-psort{display:none}.ct-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.ct-quick>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:54px;padding:0;border:1px solid #DDE2D8;border-radius:12px;background:#fff;color:#1F3D2E;font-size:12.5px;font-weight:600;text-decoration:none}.ct-quick svg{width:18px;height:18px}.ct-quick>:disabled{opacity:.4}",
+    "@media (max-width:760px){.ct-psort{display:inline-flex;position:relative;flex:none;width:42px;height:38px;align-items:center;justify-content:center;border:1px solid #DDE2D8;border-radius:10px;background:#fff;color:#1F3D2E}.ct-psort.on{background:#1F3D2E;border-color:#1F3D2E;color:#fff}.ct-psort select{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;font-size:16px}.ct-sorttag{display:none !important}}",
     "@media (max-width:700px){.ct-det{padding:8px 14px calc(16px + env(safe-area-inset-bottom)) !important}.ct-det>div:last-child{gap:0 !important;margin-top:10px !important}.ct-det h2{font-size:21px !important;line-height:1.25}.ct-det [style*=\"margin: 10px 0px 0px\"]{margin-top:6px !important}.ct-jr{background:#fff;border:1px solid #DDE2D8;border-radius:10px;padding:0 10px}.ct-jr-line{display:flex;align-items:center;gap:8px}.ct-jr-t{flex:1;min-width:0;display:flex;align-items:center;gap:9px;min-height:40px;border:0;background:none;padding:0;font-size:12.5px;font-weight:600;color:#1C1F1B;text-align:left}.ct-jr-t>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-jr-t em{font-style:normal;color:#1F6B3A}.ct-jr-bar{display:flex;gap:2px;width:72px;flex:none}.ct-jr-bar i{flex:1;height:6px;border-radius:3px;background:#DDE2D8}.ct-jr-bar i.d{background:#1F3D2E}.ct-jr-bar i.c{background:#D9A441}.ct-jr-set{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:9px;background:#1F3D2E;color:#fff;font-size:12.5px;font-weight:600}.ct-since{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}.ct-since>div{margin:0 !important;padding:4px 0 !important;font-size:12.5px !important}.ct-since button{min-height:34px !important;padding:0 10px !important;font-size:12px !important;white-space:nowrap}.ct-frow{padding:7px 0 !important;gap:8px !important}.ct-frow:last-child{border-bottom:0 !important}.ct-frow>span:first-child{width:92px !important}.ct-frow>span:first-child .ct-lock{display:none !important}.ct-det button[title*=\"follow-ups\"]>span:last-child{font-size:20px !important;line-height:1}.ct-det .ct-lab.ct-in.ct-in2{margin-top:6px !important}.ct-frow select{min-height:32px !important;height:32px}.ct-frow:has(select),.ct-frow:has(input){padding:3px 0 !important}.ct-frow input{min-height:30px}.ct-years{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px 10px;padding:8px 14px !important}.ct-years .ct-frow{display:block !important;border:0 !important;padding:0 !important}.ct-years .ct-frow>span{display:block !important;width:auto !important;font-size:13.5px;font-weight:600}.ct-years .ct-frow>span:first-child{font-size:11.5px;font-weight:400}.ct-freq{flex-wrap:nowrap !important}.ct-freq>div{padding:8px 10px !important;min-width:0 !important}.ct-det .ct-lab{margin:12px 0 5px !important;clear:both}.ct-det .ct-lab.ct-in{float:left;height:36px;margin:12px 10px 0 0 !important}.ct-tmp{margin-top:12px}.ct-det .ct-tmp button{min-height:36px !important}.ct-ins{display:flex;flex-direction:column}.ct-instb{order:2;margin:6px 0 0 !important}.ct-ins:not(:focus-within) .ct-instb{display:none !important}.ct-ins .lp-insights-edit{height:auto !important;min-height:42px;max-height:240px;resize:none !important}.ct-det textarea{resize:none !important}.ct-frow:has(+div:not(.ct-frow)){border-bottom:0 !important}.ct-det input[style*=Fraunces]{font-size:20px !important}.ct-since:has(>span:empty){position:relative;width:fit-content;margin:-37px 0 0 auto}.ct-mlink{border:0;background:none;color:#1F6B3A;font-size:12.5px;font-weight:600;padding:4px 0 0;min-height:30px;text-align:left}.ct-det .ct-lab.ct-yn{justify-content:flex-start;margin:6px 0 0 !important;min-height:40px}.ct-det .ct-yn>span:last-child{margin-left:auto}.ct-det .ct-yn button{min-height:34px !important;min-width:48px}.ct-phide{display:none}.ct-season{margin-top:12px;clear:both}.ct-season.shut{display:flex !important;clear:none;justify-content:flex-end;min-height:36px}.ct-season.shut>select,.ct-season.shut>span{display:none !important}.ct-season>button{min-height:34px !important}.ct-season .ct-mlink{padding:0 0 0 6px}.ct-season:not(.shut):has(>.ct-setseason)>button:first-child{grid-column:1 / 4}.ct-season:not(.shut)>.ct-setseason{grid-column:4 / -1;justify-self:end}.ct-det button[title^=Hide]+.ct-lab{display:none !important}.ct-jr>div+div{display:grid !important;grid-template-columns:repeat(4,1fr);row-gap:10px;overflow:visible !important;padding:4px 0 12px !important}.ct-jr>div+div>div{width:auto !important}.ct-jr .lp-journeyline{display:none !important}.ct-det .ct-logbar{gap:6px !important}.ct-det .ct-logbar button{min-height:36px !important}.ct-molab{white-space:normal !important;width:44px;line-height:1.15}.ct-logbar>div:last-child{gap:8px !important}.ct-det .ct-logbar input[type=date]{flex:1 1 0 !important;width:0 !important;min-width:118px;max-width:100%;min-height:36px;padding:3px 6px !important;font-size:16px}}",
     ".ct-views{margin-bottom:18px}.ct-vh{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#5B655C;margin:0 0 7px}.ct-hq{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin:-6px -4px;border:0;border-radius:50%;background:none;color:#5B655C;cursor:pointer;flex:none}.ct-hq.on,.ct-hq:hover{color:#1F6B3A;background:#E4ECE4}.ct-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ct-chip{font-size:13.5px;padding:0 14px;min-height:36px;border-radius:999px;border:1px solid #DDE2D8;background:#fff;color:#1C1F1B;cursor:pointer}.ct-chip b{margin-left:6px;font-weight:700;color:#2E5B44}.ct-chip.zero,.ct-chip.zero b{color:#7A837B;font-weight:400}.ct-chip.zero{background:none}.ct-chip:hover{background:#EEF2EA}.ct-vall{display:none}.ct-cnote{font-size:13.5px;color:#5B655C}.ct-showall{display:block;width:100%;min-height:44px;border:0;border-top:1px solid #EAEDE5;background:none;color:#1F6B3A;font-size:13.5px;font-weight:600;cursor:pointer}.ct-showall:hover{background:#F5F8F2}.ct-hbox{background:#F0F4EE;border:1px solid #D5DED2;border-radius:12px;padding:12px 16px;margin:0 0 12px;font-size:13px;line-height:1.5;color:#1C1F1B}section .ct-hbox{border-radius:0;border-width:0 0 1px;margin:0}.ct-hbox p{margin:0 0 7px}.ct-hbox button{border:1px solid #C9DDCB;background:#fff;color:#1F6B3A;border-radius:999px;padding:0 14px;min-height:34px;font-size:13px;font-weight:600;cursor:pointer}",
     "@media (min-width:701px){.ct-views{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:8px;row-gap:8px;align-items:start;margin-bottom:16px}.ct-views>.ct-vh{margin:0;min-height:32px}.ct-views>.ct-hbox{grid-column:1 / -1;grid-row:1;margin:0;columns:2;column-gap:28px}.ct-views>.ct-hbox p{break-inside:avoid}.ct-views .ct-chips{margin:0;gap:6px}.ct-views .ct-chip{min-height:32px;padding:0 11px;font-size:13px}}",
