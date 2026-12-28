@@ -112,8 +112,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="CT CRM">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<style>body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#1F3D2E;z-index:9999;pointer-events:none}html.ct-home .lp-shell{height:100vh !important}@media (max-width:700px){.ct-sheet-wrap{padding-top:calc(20px + env(safe-area-inset-top)) !important}}</style>
-<script>(function(){if(navigator.standalone!==true)return;var f=function(){if(!document.body)return;var d=document.createElement("div");d.style.cssText="position:fixed;top:0;width:0;height:env(safe-area-inset-top)";document.body.appendChild(d);var h=d.offsetHeight;d.remove();document.documentElement.classList.toggle("ct-home",h>0)};document.addEventListener("DOMContentLoaded",f);window.addEventListener("resize",f)})();</script>
+<style>body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#1F3D2E;z-index:9999;pointer-events:none}html.ct-home .lp-shell{height:100vh !important}html.ct-gap{--ct-fab:calc(76px - var(--ct-gap))}html.ct-gap .lp-shell{position:fixed;top:0;left:0;right:0;height:var(--ct-full) !important}html.ct-gap .ct-tabs,html.ct-gap .ct-dp-bg,html.ct-gap .ct-fbg,html.ct-gap [style*="position: fixed"][style*="inset: 0px;"]{bottom:calc(0px - var(--ct-gap)) !important}html.ct-gap .ct-sheet-wrap[style*="height: 100%"]{height:var(--ct-full) !important}@media (max-width:700px){html.ct-gap .ct-dp{bottom:calc(0px - var(--ct-gap)) !important}}html.ct-gap:not(.ct-kb) body .ct-toast{bottom:calc(74px + env(safe-area-inset-bottom) - var(--ct-gap)) !important}@media (max-width:700px){.ct-sheet-wrap{padding-top:calc(20px + env(safe-area-inset-top)) !important}}</style>
+<script>(function(){if(navigator.standalone!==true)return;var f=function(){if(!document.body)return;var d=document.createElement("div");d.style.cssText="position:fixed;top:0;width:0;height:env(safe-area-inset-top)";document.body.appendChild(d);var h=d.offsetHeight;d.remove();d=document.createElement("div");d.style.cssText="position:fixed;bottom:0;width:0;height:0";document.body.appendChild(d);var r=document.documentElement,sh=window.screen.height,g=Math.round(sh-d.getBoundingClientRect().bottom);d.remove();r.classList.toggle("ct-home",h>0);var on=h>0&&window.innerWidth===window.screen.width&&g>8&&g<=90;r.style.setProperty("--ct-gap",(on?g:0)+"px");r.style.setProperty("--ct-full",sh+"px");r.classList.toggle("ct-gap",on)};window.addEventListener("load",function(){f();setTimeout(f,600)});window.addEventListener("pageshow",f);document.addEventListener("visibilitychange",function(){if(!document.hidden)f()});document.addEventListener("DOMContentLoaded",f);window.addEventListener("resize",f)})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&amp;family=IBM&#43;Plex&#43;Sans:wght@400;500;600;700&amp;family=IBM&#43;Plex&#43;Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
 <style>
@@ -474,12 +474,6 @@ const salesByMonthUrl_ = () => {
 
 
 
-const annualProjectionUrl_ = () => {
-  const u = new URL(ctBase_());
-  u.search = "?report=annualProjection";
-  u.hash = "";
-  return u.toString();
-};
 
 
 
@@ -1585,45 +1579,7 @@ const HOME_PRIMARY = [
   { id:"all", name:"All customers", icon:Users,       tone:"neutral" }
 ];
 
-function homeTileColors(tone){
-  switch (tone) {
-    case "red":    return { bg:"#F5E1DC", fg:"#C0533F", br:"#E8B9AC", iconBg:"#fff" };
-    case "green":  return { bg:"#E4ECE4", fg:C.greenText, br:"#C9DDCB", iconBg:"#fff" };
-    case "amber":  return { bg:"#F7ECD3", fg:"#7A5A16", br:"#ECD9A8", iconBg:"#fff" };
-    
-    
-    
-    case "purple": return { bg:"#EFE3F5", fg:"#6B3E8E", br:"#DCC8E8", iconBg:"#fff" };
-    default:       return { bg:"#fff", fg:C.text, br:C.border, iconBg:C.chip };
-  }
-}
 
-function HomeTile({ tile, count, dot, onPick }){
-  const t = homeTileColors(tile.tone);
-  return React.createElement("button", {
-    onClick: () => onPick(tile.id),
-    title: tile.tip || tile.name,
-    className:"lp-hometile",
-    style:{ position:"relative", textAlign:"left", display:"flex", flexDirection:"column", gap:12,
-      padding:"18px 16px", borderRadius:14, border:`1px solid ${t.br}`, background:t.bg,
-      boxShadow:CARD_SHADOW, minHeight:104 }
-  },
-    dot ? React.createElement("span", {
-      title:"Some of these are overdue or due today.",
-      style:{ position:"absolute", top:12, right:12, width:11, height:11, borderRadius:"50%",
-        background:C.red, border:"2px solid #fff" }
-    }) : null,
-    tile.icon ? React.createElement("div", {
-      style:{ width:34, height:34, borderRadius:10, background:t.iconBg, flex:"none",
-        display:"flex", alignItems:"center", justifyContent:"center", color:t.fg }
-    }, React.createElement(tile.icon, { style:{ width:18, height:18 } })) : null,
-    React.createElement("div", null,
-      React.createElement("div", { style:{ fontSize:15, fontWeight:600, color:C.text, lineHeight:1.25 } }, tile.name),
-      React.createElement("div", { style:{ fontSize:12, color:C.muted, marginTop:3 } },
-        typeof count === "number" ? `${count} ${tile.unit || "record"}${count === 1 ? "" : "s"}` : " ")
-    )
-  );
-}
 
 
 
@@ -1679,40 +1635,6 @@ function HomeSearchResults({ term, all, onOpenLead, onSearchGo }){
   );
 }
 
-
-
-
-
-function HomeRoutePlan({ routePlan }){
-  if (!routePlan || !routePlan.length) return null;
-  const today = routePlan.filter(s => s.isToday);
-  const tomorrow = routePlan.filter(s => !s.isToday);
-  const group = (label, stops) => stops.length ? [
-    React.createElement("div", {
-      key:label + "-label",
-      style:{ fontSize:11, fontWeight:600, color:C.muted, textTransform:"uppercase",
-        letterSpacing:".4px", margin: label === "Today" ? "28px 0 6px" : "14px 0 6px" }
-    }, label),
-    React.createElement("div", {
-      key:label + "-card",
-      style:{ border:`1px solid ${C.border}`, borderRadius:10, background:"#fff",
-        boxShadow:CARD_SHADOW, overflow:"hidden" }
-    },
-      stops.map((s, i) => React.createElement("div", {
-        key:i,
-        style:{ display:"flex", alignItems:"center", gap:10, padding:"9px 16px",
-          borderTop: i === 0 ? "none" : `1px solid ${C.borderLight}` }
-      },
-        React.createElement("span", {
-          style:{ fontSize:13, color:C.text, flex:1, minWidth:0,
-            overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }
-        }, s.customer),
-        React.createElement("span", { style:{ fontSize:12, color:C.muted, flex:"none" } }, s.date)
-      ))
-    )
-  ] : null;
-  return React.createElement(React.Fragment, null, group("Today", today), group("Tomorrow", tomorrow));
-}
 
 
 
@@ -1794,98 +1716,9 @@ function useClickAway_(refs, active, onAway){
 
 
 
-function PickViewHeading({ tight }){
-  const [open, setOpen] = useState(false);
-  const btnRef = useRef(null), panelRef = useRef(null);
-  useClickAway_([btnRef, panelRef], open, () => setOpen(false));
-  const row = (name, text) => React.createElement("div", { style:{ display:"flex", gap:10, marginBottom:5 } },
-    React.createElement("div", { style:{ flex:"0 0 104px", fontWeight:600, color:C.text } }, name),
-    React.createElement("div", { style:{ flex:1, minWidth:0 } }, text));
-  const head = (t) => React.createElement("div", { style:{ fontSize:11, fontWeight:600, color:C.muted, textTransform:"uppercase",
-    letterSpacing:".4px", margin:"10px 0 6px" } }, t);
-  return React.createElement(React.Fragment, null,
-    React.createElement("div", {
-      style:{ fontSize:12, fontWeight:600, color:C.muted, textTransform:"uppercase", letterSpacing:".4px",
-        margin: tight ? "24px 0 10px" : "26px 0 10px", display:"flex", alignItems:"center", gap:7 }
-    }, "Pick a view",
-      React.createElement("button", {
-        ref: btnRef, onClick: () => setOpen(o => !o), "data-testid":"flag-rules-toggle",
-        title:"How the flags and statuses work", "aria-label":"How the flags and statuses work", "aria-expanded": open,
-        className:"lp-nogrow",
-        style:{ display:"flex", alignItems:"center", justifyContent:"center", padding:2, margin:"-2px 0",
-          borderRadius:999, color: open ? C.greenText : C.muted, flex:"none", textTransform:"none" }
-      }, React.createElement(HelpCircle, { style:{ width:13, height:13 } }))),
-    open ? React.createElement("div", {
-      ref: panelRef,
-      style:{ border:"1px solid " + C.border, borderRadius:10, background:"#fff", padding:"4px 16px 12px",
-        margin:"0 0 14px", fontSize:12, lineHeight:1.5, color:C.muted }
-    },
-      head("Lists"),
-      row("No rep", "Leads not in the ERP, added in the last 30 days, with no Sales Rep. Everyone sees it, also with \"My leads only\" on. \"Assign to…\" on a row gives the lead to a rep; it then moves to that rep's lists."),
-      head("Flags after the account name"),
-      row("Overdue", "The follow-up date has passed."),
-      row("Due today", "The follow-up is today."),
-      row("New inbound", "Leads only (Not in ERP): no notes and no Hot / Warm / Cold yet, from a website or inquiry source or with a message. Website enquiries stay pinned to the top."),
-      row("Untouched", "Customers in the ERP only: no notes and no Hot / Warm / Cold yet."),
-      row("Winback", "A customer whose last order was more than 365 days ago (Status “Lead again”)."),
-      row("Hot / Warm", "You marked the account Hot or Warm."),
-      row("Working", "Leads only (Not in ERP): has notes, but is not marked Hot, Warm or Cold. Not shown on customers already in the ERP."),
-      row("Cold", "You marked it Cold. It sinks to the bottom."),
-      row("Scheduled", "A follow-up is set for a future date."),
-      row("Quiet", "No order for 30+ days (under 365) and no follow-up set. Customers in the ERP who have ordered before. Not shown for Winback or Cold accounts. Only a new order restarts the count; notes and calls do not. At 365 days with no order the customer moves to Winback."),
-      head("Status column"),
-      row("Active", "A customer with an order in the last 365 days."),
-      row("Lead again", "A customer with no order in over 365 days (the Winback flag)."),
-      row("No orders", "Set up in the ERP, but has never ordered."),
-      row("Not in ERP", "A lead with no ERP customer record yet. Shown in the Status column."),
-      React.createElement("div", { style:{ marginTop:8 } }, "Order of the queue: Overdue, Due today, New inbound, Untouched, Winback, Hot, Warm, Working, Cold, Scheduled.")
-    ) : null
-  );
-}
 
 
 
-
-
-
-const MERGE_HOME_CAP = 5;
-function HomeMergeSuggestions({ suggestions, onReview, onSeeAll }){
-  const [infoOpen, setInfoOpen] = useState(false);
-  const infoBtnRef = useRef(null), infoPanelRef = useRef(null);
-  useClickAway_([infoBtnRef, infoPanelRef], infoOpen, () => setInfoOpen(false));
-  if (!suggestions || !suggestions.length) return null;
-  const shown = suggestions.slice(0, MERGE_HOME_CAP);
-  return React.createElement(React.Fragment, null,
-    React.createElement("div", {
-      style:{ fontSize:12, fontWeight:600, color:C.muted, textTransform:"uppercase",
-        letterSpacing:".4px", margin:"28px 0 10px", display:"flex", alignItems:"center", gap:7 }
-    },
-      React.createElement(Link2, { style:{ width:12, height:12 } }),
-      `Possible merges (${suggestions.length})`,
-      
-      React.createElement("button", {
-        ref: infoBtnRef, onClick: () => setInfoOpen(o => !o), "data-testid":"merge-criteria-toggle",
-        title:"How these are found", "aria-label":"How these are found", "aria-expanded": infoOpen,
-        className:"lp-nogrow",
-        style:{ display:"flex", alignItems:"center", justifyContent:"center", padding:2, margin:"-2px 0",
-          borderRadius:999, color: infoOpen ? C.greenText : C.muted, flex:"none", textTransform:"none" }
-      }, React.createElement(HelpCircle, { style:{ width:13, height:13 } }))
-    ),
-    React.createElement(MergeCriteriaNote, { controlledOpen: infoOpen, hideToggle: true, panelRef: infoPanelRef }),
-    React.createElement("div", {
-      style:{ border:`1px solid ${C.border}`, borderRadius:10, background:"#fff",
-        boxShadow:CARD_SHADOW, overflow:"hidden" }
-    },
-      shown.map((sug, i) => React.createElement(MergeSuggestionRow, { key:sug.leadId + "|" + sug.customerId, sug, onReview, isFirst:i === 0 })),
-      suggestions.length > shown.length ? React.createElement("div", {
-        onClick: onSeeAll,
-        className:"lp-hover",
-        style:{ padding:"10px 16px", fontSize:13, color:C.greenText, fontWeight:500, cursor:"pointer",
-          borderTop:`1px solid ${C.borderLight}` }
-      }, `See all ${suggestions.length} possible merges →`) : null
-    )
-  );
-}
 
 
 
@@ -2616,7 +2449,7 @@ function TodayHome(p){
   var callShown = callAll ? calls.slice(0, 60) : calls.slice(0, 10);
   var callBody = h("div", null,
     helpFor === "call" ? h(HelpBox, { rows:CALL_HELP_, onClose:function(){ setHelpFor(""); } }) : null,
-    !calls.length ? empty("Nobody needs a call or email right now. Nice.") : callShown.map(function(c, i){
+    !calls.length ? empty(p.status === "error" ? "Could not be loaded." : p.status !== "ok" ? "Loading\u2026" : "Nobody needs a call or email right now. Nice.") : callShown.map(function(c, i){
         var l = c.l, id = l.leadId || l.id;
         return listRow("c" + i, function(){ openLead(id); }, l.company || l.name, l.company || l.name,
           [tag(c.why, c.tone), c.usual ? (isPhone_() ? "usual " : "usually every ") + c.usual + " d" : null, l.sales12Disp ? (l.sales12Disp + " in 12 mo") : null, [l.city, l.state].filter(Boolean).join(", ") || null], null);
@@ -2662,6 +2495,8 @@ function TodayHome(p){
       h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0 } }, myName ? (timeGreeting_() + ", " + (acct && acct.admin ? acct.name : first)) : "Cascade Tropicals CRM"),
       acct && acct.admin && acct.viewing !== acct.name ? h("div", { style:{ display:"inline-block", marginTop:6, fontSize:13, fontWeight:700, padding:"4px 12px", borderRadius:999, background:"#F7ECD3", color:"#7A5A16" } }, "Viewing " + acct.viewing + "'s screen") : null,
       msgCards,
+      p.status === "error" ? h("div", { role:"alert", style:{ margin:"10px 0", padding:"10px 14px", borderRadius:10, fontSize:13.5, background:"#F5E1DC", color:"#B04A37", border:"1px solid #E8B9AC" } }, "The customers could not be loaded. ", p.errMsg, " Tap Refresh data at the bottom to try again.") : null,
+      p.status === "loading" && !all.length ? h("div", { role:"status", style:{ display:"flex", alignItems:"center", gap:8, margin:"6px 0", fontSize:13.5, color:C.muted } }, h(Loader2, { className:"lp-spin", style:{ width:15, height:15 } }), "Loading your customers…") : null,
       h("div", { style:{ fontSize:14, color:C.muted, margin:"4px 0 16px" } }, dateLine),
       acct && NO_REP_ALERT_FOR_.indexOf(acct.name) > -1 ? h(NoRepAlert, { leads:p.noRepLeads, reps:p.salesReps, onOpen:openLead, onAssign:p.onAssign, onAll:function(){ p.onPick("noRep"); } }) : null,
       h("div", { className:"ct-hsearch", style:{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"stretch", marginBottom:14 } },
@@ -2681,176 +2516,10 @@ function TodayHome(p){
       h("div", { style:{ display:"grid", gridTemplateColumns:"minmax(0,1fr)", gap:16 } }, visitCard, callCard),
       needRows.length ? h("div", { style:{ marginTop:20 } }, cardShell("Needs you", needRows.length, [], h("div", null, needRows))) : null,
       h("div", { style:{ marginTop:26, display:"flex", gap:8, flexWrap:"wrap" } },
-        btn("Refresh data", p.onRefresh, false, null), btn("How this works", p.onHelp, false, HelpCircle),
-        btn("Back to classic Home", p.onClassic, false, null))));
+        btn(p.refreshing ? "Refreshing…" : "Refresh data", function(){ if (!p.refreshing) p.onRefresh(); }, false, null), btn("How this works", p.onHelp, false, HelpCircle))));
 }
 
-function HomeScreen(props){
-  var h = React.createElement;
-  var s = useState(function(){ try { return localStorage.getItem("crmToday") === "1"; } catch (e) { return false; } });
-  var today = s[0], setToday = s[1];
-  function flip(v){ try { localStorage.setItem("crmToday", v ? "1" : "0"); } catch (e) {} setToday(v); }
-  if (today) return h(TodayHome, Object.assign({}, props, { onClassic:function(){ flip(false); } }));
-  return h("div", { style:{ flex:1, display:"flex", flexDirection:"column", minHeight:0 } },
-    h("div", { style:{ padding:"8px 16px", background:C.band, borderBottom:"1px solid " + C.border, fontSize:13, display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" } },
-      h("span", { style:{ color:C.muted } }, "New preview: a Today screen with your visits and who to call."),
-      h("button", { onClick:function(){ flip(true); }, style:{ fontSize:13, fontWeight:600, padding:"6px 12px", borderRadius:999, border:"1px solid " + C.green, background:"#fff", color:C.green, cursor:"pointer" } }, "Try Today view")),
-    h(HomeScreenClassic, props));
-}
 
-function HomeScreenClassic({ tabCounts, status, errMsg, myName, all, routePlan, mergeSuggestions, mergeTotal, onMergeReview, onOpenMergeReview, addOrdersCount, onOpenAddOrders, onPick, onOpenLead, onSearchGo, onAddLead, onHelp, onRefresh, refreshing }){
-  const [term, setTerm] = useState("");
-  
-  
-  
-  
-  const stillLoading = status === "loading" && !(all && all.length);
-  
-  
-  const primary = HOME_PRIMARY.map(t => ({ ...t, tip: (FILTERS.filter(f => f.id === t.id)[0] || {}).tip || t.tip }));
-  return React.createElement("div", {
-    className:"lp-gutter",
-    style:{ flex:1, overflowY:"auto", paddingTop:26, paddingBottom:32, WebkitOverflowScrolling:"touch" }
-  },
-    React.createElement("div", { style:{ maxWidth:820, margin:"0 auto" } },
-      React.createElement("h1", {
-        style:{ fontFamily:FONT_DISPLAY, fontSize:26, fontWeight:600, color:C.text, marginBottom:4 }
-      }, myName ? `${timeGreeting_()}, ${myName.split(" ")[0]}` : "Cascade Tropicals CRM"),
-
-      stillLoading ? React.createElement("div", {
-        style:{ display:"flex", alignItems:"center", gap:10, padding:"10px 14px", marginTop:14, marginBottom:16,
-          borderRadius:8, background:C.band, border:`1px solid ${C.border}` }
-      },
-        React.createElement(Loader2, { className:"lp-spin", style:{ width:16, height:16, color:C.greenDark, flex:"none" } }),
-        React.createElement("span", { style:{ fontSize:13, color:C.text, fontWeight:500 } },
-          "Pulling the latest from the sheet — this can take a few seconds.")
-      ) : null,
-
-      React.createElement("div", {
-        style:{ display:"flex", alignItems:"center", gap:8, border:`2px solid ${term ? C.green : C.border}`,
-          borderRadius:8, padding:"2px 14px", background:"#fff", marginTop:16 }
-      },
-        React.createElement(Search, { style:{ width:17, height:17, color:C.muted, flex:"none" } }),
-        React.createElement("input", {
-          value:term, onChange:e => setTerm(e.target.value),
-          onKeyDown: e => { if (e.key === "Enter" && term.trim()) onSearchGo(term); },
-          placeholder:"Quick search: by company, contact, or record ID…",
-          autoComplete:"off",
-          style:{ flex:1, padding:"12px 0", fontSize:15, outline:"none", border:"none", minWidth:0 }
-        }),
-        term ? React.createElement("button", {
-          onClick:() => setTerm(""), title:"Clear", className:"lp-nogrow",
-          style:{ display:"flex", alignItems:"center", justifyContent:"center", padding:6, margin:-6 }
-        }, React.createElement(X, { style:{ width:15, height:15, color:C.muted } })) : null
-      ),
-      React.createElement(HomeSearchResults, { term, all, onOpenLead, onSearchGo }),
-
-      status === "error" ? React.createElement("div", {
-        style:{ margin: "16px 0 0", padding:"10px 14px", borderRadius:6, fontSize:13,
-          background:"#F5E1DC", color:"#C0533F", border:"1px solid #E8B9AC" }
-      }, "Couldn't load the sheet — ", errMsg) : null,
-
-      React.createElement(PickViewHeading, { tight: !!term }),
-
-      
-      
-      
-      React.createElement("div", {
-        style:{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(150px, 1fr))", gap:14,
-          opacity: stillLoading ? .45 : 1, pointerEvents: stillLoading ? "none" : "auto",
-          transition:"opacity .15s ease" }
-      },
-        
-        
-        
-        
-        primary.map(t => React.createElement(HomeTile, {
-          key:t.id, tile:t,
-          count: stillLoading ? null : (t.id === "addOrders" ? addOrdersCount : tabCounts[t.id]),
-          dot: !stillLoading && t.id === "due" && tabCounts.dueNow > 0,
-          onPick: t.id === "addOrders" ? onOpenAddOrders : onPick
-        }))
-      ),
-
-      React.createElement(HomeMergeSuggestions, { suggestions: mergeSuggestions, onReview: onMergeReview, onSeeAll: onOpenMergeReview }),
-
-      React.createElement("div", {
-        style:{ fontSize:12, fontWeight:600, color:C.muted, textTransform:"uppercase",
-          letterSpacing:".4px", margin:"28px 0 10px" }
-      }, "Onboarding"),
-      React.createElement("div", {
-        style:{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(150px, 1fr))", gap:14,
-          opacity: stillLoading ? .45 : 1, pointerEvents: stillLoading ? "none" : "auto",
-          transition:"opacity .15s ease" }
-      },
-        JOURNEY_TABS.map(t => React.createElement(HomeTile, {
-          key:t.id, tile:{ id:t.id, name:t.name, tip:t.tip, tone:"amber" },
-          count: stillLoading ? null : tabCounts[t.id], onPick
-        }))
-      ),
-
-      React.createElement("div", { style:{ display:"flex", gap:10, marginTop:28, flexWrap:"wrap" } },
-        React.createElement("button", {
-          onClick:onAddLead,
-          style:{ padding:"9px 16px", border:`1px solid ${C.greenDark}`, borderRadius:6, fontSize:13,
-            fontWeight:500, color:"#fff", background:C.green, display:"flex", alignItems:"center", gap:7 }
-        }, React.createElement(Plus, { style:{ width:14, height:14 } }), "Add lead"),
-        React.createElement("a", {
-          href: salesByMonthUrl_(), target:"_blank", rel:"noopener",
-          title:"Your customers' sales by month, in a separate read-only window.",
-          className:"lp-hover",
-          style:{ padding:"9px 16px", border:`1px solid ${C.border}`, borderRadius:6, fontSize:13,
-            fontWeight:500, color:"#5B655C", display:"flex", alignItems:"center", gap:7 }
-        }, React.createElement(BarChart3, { style:{ width:14, height:14 } }), "Sales by Month"),
-        React.createElement("a", {
-          href: annualProjectionUrl_(), target:"_blank", rel:"noopener",
-          title:"Sales by Year, YTD vs LY YTD, and how you're pacing toward this year's target, in a separate read-only window.",
-          className:"lp-hover",
-          style:{ padding:"9px 16px", border:`1px solid ${C.border}`, borderRadius:6, fontSize:13,
-            fontWeight:500, color:"#5B655C", display:"flex", alignItems:"center", gap:7 }
-        }, React.createElement(Target, { style:{ width:14, height:14 } }), "Annual Projections"),
-        React.createElement("a", {
-          href: salesMapUrl_(), target:"_blank", rel:"noopener",
-          title:"Map of the USA: CT sales $, % of total CT sales and customers who bought, per state. Opens in a separate read-only window.",
-          className:"lp-hover",
-          style:{ padding:"9px 16px", border:"1px solid " + C.border, borderRadius:6, fontSize:13,
-            fontWeight:500, color:"#5B655C", display:"flex", alignItems:"center", gap:7 }
-        }, React.createElement(MapPin, { style:{ width:14, height:14 } }), "Sales Map"),
-        React.createElement("button", {
-          onClick:onRefresh, disabled:!!refreshing, className:"lp-hover",
-          title:"Re-read everything from the sheets now. Use it if something looks out of date; takes about 10-20 seconds.",
-          style:{ padding:"9px 16px", border:`1px solid ${C.border}`, borderRadius:6, fontSize:13,
-            fontWeight:500, color:"#5B655C", display:"flex", alignItems:"center", gap:7,
-            opacity: refreshing ? .6 : 1, cursor: refreshing ? "default" : "pointer" }
-        }, React.createElement(RefreshCw, { className:(refreshing ? "lp-spin" : ""), style:{ width:14, height:14 } }),
-           refreshing ? "Refreshing\u2026" : "Refresh data"),
-        React.createElement("button", {
-          onClick:onHelp, className:"lp-hover",
-          style:{ padding:"9px 16px", border:`1px solid ${C.border}`, borderRadius:6, fontSize:13,
-            fontWeight:500, color:"#5B655C", display:"flex", alignItems:"center", gap:7 }
-        }, React.createElement(HelpCircle, { style:{ width:14, height:14 } }), "How this works"),
-        React.createElement("a", { href: visitsUrl_(), target:"_blank", rel:"noopener", title:"Plan your visits, log them, follow-ups and task requests.", className:"lp-hover", style:{ padding:"9px 16px", border:`1px solid ${C.green}`, borderRadius:6, fontSize:13, fontWeight:600, color:C.green, display:"flex", alignItems:"center", gap:7 } }, React.createElement(CalendarDays, { style:{ width:14, height:14 } }), "Visits & tasks"),
-        React.createElement("a", {
-          href: APPSHEET_URL, target:"_blank", rel:"noopener",
-          title:"Open the sales rep app.",
-          className:"lp-hover",
-          style:{ padding:"9px 16px", border:`1px solid ${C.border}`, borderRadius:6, fontSize:13,
-            fontWeight:500, color:"#5B655C", display:"flex", alignItems:"center", gap:7 }
-        }, React.createElement(ExternalLink, { style:{ width:14, height:14 } }), "Open sales rep app"),
-        React.createElement("button", {
-          onClick: onOpenMergeReview,
-          title:"Possible lead/customer duplicates for your accounts. Toggle \"All reps\" on that screen to see everyone's.",
-          className:"lp-hover",
-          style:{ padding:"9px 16px", border:`1px solid ${C.border}`, borderRadius:6, fontSize:13,
-            fontWeight:500, color:"#5B655C", display:"flex", alignItems:"center", gap:7 }
-        }, React.createElement(Link2, { style:{ width:14, height:14 } }),
-           mergeTotal ? `Review merges (${mergeTotal})` : "Review merges")
-      ),
-
-      React.createElement(HomeRoutePlan, { routePlan })
-    )
-  );
-}
 
  
 
@@ -4808,7 +4477,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
 
   if (screen === "home") return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
-    React.createElement(HomeScreen, {
+    React.createElement(TodayHome, {
       tabCounts, status, errMsg, myName, all, routePlan, inScope: all.filter(isMyRep), gaps, scopeKey: myName + "|" + showAllReps, noRepLeads: noRepAll, salesReps, onAssign: onRowAssign,
       mergeSuggestions: visibleMergeSuggestions,
       mergeTotal: visibleMergeSuggestions.length,
@@ -5824,10 +5493,19 @@ function ctNext_(l){
   return React.createElement("span", { style:{ color:C.muted } }, "\u2014");
 }
 function CtMore(p){
-  var e = React.createElement, links = p.links || {};
+  var e = React.createElement, links = p.links || {}, box = useRef(null);
+  var op = useState(false), isOpen = op[0], setIsOpen = op[1];
+  function close(){ if (box.current) box.current.open = false; }
+  useClickAway_([box], isOpen, close);
+  useEffect(function(){
+    if (!isOpen) return undefined;
+    function onKey(ev){ if (ev.key === "Escape") close(); }
+    document.addEventListener("keydown", onKey);
+    return function(){ document.removeEventListener("keydown", onKey); };
+  }, [isOpen]);
   function shut(ev){ var d = ev.currentTarget.closest("details"); if (d) d.open = false; }
   function link(href, text){ return href ? e("a", { href:href, target:"_blank", rel:"noopener", onClick:shut }, text) : null; }
-  return e("details", { className:"ct-more" }, e("summary", { "aria-label":"More" }, "\u22EF"),
+  return e("details", { className:"ct-more", ref:box, onToggle:function(ev){ setIsOpen(ev.currentTarget.open); } }, e("summary", { "aria-label":"More" }, "\u22EF"),
     e("div", null, link(APPSHEET_URL, "Open sales rep app"), link(links.leads, "Data source"), link(links.notes, "Notes log"),
       e("button", { type:"button", onClick:function(ev){ shut(ev); p.onHelp(); } }, "How this works")));
 }
@@ -6179,7 +5857,7 @@ function ClampText({ text, lines }){
   if (!isPhone_()) return text;
   return React.createElement(React.Fragment, null,
     React.createElement("div", { ref, style: open ? null : { display:"-webkit-box", WebkitLineClamp:lines, WebkitBoxOrient:"vertical", overflow:"hidden" } }, open ? String(text).trim() : String(text).trim().replace(/\n\s*\n/g, "\n")),
-    long ? React.createElement("button", { type:"button", className:"ct-more lp-nogrow", onClick:() => setOpen(o => !o) }, open ? "Show less" : "Show all") : null);
+    long ? React.createElement("button", { type:"button", className:"ct-mlink lp-nogrow", onClick:() => setOpen(o => !o) }, open ? "Show less" : "Show all") : null);
 }
 function JourneySteps(props){
   const [open, setOpen] = useState(false);
@@ -8257,7 +7935,7 @@ title:"Back",
                   opacity: saving === "season" ? .6 : 1,
                   display:"flex", alignItems:"center", justifyContent:"center" }
               }, saving === "season" ? "Saving…" : "Year round"),
-              isPhone_() && d.yearRound ? React.createElement("button", { type:"button", className:"ct-more ct-setseason lp-nogrow", onClick:() => setSeasonOpen(o => !o) }, seasonOpen ? "Close" : "Set a season") : null,
+              isPhone_() && d.yearRound ? React.createElement("button", { type:"button", className:"ct-mlink ct-setseason lp-nogrow", onClick:() => setSeasonOpen(o => !o) }, seasonOpen ? "Close" : "Set a season") : null,
               
               
               React.createElement("select", {
@@ -9850,7 +9528,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-more a,.ct-more button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;border-radius:8px;font-size:14px;color:#1C1F1B;cursor:pointer;text-decoration:none}",
     ".ct-more a:hover,.ct-more button:hover{background:#EEF0EA}",
     ".ct-fbg{position:fixed;inset:0;z-index:9000;background:rgba(20,30,24,.35);display:flex;justify-content:flex-end}",
-    ".ct-fpanel{width:360px;max-width:100%;height:100%;background:#fff;display:flex;flex-direction:column;box-shadow:-10px 0 32px rgba(20,40,30,.18)}",
+    ".ct-fpanel{box-sizing:border-box;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);width:360px;max-width:100%;height:100%;background:#fff;display:flex;flex-direction:column;box-shadow:-10px 0 32px rgba(20,40,30,.18)}",
     ".ct-fhd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #DDE2D8}",
     ".ct-fhd b{flex:1;font-family:Fraunces,Georgia,serif;font-size:19px;font-weight:600}",
     ".ct-fhd button{border:1px solid #DDE2D8;background:#fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;cursor:pointer}",
@@ -10065,7 +9743,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:760px){.ct-sbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#F5F6F1;padding:6px 0}.ct-sbar input{flex:1;min-width:0;max-width:none !important}.ct-sheet .ct-sbar{background:#fff;top:-14px}.lp-head:has(>.ct-ltitle){flex-wrap:nowrap !important}.ct-ltitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-lsearch{max-width:none !important}}@media (max-width:420px){.lp-head:has(>.ct-ltitle) .ct-ltitle{font-size:16px !important}.lp-head:has(>.ct-ltitle) button{padding-left:9px !important;padding-right:9px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-cancel{display:block}html.ct-srch :is(.lp-topbar,.ct-hid,.ct-newrow,.ct-swrap,.ct-embed .ct-rhead,.sbm-stats,.sbm-phonebar,.sbm-filters){display:none !important}html.ct-srch .lp-shell{padding-top:env(safe-area-inset-top)}html.ct-srch .lp-head:has(>.ct-ltitle),html.ct-srch body .lp-hid.lp-hid{display:none !important}html.ct-srch .ct-lbar{flex-wrap:nowrap !important;padding-top:8px !important;padding-bottom:8px !important}html.ct-srch .ct-lbar>*:not(.ct-lsearch):not(.ct-cancel){display:none !important}html.ct-srch .ct-sheet-wrap{padding-top:calc(8px + env(safe-area-inset-top)) !important}html.ct-srch .ct-sheet>div:first-child:not(.ct-sheet-body){display:none !important}html.ct-srch .ct-sheet-body{padding-top:8px !important}html.ct-srch .ct-sheet .ct-sbar{top:-8px}html.ct-srch .ct-embed .ct-rhead+div{padding-top:2px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-hscroll{padding-top:0 !important}html.ct-srch .ct-hin>*:not(.ct-hsearch):not(.ct-hres):not(.ct-shint){display:none !important}html.ct-srch .ct-hsearch.ct-hsearch{position:sticky;top:0;z-index:5;flex-wrap:nowrap !important;align-items:center !important;background:#F5F6F1;margin:0 -14px !important;padding:8px 14px !important}html.ct-srch .ct-hsearch>button:not(.ct-cancel){display:none !important}html.ct-srch .ct-hres{margin:0 !important}html.ct-srch .ct-hres>div{margin-top:2px !important}html.ct-srch .ct-shint{display:block;padding:14px 2px;font-size:14px;color:#5B655C}}",
-    "@media (max-width:700px){.ct-det{padding:8px 14px calc(16px + env(safe-area-inset-bottom)) !important}.ct-det>div:last-child{gap:0 !important;margin-top:10px !important}.ct-det h2{font-size:21px !important;line-height:1.25}.ct-det [style*=\"margin: 10px 0px 0px\"]{margin-top:6px !important}.ct-jr{background:#fff;border:1px solid #DDE2D8;border-radius:10px;padding:0 10px}.ct-jr-line{display:flex;align-items:center;gap:8px}.ct-jr-t{flex:1;min-width:0;display:flex;align-items:center;gap:9px;min-height:40px;border:0;background:none;padding:0;font-size:12.5px;font-weight:600;color:#1C1F1B;text-align:left}.ct-jr-t>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-jr-t em{font-style:normal;color:#1F6B3A}.ct-jr-bar{display:flex;gap:2px;width:72px;flex:none}.ct-jr-bar i{flex:1;height:6px;border-radius:3px;background:#DDE2D8}.ct-jr-bar i.d{background:#1F3D2E}.ct-jr-bar i.c{background:#D9A441}.ct-jr-set{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:9px;background:#1F3D2E;color:#fff;font-size:12.5px;font-weight:600}.ct-since{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}.ct-since>div{margin:0 !important;padding:4px 0 !important;font-size:12.5px !important}.ct-since button{min-height:34px !important;padding:0 10px !important;font-size:12px !important;white-space:nowrap}.ct-frow{padding:7px 0 !important;gap:8px !important}.ct-frow:last-child{border-bottom:0 !important}.ct-frow>span:first-child{width:92px !important}.ct-frow>span:first-child .ct-lock{display:none !important}.ct-det button[title*=\"follow-ups\"]>span:last-child{font-size:20px !important;line-height:1}.ct-det .ct-lab.ct-in.ct-in2{margin-top:6px !important}.ct-frow select{min-height:32px !important;height:32px}.ct-frow:has(select),.ct-frow:has(input){padding:3px 0 !important}.ct-frow input{min-height:30px}.ct-years{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px 10px;padding:8px 14px !important}.ct-years .ct-frow{display:block !important;border:0 !important;padding:0 !important}.ct-years .ct-frow>span{display:block !important;width:auto !important;font-size:13.5px;font-weight:600}.ct-years .ct-frow>span:first-child{font-size:11.5px;font-weight:400}.ct-freq{flex-wrap:nowrap !important}.ct-freq>div{padding:8px 10px !important;min-width:0 !important}.ct-det .ct-lab{margin:12px 0 5px !important;clear:both}.ct-det .ct-lab.ct-in{float:left;height:36px;margin:12px 10px 0 0 !important}.ct-tmp{margin-top:12px}.ct-det .ct-tmp button{min-height:36px !important}.ct-ins{display:flex;flex-direction:column}.ct-instb{order:2;margin:6px 0 0 !important}.ct-ins:not(:focus-within) .ct-instb{display:none !important}.ct-ins .lp-insights-edit{height:auto !important;min-height:42px;max-height:240px;resize:none !important}.ct-det textarea{resize:none !important}.ct-frow:has(+div:not(.ct-frow)){border-bottom:0 !important}.ct-det input[style*=Fraunces]{font-size:20px !important}.ct-since:has(>span:empty){position:relative;width:fit-content;margin:-37px 0 0 auto}.ct-more{border:0;background:none;color:#1F6B3A;font-size:12.5px;font-weight:600;padding:4px 0 0;min-height:30px;text-align:left}.ct-det .ct-lab.ct-yn{justify-content:flex-start;margin:6px 0 0 !important;min-height:40px}.ct-det .ct-yn>span:last-child{margin-left:auto}.ct-det .ct-yn button{min-height:34px !important;min-width:48px}.ct-phide{display:none}.ct-season{margin-top:12px;clear:both}.ct-season.shut{display:flex !important;clear:none;justify-content:flex-end;min-height:36px}.ct-season.shut>select,.ct-season.shut>span{display:none !important}.ct-season>button{min-height:34px !important}.ct-season .ct-more{padding:0 0 0 6px}.ct-season:not(.shut):has(>.ct-setseason)>button:first-child{grid-column:1 / 4}.ct-season:not(.shut)>.ct-setseason{grid-column:4 / -1;justify-self:end}.ct-det button[title^=Hide]+.ct-lab{display:none !important}.ct-jr>div+div{display:grid !important;grid-template-columns:repeat(4,1fr);row-gap:10px;overflow:visible !important;padding:4px 0 12px !important}.ct-jr>div+div>div{width:auto !important}.ct-jr .lp-journeyline{display:none !important}.ct-det .ct-logbar{gap:6px !important}.ct-det .ct-logbar button{min-height:36px !important}.ct-molab{white-space:normal !important;width:44px;line-height:1.15}.ct-logbar>div:last-child{gap:8px !important}.ct-det .ct-logbar input[type=date]{flex:1 1 0 !important;width:0 !important;min-width:118px;max-width:100%;min-height:36px;padding:3px 6px !important;font-size:16px}}",
+    "@media (max-width:700px){.ct-det{padding:8px 14px calc(16px + env(safe-area-inset-bottom)) !important}.ct-det>div:last-child{gap:0 !important;margin-top:10px !important}.ct-det h2{font-size:21px !important;line-height:1.25}.ct-det [style*=\"margin: 10px 0px 0px\"]{margin-top:6px !important}.ct-jr{background:#fff;border:1px solid #DDE2D8;border-radius:10px;padding:0 10px}.ct-jr-line{display:flex;align-items:center;gap:8px}.ct-jr-t{flex:1;min-width:0;display:flex;align-items:center;gap:9px;min-height:40px;border:0;background:none;padding:0;font-size:12.5px;font-weight:600;color:#1C1F1B;text-align:left}.ct-jr-t>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-jr-t em{font-style:normal;color:#1F6B3A}.ct-jr-bar{display:flex;gap:2px;width:72px;flex:none}.ct-jr-bar i{flex:1;height:6px;border-radius:3px;background:#DDE2D8}.ct-jr-bar i.d{background:#1F3D2E}.ct-jr-bar i.c{background:#D9A441}.ct-jr-set{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:9px;background:#1F3D2E;color:#fff;font-size:12.5px;font-weight:600}.ct-since{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}.ct-since>div{margin:0 !important;padding:4px 0 !important;font-size:12.5px !important}.ct-since button{min-height:34px !important;padding:0 10px !important;font-size:12px !important;white-space:nowrap}.ct-frow{padding:7px 0 !important;gap:8px !important}.ct-frow:last-child{border-bottom:0 !important}.ct-frow>span:first-child{width:92px !important}.ct-frow>span:first-child .ct-lock{display:none !important}.ct-det button[title*=\"follow-ups\"]>span:last-child{font-size:20px !important;line-height:1}.ct-det .ct-lab.ct-in.ct-in2{margin-top:6px !important}.ct-frow select{min-height:32px !important;height:32px}.ct-frow:has(select),.ct-frow:has(input){padding:3px 0 !important}.ct-frow input{min-height:30px}.ct-years{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px 10px;padding:8px 14px !important}.ct-years .ct-frow{display:block !important;border:0 !important;padding:0 !important}.ct-years .ct-frow>span{display:block !important;width:auto !important;font-size:13.5px;font-weight:600}.ct-years .ct-frow>span:first-child{font-size:11.5px;font-weight:400}.ct-freq{flex-wrap:nowrap !important}.ct-freq>div{padding:8px 10px !important;min-width:0 !important}.ct-det .ct-lab{margin:12px 0 5px !important;clear:both}.ct-det .ct-lab.ct-in{float:left;height:36px;margin:12px 10px 0 0 !important}.ct-tmp{margin-top:12px}.ct-det .ct-tmp button{min-height:36px !important}.ct-ins{display:flex;flex-direction:column}.ct-instb{order:2;margin:6px 0 0 !important}.ct-ins:not(:focus-within) .ct-instb{display:none !important}.ct-ins .lp-insights-edit{height:auto !important;min-height:42px;max-height:240px;resize:none !important}.ct-det textarea{resize:none !important}.ct-frow:has(+div:not(.ct-frow)){border-bottom:0 !important}.ct-det input[style*=Fraunces]{font-size:20px !important}.ct-since:has(>span:empty){position:relative;width:fit-content;margin:-37px 0 0 auto}.ct-mlink{border:0;background:none;color:#1F6B3A;font-size:12.5px;font-weight:600;padding:4px 0 0;min-height:30px;text-align:left}.ct-det .ct-lab.ct-yn{justify-content:flex-start;margin:6px 0 0 !important;min-height:40px}.ct-det .ct-yn>span:last-child{margin-left:auto}.ct-det .ct-yn button{min-height:34px !important;min-width:48px}.ct-phide{display:none}.ct-season{margin-top:12px;clear:both}.ct-season.shut{display:flex !important;clear:none;justify-content:flex-end;min-height:36px}.ct-season.shut>select,.ct-season.shut>span{display:none !important}.ct-season>button{min-height:34px !important}.ct-season .ct-mlink{padding:0 0 0 6px}.ct-season:not(.shut):has(>.ct-setseason)>button:first-child{grid-column:1 / 4}.ct-season:not(.shut)>.ct-setseason{grid-column:4 / -1;justify-self:end}.ct-det button[title^=Hide]+.ct-lab{display:none !important}.ct-jr>div+div{display:grid !important;grid-template-columns:repeat(4,1fr);row-gap:10px;overflow:visible !important;padding:4px 0 12px !important}.ct-jr>div+div>div{width:auto !important}.ct-jr .lp-journeyline{display:none !important}.ct-det .ct-logbar{gap:6px !important}.ct-det .ct-logbar button{min-height:36px !important}.ct-molab{white-space:normal !important;width:44px;line-height:1.15}.ct-logbar>div:last-child{gap:8px !important}.ct-det .ct-logbar input[type=date]{flex:1 1 0 !important;width:0 !important;min-width:118px;max-width:100%;min-height:36px;padding:3px 6px !important;font-size:16px}}",
     ".ct-views{margin-bottom:18px}.ct-vh{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#5B655C;margin:0 0 7px}.ct-hq{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin:-6px -4px;border:0;border-radius:50%;background:none;color:#5B655C;cursor:pointer;flex:none}.ct-hq.on,.ct-hq:hover{color:#1F6B3A;background:#E4ECE4}.ct-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ct-chip{font-size:13.5px;padding:0 14px;min-height:36px;border-radius:999px;border:1px solid #DDE2D8;background:#fff;color:#1C1F1B;cursor:pointer}.ct-chip b{margin-left:6px;font-weight:700;color:#2E5B44}.ct-chip.zero,.ct-chip.zero b{color:#7A837B;font-weight:400}.ct-chip.zero{background:none}.ct-chip:hover{background:#EEF2EA}.ct-vall{display:none}.ct-cnote{font-size:13.5px;color:#5B655C}.ct-showall{display:block;width:100%;min-height:44px;border:0;border-top:1px solid #EAEDE5;background:none;color:#1F6B3A;font-size:13.5px;font-weight:600;cursor:pointer}.ct-showall:hover{background:#F5F8F2}.ct-hbox{background:#F0F4EE;border:1px solid #D5DED2;border-radius:12px;padding:12px 16px;margin:0 0 12px;font-size:13px;line-height:1.5;color:#1C1F1B}section .ct-hbox{border-radius:0;border-width:0 0 1px;margin:0}.ct-hbox p{margin:0 0 7px}.ct-hbox button{border:1px solid #C9DDCB;background:#fff;color:#1F6B3A;border-radius:999px;padding:0 14px;min-height:34px;font-size:13px;font-weight:600;cursor:pointer}",
     "@media (min-width:701px){.ct-views{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:8px;row-gap:8px;align-items:start;margin-bottom:16px}.ct-views>.ct-vh{margin:0;min-height:32px}.ct-views>.ct-hbox{grid-column:1 / -1;grid-row:1;margin:0;columns:2;column-gap:28px}.ct-views>.ct-hbox p{break-inside:avoid}.ct-views .ct-chips{margin:0;gap:6px}.ct-views .ct-chip{min-height:32px;padding:0 11px;font-size:13px}}",
     "@media (max-width:700px){.ct-chips{gap:6px;margin-bottom:8px}.ct-chip{font-size:13px;padding:0 11px;min-height:36px;border-radius:10px}.ct-chip b{margin-left:5px}.ct-vall{display:block;margin-left:auto;border:0;background:none;padding:0 2px;min-height:34px;font-size:13px;font-weight:600;color:#1F6B3A;cursor:pointer}.ct-views{margin-bottom:12px}.ct-views>.ct-vh{margin:0 0 2px;min-height:34px}.ct-views:not(.open)>.ct-onbt,.ct-views:not(.open)>.ct-onbc{display:none}.ct-views:not(.open)>.ct-chips{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;margin:0 -14px;padding:0 14px 2px;scroll-padding:14px}.ct-views .ct-chip{flex:none;white-space:nowrap}.ct-hscroll{padding-top:14px !important}.ct-hscroll h1{font-size:24px !important}.ct-hscroll .ct-hsearch{top:-14px;margin-bottom:4px !important}.ct-chead{flex-wrap:wrap;padding:12px 14px !important}.ct-cnote{order:5;flex:1 1 100%;margin-top:-2px;font-size:13px}.ct-hq{width:36px;height:36px}}",
