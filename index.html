@@ -356,7 +356,8 @@
   function put(store, k, v){ return tx(store, "readwrite", function(s){ s.put(v, k); }); }
   function del(store, k){ return tx(store, "readwrite", function(s){ s.delete(k); }); }
 
-  function key(fn, args){ return user() + "|" + fn + "|" + JSON.stringify(args || []); }
+  function norm(args){ return (args || []).map(function(a){ return typeof a === "number" ? String(a) : a == null ? "" : a; }); }
+  function key(fn, args){ return user() + "|" + fn + "|" + JSON.stringify(norm(args)); }
   function save(fn, args, v){ if (user() && v !== undefined) put("reads", key(fn, args), { t: Date.now(), v: v }).catch(function(){}); }
   function listDb(del_){ return tmo(new Promise(function(res, rej){
     var r = indexedDB.open("ct_crm_cache", 1);
@@ -367,6 +368,16 @@
     if (!user()) return Promise.resolve(null);
     if (fn === "getBootstrapAndLeads") return listDb().then(function(r){ return r && r.user === user() && r.leads && r.leads.length ? { t: listTs || r.ts, v: { bootstrap: r.bootstrap, leads: r.leads } } : null; });
     return get("reads", key(fn, args)).then(function(r){ return r && Date.now() - r.t < KEEP ? r : null; }).catch(function(){ return null; });
+  }
+  var basic = {};
+  function basicLead(id){
+    return listDb().then(function(l){
+      var h = l && l.user === user() && (l.leads || []).filter(function(z){ return String(z.id) === String(id); })[0];
+      if (!h) return null;
+      basic[String(id)] = 1;
+      return { t: listTs || l.ts, v: Object.assign({ role:"", email:"", phone:"", mobile:"", street:"", zip:"", code:"", insights:"", otherVendors:"", retailMarkup:"", liftgateNote:"", seasonNote:"", yearRound:true, salesByYear:[], staffContacts:[] },
+        h, { id: String(h.id), notes: [], followUps: [], sales12: h.sales12Disp, sales3: h.sales3Disp, salesThisMonth: h.salesThisMonthDisp, basic: true }) };
+    });
   }
   function wipeReads(){ fromCache = {}; listTs = 0; return Promise.all([tx("reads", "readwrite", function(s){ s.clear(); }).catch(function(){}), del("meta", "listTs").catch(function(){}), listDb(true)]); }
 
@@ -448,21 +459,29 @@
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) { if (down) wake(); else flush(); } });
 
   function noData(fn){ return new Error(fn === "getLead" ? "No connection. This customer is not stored on this phone yet." : NO_NET); }
+  var late = {}, SWR = { getLead: 2500, visitsInit: 6000, visitsCard: 5000, getLeadCurrentOrders: 5000, getLeadXmasOrders: 5000, getLeadOrderFrequency: 5000, getPaperInvoice: 5000 };
   function read(fn, args){
+    args = norm(args);
     var id = fn + "|" + JSON.stringify(args);
-    function useCache(fail){ return cached(fn, args).then(function(r){ if (!r) throw fail; fromCache[id] = r.t; return over(fn, args, clone(r.v)); }); }
+    function useCache(fail){ return cached(fn, args).then(function(r){ return r || (fail && fn === "getLead" ? basicLead(args[0]) : null); }).then(function(r){ if (!r) throw fail; fromCache[id] = r.t; return over(fn, args, clone(r.v)); }); }
+    var l = late[id];
+    if (l && Date.now() - l.t < 30000) { delete late[id]; delete fromCache[id]; return Promise.resolve(over(fn, args, clone(l.v))); }
     if (down) return ready.then(function(){ return useCache(noData(fn)); });
     return ready.then(function(){ return new Promise(function(res, rej){
-      var t = fn === "getBootstrapAndLeads" ? null : setTimeout(function(){ useCache(0).then(function(v){ if (!slow) { slow = true; fire(); } res(v); }, function(){}); }, 15000);
+      var given = false;
+      var t = fn === "getBootstrapAndLeads" ? null : setTimeout(function(){ useCache(0).then(function(v){ given = true; res(v); }, function(){}); }, SWR[fn] || 12000);
+      var t2 = setTimeout(function(){ if (given && !slow) { slow = true; fire(); } }, 15000);
       net(fn).apply(null, args).then(function(v){
-        clearTimeout(t); delete fromCache[id];
+        clearTimeout(t); clearTimeout(t2); delete fromCache[id];
         if (slow) { slow = false; fire(); }
+        if (fn === "getLead") delete basic[args[0]];
         if (fn === "getBootstrapAndLeads") { listTs = Date.now(); put("meta", "listTs", listTs).catch(function(){}); } else save(fn, args, v);
+        if (given && (fn === "getLead" || fn === "visitsInit")) { fromCache[id] = Date.now(); late[id] = { t: Date.now(), v: v }; fire(fn === "getLead" ? "ct-lead" : "ct-resume"); return; }
         res(over(fn, args, v));
       }, function(e){
-        clearTimeout(t);
-        if (!isNet(e)) return rej(e);
-        setDown(true); useCache(noData(fn)).then(res, rej);
+        clearTimeout(t); clearTimeout(t2);
+        if (!isNet(e)) return given ? null : rej(e);
+        setDown(true); if (!given) useCache(noData(fn)).then(res, rej);
       });
     }); });
   }
@@ -583,40 +602,67 @@
     net = function(f){ return function(){ return net_.apply(null, [f].concat(Array.prototype.slice.call(arguments))); }; };
     if (QF[fn] && !(fn === "visitsMove" && args[2])) return write(fn, args);
     if (String(args[0]).indexOf("off_") === 0) { var id = mp(args[0]); if (id.indexOf("off_") === 0) return Promise.reject(new Error("This visit is not sent yet. It works once you have internet.")); args = [id].concat(args.slice(1)); }
+    if (basic[String(args[0])] && /^set(Insights|SharedText|SeasonNote|LeadField|Seasonality|LiftgateNeeded|PaperInvoice|Milestone|ContactPref|ContactHidden|SalesRep)$/.test(fn)) return Promise.reject(new Error("Only basic data is stored for this customer. Open it once with internet, then change it."));
     if (RF[fn]) return read(fn, args);
     if (fn === "setViewAs" && mine().length) return Promise.reject(new Error(mine().length + (mine().length === 1 ? " change is" : " changes are") + " not sent yet. Wait until everything is sent, then switch."));
     if (down) return Promise.reject(new Error(NO_NET));
-    return net(fn).apply(null, args).then(function(v){ if (fn === "getLeadsWarm") keepWarm(v); if (fn === "setViewAs") return wipeReads().then(function(){ return v; }); return v; }, function(e){ if (isNet(e)) setDown(true); throw e; });
+    return net(fn).apply(null, args).then(function(v){ if (fn === "getLeadsWarm") keepWarm(v).catch(function(){}); if (fn === "setViewAs") return wipeReads().then(function(){ return v; }); return v; }, function(e){ if (isNet(e)) setDown(true); throw e; });
   }
-  function keepWarm(v){ Object.keys(v || {}).forEach(function(id){
-    var r = v[id], co = String((r.lead && r.lead.company) || "").trim(); if (!r.lead) return;
-    save("getLead", [r.lead.id != null ? r.lead.id : id], r.lead);
-    if (r.cur) save("getLeadCurrentOrders", [co], r.cur); if (r.xmas) save("getLeadXmasOrders", [co], r.xmas); if (r.freq) save("getLeadOrderFrequency", [co], r.freq);
-  }); }
+  function keepWarm(v, full){
+    var u = user(), now = Date.now(), all = [];
+    if (!u) return Promise.resolve();
+    Object.keys(v || {}).forEach(function(id){
+      var r = v[id], co = String((r.lead && r.lead.company) || "").trim(); if (!r.lead) return;
+      var add = function(fn, a, x){ if (x !== undefined) all.push([key(fn, [a]), { t: now, v: x }]); };
+      add("getLead", String(id), r.lead); delete basic[String(id)];
+      if (co && !r.lead.notInErp) { add("getLeadCurrentOrders", co, r.cur || []); add("getLeadXmasOrders", co, r.xmas || []); if (r.freq) add("getLeadOrderFrequency", co, r.freq); }
+      if (r.paper) add("getPaperInvoice", String(id), r.paper);
+      if (full) all.push([u + "|full|" + id, { t: now, v: 1 }]);   
+    });
+    return tx("reads", "readwrite", function(s){ all.forEach(function(x){ s.put(x[1], x[0]); }); });
+  }
 
-  var pre = { on: false, done: 0, of: 0 };
+  var pre = { on: false, done: 0, of: 0, last: 0 }, preIds = null;
   function preload(ids){
-    if (pre.on || down || !user() || !net || !ids.length) return;
+    if (ids) preIds = ids;
+    ids = (preIds || []).slice(0, 600).map(String);
+    if (pre.on || down || document.hidden || !user() || !net || !ids.length) return;
     pre.on = true;
     var u = user(), ok = function(){ return !down && !document.hidden && user() === u; };
-    var wait = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
-    Promise.all(ids.slice(0, 300).map(function(id){ return cached("getLead", [id]).then(function(r){ return { id: id, age: r ? Date.now() - r.t : Infinity }; }); })).then(function(l){
-      var todo;
-      pre.of = l.length; pre.done = l.filter(function(x){ return x.age < KEEP; }).length;
+    var hold = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+    ready.then(function(){ return tx("reads", "readonly", function(s){ return s.getAllKeys(IDBKeyRange.bound(u + "|full|", u + "|full|\uffff")); }); }).then(function(keys){
+      return tx("reads", "readonly", function(s){ return s.getAll(IDBKeyRange.bound(u + "|full|", u + "|full|\uffff")); }).then(function(rows){
+        var age = {}; (keys || []).forEach(function(k, i){ if (rows[i]) age[k] = Date.now() - rows[i].t; }); return age;
+      });
+    }).then(function(age){
+      var l = ids.map(function(id){ var a = age[u + "|full|" + id]; return { id: id, age: a === undefined ? Infinity : a }; });
+      pre.of = l.length; pre.done = l.filter(function(x){ return x.age < KEEP; }).length; fire();
       return cached("visitsInit", []).then(function(r){
-        var td = today(), end = new Date(utc(td) + 7 * DAY).toISOString().slice(0, 10);
-        var vs = r ? r.v.plan.filter(function(p){ return p.date >= td && p.date <= end; }).slice(0, 25) : [];
-        var first = {}; vs.forEach(function(p){ first[String(p.lead)] = 1; });
-        var rank = function(x){ return first[String(x.id)] ? 0 : x.age === Infinity ? 1 : 2; };
-        todo = l.filter(function(x){ return x.age > (first[String(x.id)] ? FRESH : 3 * DAY); }).sort(function(a, b){ return rank(a) - rank(b); });
-        fire();
-        var cards = function(){ var p = vs.shift(); if (!p || !ok()) return; var a = [p.lead || "", p.cust, p.rep]; return cached("visitsCard", a).then(function(c){ if (c && Date.now() - c.t < FRESH) return; return net("visitsCard").apply(null, a).then(function(v){ save("visitsCard", a, v); return wait(1500); }, function(e){ if (isNet(e)) setDown(true); }); }).then(cards); };
-        var leads = function(){ if (!todo.length || !ok()) return; var b = todo.splice(0, 4); return tmo(net("getLeadsWarm")(b.map(function(x){ return x.id; })), 90000).then(function(v){ keepWarm(v); pre.done += b.filter(function(x){ return x.age === Infinity && v && v[String(x.id)]; }).length; fire(); return wait(1000); }, function(e){ if (isNet(e)) setDown(true); else return wait(5000); }).then(leads); };
-        var extra = function(){ if (!ok()) return; return ["getSalesByMonth", "getAnnualProjection"].reduce(function(p, f){ return p.then(function(){ return cached(f, []).then(function(c){ if ((c && Date.now() - c.t < FRESH) || !ok()) return; return net(f)().then(function(v){ save(f, [], v); }, function(){}); }); }); }, Promise.resolve()); };
-        return Promise.resolve().then(cards).then(function(){ return Promise.all([leads(), leads()]); }).then(extra);
+        var td = today(), end = new Date(utc(td) + 7 * DAY).toISOString().slice(0, 10), first = {}, seen = {};
+        var vs = r ? r.v.plan.filter(function(p){ var k = p.lead + "|" + p.cust; if (p.date < td || p.date > end || String(p.pid).indexOf("off_") === 0 || seen[k]) return false; seen[k] = 1; return true; }).slice(0, 30) : [];
+        vs.forEach(function(p){ if (p.lead) first[String(p.lead)] = 1; });
+        vs.forEach(function(p){ if (p.lead && ids.indexOf(String(p.lead)) < 0) l.push({ id: String(p.lead), age: age[u + "|full|" + p.lead] === undefined ? Infinity : 0 }); });
+        var rank = function(x){ return (first[x.id] ? 0 : 1) + (x.age === Infinity ? 0 : 2); };
+        var todo = l.filter(function(x){ return x.age > 6 * 3600000; }).sort(function(a, b){ return rank(a) - rank(b); }), bad = 0;
+        var leads = function(){
+          if (!todo.length || !ok() || bad > 2) return;
+          var b = todo.slice(0, 60);
+          return tmo(net("getLeadsPack")(b.map(function(x){ return x.id; })), 120000).then(function(v){
+            v = v || {}; if (!Object.keys(v).length) { bad = 9; return; }
+            return keepWarm(v, true).then(function(){
+              pre.done += b.filter(function(x){ return x.age === Infinity && v[x.id] && ids.indexOf(x.id) > -1; }).length;
+              var left = b.filter(function(x){ return !v[x.id] && !x.miss; }); left.forEach(function(x){ x.miss = 1; });
+              todo = todo.slice(b.length).concat(left); fire(); return hold(400);
+            });
+          }, function(e){ bad++; if (isNet(e)) setDown(true); else return hold(4000); }).then(leads);
+        };
+        var cards = function(){ var p = vs.shift(); if (!p || !ok()) return; var a = [p.lead || "", p.cust, p.rep]; return cached("visitsCard", a).then(function(c){ if (c && Date.now() - c.t < FRESH) return; return net("visitsCard").apply(null, a).then(function(v){ save("visitsCard", a, v); return hold(500); }, function(e){ if (isNet(e)) setDown(true); }); }).then(cards); };
+        var extra = function(){ return ["getSalesByMonth", "getAnnualProjection", "getSalesMap", "tasksInit"].reduce(function(p, f){ return p.then(function(){ if (!ok()) return; return cached(f, []).then(function(c){ if (c && Date.now() - c.t < FRESH) return; return net(f)().then(function(v){ save(f, [], v); }, function(){}); }); }); }, Promise.resolve()); };
+        return Promise.resolve().then(leads).then(cards).then(extra);
       });
     }).catch(function(){}).then(function(){ pre.on = false; });
   }
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) setTimeout(preload, 1500); });
 
   var ready = db().then(function(d){ return new Promise(function(res){
     var t = d.transaction(["queue", "meta"], "readonly"), a = t.objectStore("queue").getAll(), m = t.objectStore("meta").get("map"), l = t.objectStore("meta").get("listTs");
@@ -638,7 +684,7 @@
   };
   window.__ctOff = {
     call: call, preload: preload, wipe: wipeReads,
-    wasCached: function(id){ return ("getLead|" + JSON.stringify([id])) in fromCache; },
+    wasCached: function(id){ return ("getLead|" + JSON.stringify([String(id)])) in fromCache; },
     state: function(){ var m = mine().filter(function(x){ return !waiters[x.id]; }); return { down: down, slow: slow, ts: listTs, wait: m.filter(function(x){ return x.st !== "fail"; }).length, fail: m.filter(function(x){ return x.st === "fail"; }).length, pre: { done: pre.done, of: pre.of } }; },
     items: function(){ return mine().map(function(x){ return { id: x.id, label: label(x), at: x.at, st: x.st, msg: x.msg || "", text: x.fn === "addNote" ? x.args[1] : x.fn === "visitsSave" ? (x.args[1] || {}).notes || "" : x.fn === "visitsAdd" ? x.args[0] : "" }; }); },
     retry: function(id){
@@ -4188,16 +4234,27 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   const rowAssignRef = useRef(null);
   const onRowAssign = useCallback((id, v) => { if (rowAssignRef.current) rowAssignRef.current(id, v); }, []);
   
+  const openNow = useRef(null), ownBack = useRef(0);
+  openNow.current = openId;
+  useEffect(() => {
+    const f = () => {
+      if (ownBack.current && Date.now() - ownBack.current < 3000) {
+        ownBack.current = 0;
+        if (openNow.current) window.history.pushState({ ctLead:1 }, "");
+        return;
+      }
+      ownBack.current = 0;
+      if (openNow.current) setOpenId(null);
+    };
+    window.addEventListener("popstate", f);
+    return () => window.removeEventListener("popstate", f);
+  }, []);
   useEffect(() => {
     try {
       const st = window.history.state;
-      if (openId) {
-        if (!(st && st.ctLead)) window.history.pushState({ ctLead:1 }, "");
-        const f = () => setOpenId(null);
-        window.addEventListener("popstate", f);
-        return () => window.removeEventListener("popstate", f);
-      }
-      if (st && st.ctLead) window.history.back();
+      if (ownBack.current && Date.now() - ownBack.current < 3000) return;
+      if (openId) { if (!(st && st.ctLead)) window.history.pushState({ ctLead:1 }, ""); }
+      else if (st && st.ctLead) { ownBack.current = Date.now(); window.history.back(); }
     } catch (e) {}
   }, [openId]);
   const onListScroll = e => {
@@ -4457,7 +4514,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   useEffect(() => {
     if (!window.__ctOff || status !== "ok" || showAllReps || !myFirstName || !all || !all.length) return undefined;
     const go = () => window.__ctOff.preload(all.filter(l => isMyRep(l) && String(l.classification).toLowerCase() !== "junk").sort((a, b) => (Number(b.lastOrderTs) || 0) - (Number(a.lastOrderTs) || 0)).map(l => l.id));
-    const t = setTimeout(go, 9000), i = setInterval(go, 600000);
+    const t = setTimeout(go, 3000), i = setInterval(go, 600000);
     window.addEventListener("ct-online", go);
     return () => { clearTimeout(t); clearInterval(i); window.removeEventListener("ct-online", go); };
   }, [status, isMyRep, all && all.length]);
@@ -6653,8 +6710,9 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
   useEffect(() => {
     const back = () => { if (window.__ctOff && window.__ctOff.wasCached(id) && !insightsDirty.current && !seasonNoteDirty.current && !Object.keys(sharedDirty.current).some(k => sharedDirty.current[k]) && !Object.keys(fieldDirty.current).some(k => fieldDirty.current[k])) setTryN(n => n + 1); };
     window.addEventListener("ct-online", err ? loadAgain : back);
+    window.addEventListener("ct-lead", back);
     if (err) window.addEventListener("online", loadAgain);
-    return () => { window.removeEventListener("ct-online", err ? loadAgain : back); window.removeEventListener("online", loadAgain); };
+    return () => { window.removeEventListener("ct-lead", back); window.removeEventListener("ct-online", err ? loadAgain : back); window.removeEventListener("online", loadAgain); };
   }, [err, id]);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState("");
@@ -7972,7 +8030,8 @@ title:"Back",
           isPhone_() ? React.createElement("div", { className:"ct-since" },
             (isEstablishedCustomer_(d) || d.addedFrom === "erp") ? React.createElement(CustomerSinceLine, { d }) : React.createElement("span", null), mergeBtn_)
           : (isEstablishedCustomer_(d) || d.addedFrom === "erp") ? React.createElement(CustomerSinceLine, { d }) : null,
-          isPhone_() ? actRow_() : null
+          isPhone_() ? actRow_() : null,
+          d.basic ? React.createElement("div", { role:"status", style:{ marginTop:10, padding:"10px 12px", borderRadius:10, background:C.amberPale, color:"#6B4E12", fontSize:14, lineHeight:1.4 } }, "Only basic data is stored for this customer. The rest shows when you have internet.") : null
           ),
           (curOrdersCard || xmasOrdersCard) ? React.createElement("div", {
             style:{ display:"flex", flexDirection:"column", gap:8, flex:"none" }
@@ -9019,7 +9078,7 @@ function SalesMapReport(){
         tile("Total sales", money(calc.total), calc.range),
         tile("Change vs year before", dTot ? (dTot.dir > 0 ? "\u2191 " : (dTot.dir < 0 ? "\u2193 " : "")) + sgn(dTot.amt) : "n/a", dTot ? (dTot.pct !== null ? (dTot.amt > 0 ? "+" : "") + (dTot.pct * 100).toFixed(1) + "% vs " + calc.prevRange : "vs " + calc.prevRange) : "no earlier year in the data", dTot ? dTot.fg : null),
         tile("Customers who bought", calc.buyers.toLocaleString("en-US"), "with sales above $0"),
-        tile("States with sales", Object.keys(calc.by).filter(c => usCodes[c] && calc.by[c].dollars > 0).length + (shapes ? " of " + Object.keys(usCodes).length : ""), noSales.length ? noSales.length + " without sales" : "")),
+        tile("States with sales", Object.keys(calc.by).filter(c => (shapes ? usCodes[c] : SALES_MAP_POP_[c]) && calc.by[c].dollars > 0).length + (shapes ? " of " + Object.keys(usCodes).length : ""), noSales.length ? noSales.length + " without sales" : "")),
       React.createElement("div", { style:{ position:"relative", background:"#fff", border:"1px solid " + C.border, borderRadius:12, padding:12 } },
         shapes ? React.createElement("svg", { viewBox:"0 0 1060 610", style:{ width:"100%", height:"auto", display:"block" }, onMouseLeave:() => setHover(null) },
           shapes.map(s => {
