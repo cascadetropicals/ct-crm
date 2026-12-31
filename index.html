@@ -1746,7 +1746,7 @@ function LoadingOverlay({ show, label }){
 }
 
  
-function AddLeadModal({ sources, say, onClose, onCreated }){
+function AddLeadModal({ sources, say, onClose, onCreated, onOpen }){
   const [company, setCompany] = useState("");
   const [contact, setContact] = useState("");
   const [email, setEmail]     = useState("");
@@ -1757,12 +1757,22 @@ function AddLeadModal({ sources, say, onClose, onCreated }){
   const [newSource, setNewSource] = useState("");
   const [saving, setSaving]   = useState(false);
   const [err, setErr]         = useState("");
+  const [dups, setDups]       = useState([]);
+  const dupRef = useRef(null), askRef = useRef(0), askedRef = useRef(false);
 
   useEffect(() => {
     const esc = e => { if (e.key === "Escape" && !saving) onClose(); };
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [onClose, saving]);
+  useEffect(() => {
+    const n = ++askRef.current;
+    askedRef.current = false; setDups([]);
+    const mail = /^\S+@\S+\.\S{2,}$/.test(email.trim()) ? email.trim() : "", tel = phone.replace(/\D/g, "").length >= 10 ? phone.trim() : "";
+    if (!mail && !tel) return undefined;
+    const t = setTimeout(() => gs("findSameLead", mail, tel).then(r => { if (n === askRef.current) { askedRef.current = true; setDups(r || []); } }).catch(() => {}), 700);
+    return () => clearTimeout(t);
+  }, [email, phone]);
 
   const chosenSource = source === "__new__" ? String(newSource || "").trim() : source;
   const ready = company.trim() && (email.trim() || phone.trim()) && chosenSource;
@@ -1777,9 +1787,13 @@ function AddLeadModal({ sources, say, onClose, onCreated }){
       company: company.trim(), contact: contact.trim(),
       email: email.trim(), phone: phone.trim(),
       city: city.trim(), state: state.trim(),
-      source: chosenSource
+      source: chosenSource, check: !dups.length && !askedRef.current
     })
-      .then(res => { setSaving(false); onCreated(res && res.id); })
+      .then(res => {
+        setSaving(false);
+        if (res && res.dup) { askRef.current++; setDups(res.dup); setTimeout(() => { if (dupRef.current) dupRef.current.scrollIntoView({ block:"center" }); }, 50); return; }
+        onCreated(res && res.id);
+      })
       .catch(e => { setSaving(false); setErr(String(e.message || "Could not create the lead.")); });
   }
 
@@ -1836,6 +1850,15 @@ function AddLeadModal({ sources, say, onClose, onCreated }){
         ),
         React.createElement("div", { style:{ fontSize:11, color:C.muted, marginTop:-6, marginBottom:12 } },
           "At least one of email or phone is required."),
+        dups.length ? React.createElement("div", { ref:dupRef, className:"ct-dupl", role:"alert",
+          style:{ marginBottom:14, padding:"10px 12px", borderRadius:10, background:"#FBF1D9", border:"1px solid #E7CF95" } },
+          React.createElement("div", { style:{ fontSize:13, fontWeight:600, color:C.text, marginBottom:2 } }, "Already in the CRM"),
+          dups.map(d => React.createElement("div", { key:d.id, style:{ display:"flex", alignItems:"center", gap:10, padding:"6px 0" } },
+            React.createElement("div", { style:{ flex:1, minWidth:0 } },
+              React.createElement("div", { style:{ fontSize:14, fontWeight:600, color:C.text, overflowWrap:"anywhere" } }, d.name),
+              React.createElement("div", { style:{ fontSize:12, color:"#5B655C" } }, [d.place, d.rep || "No rep", "same " + d.same].filter(Boolean).join(" \u00b7 "))),
+            React.createElement("button", { type:"button", disabled:saving, onClick:() => onOpen(d.id),
+              style:{ padding:"8px 14px", minHeight:36, borderRadius:999, fontSize:13, fontWeight:600, background:"#fff", color:C.greenDark, border:`1px solid ${C.greenDark}` } }, "Open")))) : null,
 
         React.createElement("div", { style:{ display:"flex", gap:10 } },
           React.createElement("div", { style:{ flex:2 } },
@@ -1886,7 +1909,7 @@ function AddLeadModal({ sources, say, onClose, onCreated }){
         }, saving
           ? React.createElement(React.Fragment, null,
               React.createElement(Loader2, { className:"lp-spin", style:{ width:14, height:14 } }), "Creating…")
-          : "Create lead")
+          : dups.length ? "Create anyway" : "Create lead")
       )
     )
   );
@@ -4314,6 +4337,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   
   
   const [showAllReps, setShowAllReps] = useState(false);
+  const [searchAll, setSearchAll] = useState(false);   
   const toggleAllReps = () => setShowAllReps(v => !v);
   const toastTimer  = useRef(null);
   const bootstrapRef = useRef(null);   
@@ -4596,11 +4620,11 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     return all.filter(l => {
       if (String(l.classification).toLowerCase() === "junk") return false;
       if (leadsOnly && l.isCurrentCustomer) return false;
-      if (!isMyRep(l)) return false;
+      if (!isMyRep(l) && !(search && searchAll)) return false;
       if (search && (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(search) === -1) return false;
       return true;
     });
-  }, [all, leadsOnly, q, isMyRep]);
+  }, [all, leadsOnly, q, isMyRep, searchAll]);
   
   
   
@@ -4621,15 +4645,23 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     return search ? noRepAll.filter(l => (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(search) > -1) : noRepAll;
   }, [noRepAll, q]);
 
+  const otherHits = useMemo(() => {
+    const s = q.toLowerCase().trim();
+    if (!s || showAllReps) return 0;
+    return all.filter(l => String(l.classification).toLowerCase() !== "junk" && !(leadsOnly && l.isCurrentCustomer) && !isMyRep(l)
+      && (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(s) > -1).length;
+  }, [all, leadsOnly, q, isMyRep, showAllReps]);
+  useEffect(() => { if (!q.trim()) setSearchAll(false); }, [q]);
+
   const journeyBase = useMemo(() => {
     const search = q.toLowerCase().trim();
     return all.filter(l => {
       if (String(l.classification).toLowerCase() === "junk") return false;
-      if (!isMyRep(l)) return false;
+      if (!isMyRep(l) && !(search && searchAll)) return false;
       if (search && (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(search) === -1) return false;
       return true;
     });
-  }, [all, q, isMyRep]);
+  }, [all, q, isMyRep, searchAll]);
 
   const isNewLead = useCallback((l) => {
     if (l.addedTs == null) return l.noteCount === 0 && !l.classification;
@@ -4932,6 +4964,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   const addLeadModal_ = addOpen ? React.createElement(AddLeadModal, {
     sources, say,
     onClose: () => setAddOpen(false),
+    onOpen: (id) => { setAddOpen(false); setOpenId(id); },
     onCreated: (id) => { setAddOpen(false); say("Lead created"); load(); if (id) setOpenId(id); }
   }) : null;
   const helpModal_ = help ? React.createElement(HelpModal, { onClose: () => setHelp(false), statusHelp, links, custMonths, newDays }) : null;
@@ -5031,7 +5064,8 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     addOpen ? React.createElement(AddLeadModal, {
       sources, say,
       onClose: () => setAddOpen(false),
-      onCreated: (id) => { setAddOpen(false); say("Lead created"); load(); if (id) setOpenId(id); }
+      onOpen: (id) => { setAddOpen(false); setOpenId(id); },
+    onCreated: (id) => { setAddOpen(false); say("Lead created"); load(); if (id) setOpenId(id); }
     }) : null,
     mergeConfirm ? React.createElement(MergeConfirmModal, {
       sug: mergeConfirm,
@@ -5429,6 +5463,10 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
 
     React.createElement("div", { className:"lp-gutter", ref: listScrollRef, onScroll: onListScroll,
       style:{ flex:1, overflowY:"auto", paddingBottom:"var(--ct-sb,0px)" } },
+      otherHits ? React.createElement("div", { className:"ct-shm", style:{ display:"flex", flexWrap:"wrap", alignItems:"center", gap:10, margin:"10px 0", padding:"8px 12px", border:`1px solid ${C.border}`, borderRadius:10, background:"#fff", fontSize:13, color:C.text } },
+        React.createElement("span", null, searchAll ? "Showing matches from all reps." : otherHits + (rows.length ? " more" : "") + (otherHits === 1 ? " match" : " matches") + " with other reps or without a rep."),
+        React.createElement("button", { type:"button", className:"lp-hover", onClick:() => { listTop(); if (!searchAll) setFilter("all"); setSearchAll(v => !v); },
+          style:{ padding:"8px 14px", minHeight:36, border:`1px solid ${C.greenDark}`, borderRadius:999, background:"#fff", color:C.greenDark, fontWeight:600, fontSize:13 } }, searchAll ? "Only mine" : "Show")) : null,
       status === "loading" && !all.length
         ? isPhone_() ? React.createElement(Skel_, { rows:9 }) : React.createElement("div", { style:{ padding:40, textAlign:"center", fontSize:13, color:C.muted } },
             React.createElement(Loader2, { className:"lp-spin", style:{ width:20, height:20, margin:"0 auto 8px" } }),
@@ -5437,7 +5475,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
         ? React.createElement(LoadFailure, { msg:errMsg, onRetry:() => load() })
       : (!rows.length && !hiddenCount)
         ? React.createElement("div", { style:{ padding:40, textAlign:"center", fontSize:13, color:C.muted } },
-            q ? "No matches." : "Nothing here.")
+            q ? (otherHits && !searchAll ? "No matches in your own customers." : "No matches.") : "Nothing here.")
       : React.createElement("div", { className:"lp-tbl-card ct-list" },
           React.createElement("table", { className:"lp-tbl" },
           
@@ -5611,7 +5649,8 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     addOpen ? React.createElement(AddLeadModal, {
       sources, say,
       onClose: () => setAddOpen(false),
-      onCreated: (id) => { setAddOpen(false); say("Lead created"); load(); if (id) setOpenId(id); }
+      onOpen: (id) => { setAddOpen(false); setOpenId(id); },
+    onCreated: (id) => { setAddOpen(false); say("Lead created"); load(); if (id) setOpenId(id); }
     }) : null,
     visitedFor ? React.createElement(VisitedModal, {
       lead: visitedFor,
