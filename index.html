@@ -2056,13 +2056,14 @@ const HOME_PRIMARY = [
 
 
 
-function HomeSearchResults({ term, all, onOpenLead, onSearchGo }){
+function HomeSearchResults({ term, all, every, onOpenLead, onSearchGo }){
+  const [wide, setWide] = useState(false);   
   const most = window.matchMedia("(max-width:760px)").matches ? 40 : 8;
   const needle = term.trim().toLowerCase();
   if (!needle) return null;
-  const matches = (all || [])
-    .filter(l => String(l.classification).toLowerCase() !== "junk")
-    .filter(l => (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(needle) > -1)
+  const hit = l => String(l.classification).toLowerCase() !== "junk" && (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(needle) > -1;
+  const own = (all || []).filter(hit), total = (every || all || []).filter(hit), others = total.length - own.length;
+  const matches = (wide ? total : own).slice()
     .sort((a, b) => {
       const sw = x => (String(x.name || "").toLowerCase().indexOf(needle) === 0) ? 0 : 1;
       return sw(a) - sw(b) || String(a.name || "").localeCompare(String(b.name || ""));
@@ -2075,9 +2076,9 @@ function HomeSearchResults({ term, all, onOpenLead, onSearchGo }){
   },
     shown.length === 0
       ? React.createElement("div", { style:{ padding:"14px 16px", fontSize:13, color:C.muted } },
-          `No matches for "${term.trim()}".`)
+          others > 0 ? "No matches in your own customers." : `No matches for "${term.trim()}".`)
       : shown.map((l, i) => {
-          const place = [l.city, l.state].filter(Boolean).join(", ");
+          const place = [[l.city, l.state].filter(Boolean).join(", "), wide ? (l.salesRep || "No rep") : ""].filter(Boolean).join(" \u00b7 ");
           return React.createElement("div", {
             key:l.id, onClick:() => onOpenLead(l.id),
             className:"lp-hover",
@@ -2100,7 +2101,11 @@ function HomeSearchResults({ term, all, onOpenLead, onSearchGo }){
       className:"lp-hover",
       style:{ padding:"10px 16px", fontSize:13, color:C.greenText, fontWeight:500, cursor:"pointer",
         borderTop:`1px solid ${C.borderLight}` }
-    }, `See all ${matches.length} matches in the list →`) : null
+    }, `See all ${matches.length} matches in the list →`) : null,
+    others > 0 ? React.createElement("div", { className:"ct-shm", style:{ display:"flex", flexWrap:"wrap", alignItems:"center", gap:10, padding:"8px 16px", borderTop:`1px solid ${C.borderLight}`, fontSize:13, color:C.text } },
+      React.createElement("span", null, wide ? "Showing matches from all reps." : others + (own.length ? " more" : "") + (others === 1 ? " match" : " matches") + " with other reps or without a rep."),
+      React.createElement("button", { type:"button", className:"lp-hover", onClick:() => setWide(v => !v),
+        style:{ padding:"8px 14px", minHeight:36, border:`1px solid ${C.greenDark}`, borderRadius:999, background:"#fff", color:C.greenDark, fontWeight:600, fontSize:13 } }, wide ? "Only mine" : "Show")) : null
   );
 }
 
@@ -2995,7 +3000,7 @@ function TodayHome(p){
       btn("Add lead", p.onAddLead, true, Plus),
       h(SearchCancel, { onClear:function(){ setTerm(""); } })),
       term.trim() ? null : h("div", { className:"ct-shint" }, "Type a company, contact or ID."),
-      term.trim() ? h("div", { className:"ct-hres", style:{ margin:"-4px 0 16px" } }, p.status !== "ok" && !all.length ? h("div", { style:{ fontSize:13.5, color:C.muted, padding:"6px 2px" } }, "Loading customers\u2026") : h(HomeSearchResults, { term:term, all:p.inScope || all, onOpenLead:openLead, onSearchGo:p.onSearchGo })) : null,
+      term.trim() ? h("div", { className:"ct-hres", style:{ margin:"-4px 0 16px" } }, p.status !== "ok" && !all.length ? h("div", { style:{ fontSize:13.5, color:C.muted, padding:"6px 2px" } }, "Loading customers\u2026") : h(HomeSearchResults, { term:term, all:p.inScope || all, every:all, onOpenLead:openLead, onSearchGo:p.onSearchGo })) : null,
       views,
       note ? h("div", { role:"status", style:{ marginBottom:14, padding:"10px 14px", borderRadius:10, background:"#E4ECE4", color:"#2E5B44", fontSize:14, fontWeight:600 } }, note) : null,
       h("div", { style:{ display:"grid", gridTemplateColumns:"minmax(0,1fr)", gap:16 } }, visitCard, callCard),
@@ -9291,9 +9296,8 @@ function VisitsReport() {
   const tabBtn = (id, txt, n) => h("button", { onClick: () => setTab(id), style: { padding: "8px 12px", whiteSpace: "nowrap", fontSize: 14, fontWeight: tab === id ? 700 : 500, borderBottom: "2px solid " + (tab === id ? C.green : "transparent"), color: tab === id ? C.green : C.muted } }, txt + (n ? " (" + n + ")" : ""));
   const followN = plan.filter(p => p.follow).length;
 
-  function swap(p, arr, i, dir) {
-    const q = arr[i + dir]; if (!q) return;
-    run("move", gs("visitsMove", p.pid, "", dir), () => setPlan(a => a.map(x => x.pid === p.pid ? { ...x, order: q.order } : (x.pid === q.pid ? { ...x, order: p.order } : x))));
+  function saveOrder(date, list) {
+    run("order", gs("visitsOrder", viewRep, date, list.map(p => p.pid)), () => { setPlan(a => a.map(x => { const i = list.findIndex(p => p.pid === x.pid); return i < 0 ? x : { ...x, order: i + 1 }; })); setModal(null); setToast("Order saved."); });
   }
     const phone = () => window.matchMedia("(max-width:700px)").matches;
     const removeVisit = p => { setSure(""); setModal(null); run("rm", gs("visitsRemove", p.pid), () => setPlan(a => a.filter(x => x.pid !== p.pid))); };
@@ -9325,7 +9329,6 @@ function VisitsReport() {
         h("div", { className: "ct-vchk" }, mark(p.status === "Visited", p.status === "Missed" || past, "Visited")),
         h("div", { className: "ct-vchk" }, mark(!!p.talked, false, "Talked to the buyer")),
         h("div", { className: "ct-vact" }, mine ? [
-          !past && arr.length > 1 && !p.tab ? h(React.Fragment, { key: "u" }, smallBtn("\u25B2", () => swap(p, arr, i, -1), { title: "Visit earlier in the day", disabled: i === 0 }), smallBtn("\u25BC", () => swap(p, arr, i, 1), { title: "Visit later in the day", disabled: i === arr.length - 1 })) : null,
           smallBtn(p.status === "Planned" ? "Log visit" : "Edit", () => setModal({ t: "log", v: p }), { key: "e" }),
           topBtn(p, "Top 100"),
           past ? null : smallBtn("Move", () => setModal({ t: "move", v: p }), { key: "m" }),
@@ -9349,7 +9352,8 @@ function VisitsReport() {
         const items = dayItems(d);
         const wk = d === days[5] || d === days[6];
         if (wk && !items.length && !(mine && d === today)) return null;
-        const add = mine ? smallBtn("+ Add visit", () => setModal({ t: "add", date: d })) : null;
+        const canSort = mine && d >= today && items.length > 1 && !items.some(p => p.off);
+        const add = mine ? h(React.Fragment, null, canSort ? smallBtn("Change order", () => { setFail(""); setModal({ t: "order", date: d, items }); }) : null, smallBtn("+ Add visit", () => setModal({ t: "add", date: d }))) : null;
         const title = h("span", { style: { fontWeight: 700, fontSize: 14.5, color: d === today ? C.green : C.text } }, vLabel_(d) + (d === today ? "  \u00B7 Today" : ""));
         return h("div", { key: d, id: "ct-day-" + d, className: "ct-vcard" + (d === today ? " now" : ""), style: { border: "1px solid " + (d === today ? C.green : C.border) } },
           items.length ? h("div", { className: "ct-vhead" },
@@ -9357,7 +9361,7 @@ function VisitsReport() {
             h("div", { className: "ct-vchk" }, "Visited"), h("div", { className: "ct-vchk" }, "Talked to buyer"), h("div", { className: "ct-vact" }, add))
           : h("div", { className: "ct-vempty" }, h("div", null, title, h("span", { style: { color: C.muted, marginLeft: 10, fontSize: 13 } }, "No visits")), add),
           items.map((p, i) => visitRow(p, i, items)),
-          items.length && add ? h("div", { className: "ct-vaddm" }, add) : null);
+          items.length && add ? h("div", { className: "ct-vaddm ct-vaddo" }, add) : null);
       }));
 
   const followRows = plan.filter(p => p.follow).sort((a, b) => b.date.localeCompare(a.date));
@@ -9387,16 +9391,51 @@ function VisitsReport() {
       tab === "follow" ? followView : null,
       tab === "req" ? h(TaskRequests, { tasks, tasksErr, reload: loadTasks, setToast }) : null),
     busy ? h("div", { style: { position: "fixed", right: 16, bottom: "var(--ct-fab, 16px)", background: C.green, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 13, display: "flex", gap: 8, alignItems: "center", zIndex: 970 } }, h(Loader2, { className: "lp-spin", style: { width: 14, height: 14 } }), "Saving…") : null,
-    fail && !(modal && modal.t === "add") ? h("div", { className: "ct-toast ct-bad" + (modal ? " up" : ""), role: "alert" }, h("span", null, fail), h("button", { type: "button", className: "x lp-nogrow", "aria-label": "Close", onClick: () => setFail("") }, "\u2715")) : null,
+    fail && !(modal && (modal.t === "add" || modal.t === "order")) ? h("div", { className: "ct-toast ct-bad" + (modal ? " up" : ""), role: "alert" }, h("span", null, fail), h("button", { type: "button", className: "x lp-nogrow", "aria-label": "Close", onClick: () => setFail("") }, "\u2715")) : null,
     toast ? h("div", { style: { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: modal ? 90 : "var(--ct-fab, 20px)", background: C.text, color: "#fff", padding: "10px 16px", borderRadius: 8, fontSize: 13.5, maxWidth: "90vw", zIndex: 970 } }, toast) : null,
     modal && modal.t === "add" ? h(VisitAddModal, { data, rep: viewRep, busy: busy === "add", err: fail, date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => { setModal(null); setFail(""); },
       onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); setWeekStart(vMonday_(date)); load(); }) }) : null,
     modal && modal.t === "card" ? h(VisitCardModal, { key: modal.kind + modal.v.pid, v: modal.v, kind: modal.kind, onClose: () => setModal(null), setToast }) : null,
+    modal && modal.t === "order" ? h(VisitOrderModal, { day: vLabel_(modal.date), items: modal.items, busy: busy === "order", err: fail, onClose: () => { setModal(null); setFail(""); }, onSave: list => saveOrder(modal.date, list) }) : null,
     modal && modal.t === "move" ? h(VisitsModal, { title: "Move " + modal.v.cust, onClose: () => setModal(null) },
       h(MoveForm, { v: modal.v, onSave: d => run("mv", gs("visitsMove", modal.v.pid, d, 0), () => { setModal(null); load(); setWeekStart(vMonday_(d)); }) })) : null,
     modal && modal.t === "log" ? h(VisitLogModal, { v: modal.v, past: modal.v.date < data.today, extra: moreActions(modal.v), busy: busy === "log", onClose: () => setModal(null),
       onSave: o => run("log", gs("visitsSave", modal.v.pid, Object.assign({}, o, { lead: modal.v.lead || "" })), r => { patch(modal.v.pid, { status: o.status, arrive: o.arrive, leave: o.leave, talked: o.talked, follow: o.follow, hours: o.hours, notes: o.notes, missed: o.missed });
         setModal(null); setToast(r && r.warn ? r.warn : "Saved." + (r && r.noteSaved ? " Note added to the customer." : "") + (r && r.topSent ? " Top items list emailed to you." : "")); }) }) : null);
+}
+
+function VisitOrderModal({ day, items, busy, err, onClose, onSave }) {
+  const h = React.createElement;
+  const [list, setList] = useState(items);
+  const [drag, setDrag] = useState(-1);
+  const box = useRef(null), at = useRef(-1), dropped = useRef(0);
+  const close = () => { if (Date.now() - dropped.current > 400) onClose(); };   
+  const go = (i, k) => { if (k < 0 || k >= list.length || i === k) return; setList(a => { const b = a.slice(); b.splice(k, 0, b.splice(i, 1)[0]); return b; }); };
+  
+  const start = i => e => {
+    if (busy || (e.button != null && e.button > 0)) return;
+    e.preventDefault(); at.current = i; setDrag(i);
+    const move = ev => {
+      const rows = box.current ? Array.prototype.slice.call(box.current.children) : []; if (!rows.length) return;
+      let k = rows.findIndex(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.bottom; }); if (k < 0) k = rows.length - 1;
+      const from = at.current; if (k === from) return;
+      at.current = k; setDrag(k);
+      setList(a => { const b = a.slice(); b.splice(k, 0, b.splice(from, 1)[0]); return b; });
+    };
+    const stop = () => { dropped.current = Date.now(); at.current = -1; setDrag(-1); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", stop); window.addEventListener("pointercancel", stop);
+  };
+  const changed = list.some((p, i) => p.pid !== items[i].pid);
+  const arrow = (txt, title, off, on) => h("button", { type: "button", title, "aria-label": title, disabled: off || !!busy, onClick: on, style: { width: 40, height: 40, flex: "none", border: "1px solid " + C.border, borderRadius: 8, background: "#fff", color: C.greenDark, fontSize: 13, opacity: off ? .35 : 1 } }, txt);
+  return h(VisitsModal, { title: "Order for " + day, onClose: close, footer: h("div", { className: "ct-ordf", style: { display: "flex", justifyContent: "flex-end", gap: 8, padding: "12px 18px" } },
+      h("button", { type: "button", onClick: onClose, style: { padding: "9px 16px", minHeight: 40, border: "1px solid " + C.border, borderRadius: 8, fontSize: 14, color: C.text, background: "#fff" } }, "Cancel"),
+      h("button", { type: "button", disabled: !changed || !!busy, onClick: () => onSave(list), style: { padding: "9px 18px", minHeight: 40, borderRadius: 8, fontSize: 14, fontWeight: 600, background: C.green, color: "#fff", opacity: !changed || busy ? .5 : 1 } }, busy ? "Saving\u2026" : "Save order")) },
+    err ? h("div", { role: "alert", style: { marginBottom: 10, padding: "8px 12px", borderRadius: 8, fontSize: 13, background: "#F5E1DC", color: C.red } }, err) : null,
+    h("div", { style: { fontSize: 13, color: C.muted, marginBottom: 10 } }, "Drag the lines on the left, or use the arrows."),
+    h("div", { ref: box, className: "ct-ordl" }, list.map((p, i) => h("div", { key: i, style: { display: "flex", alignItems: "center", gap: 8, padding: "7px 0", borderTop: i ? "1px solid " + C.borderLight : "none", background: drag === i ? "#E4ECE4" : "#fff" } },
+      h("div", { className: "ct-ordh", onPointerDown: start(i), title: "Drag", style: { width: 36, height: 40, flex: "none", display: "grid", placeItems: "center", color: C.muted, fontSize: 18, cursor: "grab", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" } }, "\u2261"),
+      h("div", { style: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, overflowWrap: "anywhere" } }, h("span", { style: { color: C.muted, fontWeight: 500, marginRight: 8 } }, i + 1), p.cust),
+      arrow("\u25B2", "Earlier", i === 0, () => go(i, i - 1)), arrow("\u25BC", "Later", i === list.length - 1, () => go(i, i + 1))))));
 }
 
 function MoveForm({ v, onSave }) {
@@ -10267,7 +10306,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:700px){.ct-sheet-wrap{align-items:flex-end;padding:20px 0 0}.ct-sheet{border-radius:16px 16px 0 0;max-width:none !important}.ct-sheet input:not([type=checkbox]),.ct-sheet textarea,.ct-sheet select{font-size:16px !important}.ct-sheet input[type=time],.ct-sheet input[type=date]{-webkit-appearance:none;appearance:none;min-height:40px;background:#fff;text-align:left}.ct-sheet-foot .ct-fbtn{flex:1;min-height:44px}}",
     "@media (max-width:700px){.ct-vempty{gap:8px}.ct-vempty>div{min-width:0}.ct-vempty>div>span:nth-child(2){display:block;margin-left:0 !important}.ct-vempty>button{flex:none;white-space:nowrap}}",
     ".ct-vmore>a.ct-vbtn,.ct-vmore>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:40px}.ct-vmore>a.ct-vbtn{padding:0 10px;border:1px solid #DDE1D6;border-radius:6px;background:#fff;color:#6B7368;font-size:12.5px;font-weight:500;text-decoration:none}",
-    ".ct-vaddm{display:none}",
+    ".ct-vaddo>button+button{margin-left:8px}.ct-vaddm{display:none}",
     ".ct-vsel{display:flex;align-items:center;gap:10px;border:1px solid #2E5B44;background:#E4ECE4;border-radius:10px;padding:10px 12px}.ct-vfree{font-size:13px;color:#7A5A16;background:#F7ECD3;border-radius:8px;padding:8px 10px;margin-top:8px}",
     ".ct-vq{display:none}.ct-vtools{display:flex;gap:6px;margin-bottom:8px}.ct-vtools button{width:40px;height:36px;border:1px solid #DDE1D6;border-radius:8px;background:#fff;font-weight:700}.ct-vins{min-height:180px;border:1px solid #DDE1D6;border-radius:10px;padding:10px 12px;font-size:16px;outline:none;background:#fff}.ct-vins ul{margin:0 0 0 18px;padding:0;list-style:disc}.ct-vhist{padding:10px 0;border-top:1px solid #ECEEE7}.ct-vhist:first-child{border-top:0;padding-top:0}.ct-vhtop{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px;font-size:13.5px}",
     "@media (max-width:700px){.ct-vq{display:grid;grid-column:1 / -1;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px;cursor:default}.ct-vq>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;border:0;border-radius:10px;background:#EEF1EA;color:#1F3D2E;font-weight:600;font-size:11.5px;line-height:1.2;font-family:inherit;text-decoration:none;cursor:pointer}.ct-vq>*:active{background:#DDE6DA}.ct-vq>button:disabled{background:#F5F6F1;color:#B5BBB3;cursor:default}}",
