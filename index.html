@@ -322,7 +322,7 @@
 (function(){
   if (!window.__CTCRM_HOSTED__ || !window.indexedDB || !window.Promise) return;
   var QF = { addNote:1, visitsAdd:1, visitsSave:1, visitsMove:1, visitsRemove:1, visitsClearFollow:1, addFollowUp:1, removeFollowUp:1, setClassification:1 };
-  var RF = { getAccount:1, getMyMessages:1, getUsualGaps:1, getContactIndex:1, getAddableOrders:1, getLead:1, getLeadCurrentOrders:1, getLeadXmasOrders:1, getLeadOrderFrequency:1, getPaperInvoice:1, visitsInit:1, visitsCard:1, tasksInit:1, getSalesByMonth:1, getAnnualProjection:1, getSalesMap:1, getBootstrapAndLeads:1 };
+  var RF = { getAccount:1, getMyMessages:1, getUsualGaps:1, getContactIndex:1, getFollowUpList:1, getAddableOrders:1, getLead:1, getLeadCurrentOrders:1, getLeadXmasOrders:1, getLeadOrderFrequency:1, getPaperInvoice:1, visitsInit:1, visitsCard:1, tasksInit:1, getSalesByMonth:1, getAnnualProjection:1, getSalesMap:1, getBootstrapAndLeads:1 };
   var DAY = 86400000, KEEP = 30 * DAY, FRESH = 20 * 3600000, SKEY = "ctCrmSession";
   var NO_NET = "No connection. Check your internet and try again.";
   var P = window.__CTCRM_PARAMS__ || {};
@@ -407,12 +407,22 @@
       items.forEach(function(x){
         var a = x.args, id = mp(a[0]), hit = function(p){ return p.pid === a[0] || p.pid === id; }, set = function(o){ v.plan = v.plan.map(function(p){ return hit(p) ? Object.assign({}, p, o) : p; }); };
         if (x.fn === "visitsAdd") { if (!v.plan.some(function(p){ return p.pid === "off_" + x.id || p.pid === mp("off_" + x.id); })) v.plan.push(localVisit(x, v.me)); }
-        else if (x.fn === "visitsSave") { var o = a[1] || {}; set({ status: o.status, arrive: o.arrive, leave: o.leave, talked: !!o.talked, follow: !!o.follow, hours: o.hours, notes: o.notes, missed: o.missed }); }
+        else if (x.fn === "visitsSave") { var o = a[1] || {}; set({ status: o.status, arrive: o.arrive, leave: o.leave, talked: !!o.talked, follow: !!o.follow, fu: o.follow ? o.fu : undefined, hours: o.hours, notes: o.notes, missed: o.missed }); }
         else if (x.fn === "visitsMove") set({ date: a[1] });
         else if (x.fn === "visitsClearFollow") set({ follow: false });
         else if (x.fn === "visitsRemove") v.plan = v.plan.filter(function(p){ return !hit(p); });
       });
       return v;
+    }
+    if (fn === "getFollowUpList" && v && v.list) {
+      var fl = v.list.slice();
+      items.forEach(function(x){
+        var a = x.args, iso = String(a[2] || "");
+        if (x.fn === "removeFollowUp") fl = fl.filter(function(e){ return e.id !== a[0] && e.id !== mp(a[0]); });
+        else if (x.fn === "addFollowUp" && !fl.some(function(e){ return e.id === mp("off_" + x.id); })) fl.push({ id: "off_" + x.id, lead: String(a[0]), type: a[1] === "recurring" ? "recurring" : "oneoff", date: iso.length === 5 ? new Date(fuMs({ type: "recurring", dateIso: iso }) + 43200000).toISOString().slice(0, 10) : iso, label: a[3] || "", name: x.name || "" });
+        else if (x.fn === "visitsSave" && a[1] && a[1].fu && a[1].lead) { fl = fl.filter(function(e){ return e.vis !== a[0]; }); fl.push({ id: "wait:" + x.id, vis: a[0], lead: String(a[1].lead), type: "oneoff", date: a[1].fu.date, label: a[1].fu.label || "", name: x.name || "" }); }
+      });
+      return Object.assign({}, v, { list: fl });
     }
     if (fn === "getLead" && v) {
       var id = String(args[0]), fu = null;
@@ -525,6 +535,8 @@
       var pre = user() + "|getLead|";
       var own = mine().filter(function(x){ return "off_" + x.id === args[0]; })[0];
       if (own) return Promise.resolve({ who: own.who, lead: String(own.args[0]) });
+      var inList = ((window.__ctFu && window.__ctFu.list) || []).filter(function(e){ return e.id === args[0]; })[0];
+      if (inList) return who("addFollowUp", [inList.lead]);
       return tx("reads", "readonly", function(s){ return s.getAll(IDBKeyRange.bound(pre, pre + "\uffff")); }).then(function(rows){ var h = (rows || []).filter(function(r){ return r.v && (r.v.followUps || []).some(function(e){ return e.id === args[0]; }); })[0]; return h ? { who: h.v.company || h.v.name || h.v.contact || "", lead: String(h.v.id) } : {}; });
     }
     return cached("getLead", [args[0]]).then(function(r){ if (r) return { who: r.v.company || r.v.name || r.v.contact || "", lead: String(args[0]) }; return listDb().then(function(l){ var h = l && (l.leads || []).filter(function(z){ return String(z.id) === String(args[0]); })[0]; return { who: h ? (h.company || h.name || "") : "", lead: String(args[0]) }; }); });
@@ -929,7 +941,7 @@ const tzOfState = st => STATE_TZ[stateCode_(st)] || "";
 
 const FILTERS = [
   { id:"all", name:"All",  tip:"All leads, ranked by priority." },
-  { id:"due", name:"Follow-up",  tip:"Accounts with a follow-up date set (overdue, due today or later), soonest first." },
+  { id:"due", name:"Follow-up",  tip:"Your follow-ups as a to-do list: overdue, today, next 7 days, later, and visits marked \"Follow-up needed\" without a date." },
   { id:"new", name:"New",  tip:"Added to the list in the last 30 days, from any source. Includes everything in “New customers”, plus leads that are not customers yet." },
   
   
@@ -2868,7 +2880,7 @@ function TodayHome(p){
   useEffect(function(){
     gs("getMyMessages").then(setMsgs).catch(function(){ setMsgs({ list:[], admin:false, reps:[] }); });
   }, []);
-  useEffect(function(){ if (vd) window.__ctVC.data = vd; }, [vd]);
+  useEffect(function(){ if (vd) { window.__ctVC.data = vd; window.dispatchEvent(new Event("ct-vc")); } }, [vd]);
       useEffect(function(){
     loadVisits();
     function again(){
@@ -3010,9 +3022,10 @@ function TodayHome(p){
     helpFor === "call" ? h(HelpBox, { rows:CALL_HELP_, onClose:function(){ setHelpFor(""); } }) : null,
     !calls.length && p.status !== "ok" && p.status !== "error" ? h(Skel_, { rows:5, flat:true }) : !calls.length ? empty(p.status === "error" ? "Could not be loaded." : p.status !== "ok" ? "Loading\u2026" : "Nobody needs a call or email right now. Nice.") : callShown.map(function(c, i){
         var l = c.l, id = l.leadId || l.id;
-        if (slim) return slimRow("c" + i, function(){ openLead(id); }, l.company || l.name, tag(c.why, c.tone));
+        var todo = c.why === "Follow-up due" ? String((p.fuText || {})[String(id)] || "").trim() : "";
+        if (slim) return slimRow("c" + i, function(){ openLead(id); }, todo ? [l.company || l.name, h("small", { key:"s" }, todo)] : l.company || l.name, tag(c.why, c.tone));
         return listRow("c" + i, function(){ openLead(id); }, l.company || l.name, l.company || l.name,
-          [tag(c.why, c.tone), c.usual ? (isPhone_() ? "usual " : "usually every ") + c.usual + " d" : null, l.sales12Disp ? (l.sales12Disp + " in 12 mo") : null, [l.city, l.state].filter(Boolean).join(", ") || null], null);
+          [tag(c.why, c.tone), todo || null, c.usual ? (isPhone_() ? "usual " : "usually every ") + c.usual + " d" : null, l.sales12Disp ? (l.sales12Disp + " in 12 mo") : null, [l.city, l.state].filter(Boolean).join(", ") || null], null);
       }),
     calls.length > callMin ? h("button", { type:"button", className:"ct-showall", onClick:function(){ setCallAll(!callAll); } },
       callAll ? "Show fewer" : "Show " + (calls.length > 60 ? "the first 60" : "all " + calls.length)) : null);
@@ -4807,15 +4820,55 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     return true;
   }, [staleDays, isWinback]);
 
+  
+  const [fus, setFus] = useState(window.__ctFu || null), [fuErr, setFuErr] = useState(""), [vcN, setVcN] = useState(0);
+  const loadFu = useCallback(() => gs("getFollowUpList").then(d => { window.__ctFu = d; setFus(d); setFuErr(""); }).catch(e => setFuErr((e && e.message) || "The follow-ups could not be loaded.")), []);
+  useEffect(() => {
+    const vc = () => setVcN(n => n + 1);
+    loadFu();
+    window.addEventListener("ct-fu", loadFu); window.addEventListener("ct-resume", loadFu); window.addEventListener("ct-vc", vc);
+    return () => { window.removeEventListener("ct-fu", loadFu); window.removeEventListener("ct-resume", loadFu); window.removeEventListener("ct-vc", vc); };
+  }, []);
+  const wasOpen = useRef(openId);
+  useEffect(() => { if (wasOpen.current && !openId) loadFu(); wasOpen.current = openId; }, [openId]);   
+  useEffect(() => { if (screen === "list" && filter === "due" && window.__ctVC && !window.__ctVC.data) gs("visitsInit").then(d => { if (!window.__ctVC.data) { window.__ctVC.data = d; setVcN(n => n + 1); } }).catch(() => {}); }, [screen, filter]);
+  const fuItems = useMemo(() => fuBuild_({ fus, visits: window.__ctVC && window.__ctVC.data, all, isMyRep, me: myFirstName, showAll: showAllReps, leadsOnly, q }), [fus, vcN, all, isMyRep, myFirstName, showAllReps, leadsOnly, q, people]);
+  const fuText = useMemo(() => { const o = {}; ((fus && fus.list) || []).slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(e => { if (!o[e.lead]) o[e.lead] = e.label || " "; }); return o; }, [fus]);
+  function fuLocal(lead, fn){   
+    const list = fn(((window.__ctFu && window.__ctFu.list) || []));
+    window.__ctFu = { list }; setFus(window.__ctFu);
+    if (lead) patchLead(lead, fuSummary_(list.filter(e => e.lead === String(lead))));
+  }
+  function fuVisit(pid, o){ const d = window.__ctVC.data; if (d) { window.__ctVC.data = { ...d, plan: d.plan.map(p => p.pid === pid ? { ...p, ...o } : p) }; setVcN(n => n + 1); } }
+  function fuDone(it, note, today){
+    const next = it.type === "recurring" ? fuNextYear_(it.date, today) : "";
+    const job = it.pid ? gs("visitsClearFollow", it.pid) : next ? gs("changeFollowUp", it.id, next, it.label) : gs("removeFollowUp", it.id, "Done");
+    return job.then(() => {
+      if (it.pid) fuVisit(it.pid, { follow: false });
+      else fuLocal(it.lead, l => next ? l.map(e => e.id === it.id ? { ...e, date: next } : e) : l.filter(e => e.id !== it.id));
+      if (!note) return;
+      return gs("addNote", it.lead, "Follow-up done" + (it.label && !it.pid ? ": " + it.label : it.pid ? " (" + it.place.toLowerCase() + ")" : ".")).then(() => say("Added to the customer's notes"), () => say("The follow-up is done, but the note was not saved."));
+    }, e => { say("Not saved. " + ((e && e.message) || "Please try again.")); throw e; });
+  }
+  function fuSave(it, date, text){
+    if (it.pid && !it.lead) return Promise.reject(new Error("This visit is not linked to a customer in the CRM."));
+    return (it.pid ? gs("visitFollowUp", it.pid, it.lead, date, text) : gs("changeFollowUp", it.id, date, text)).then(() => {
+      if (it.pid) { fuVisit(it.pid, { fu: { date, label: text } }); return loadFu().then(() => fuLocal(it.lead, l => l)); }
+      fuLocal(it.lead, l => l.map(e => e.id === it.id ? { ...e, date, label: text } : e));
+    });
+  }
+  function fuAdd(v){ return gs("addFollowUp", v.lead, v.yearly ? "recurring" : "oneoff", v.yearly ? v.date.slice(5) : v.date, v.text).then(() => loadFu()).then(() => { fuLocal(v.lead, l => l); say("Follow-up added"); }); }
+
   const tabCounts = useMemo(() => {
+    const todayIso = vIso_(new Date());
     const counts = {
       all: visibleAll.length,
       
       
       
       
-      due: visibleAll.filter(l => l.followUpTs != null).length,
-      dueNow: visibleAll.filter(l => l.due === "overdue" || l.due === "today").length,
+      due: fus ? fuItems.length : visibleAll.filter(l => l.followUpTs != null).length,
+      dueNow: fus ? fuItems.filter(x => x.date && x.date <= todayIso).length : visibleAll.filter(l => l.due === "overdue" || l.due === "today").length,
       "new": visibleAll.filter(isNewLead).length,
       noRep: noRepBase.length,
       newCustomers: visibleAll.filter(isNewCustomer).length,
@@ -4828,7 +4881,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     };
     JOURNEY_TABS.forEach(t => { counts[t.id] = journeyBase.filter(JOURNEY_PREDICATES[t.id]).length; });
     return counts;
-  }, [visibleAll, isNewLead, isNewCustomer, isWinback, isStale, journeyBase, noRepBase, gaps]);
+  }, [visibleAll, isNewLead, isNewCustomer, isWinback, isStale, journeyBase, noRepBase, gaps, fus, fuItems]);
 
   const leads = useMemo(() => {
     if (JOURNEY_PREDICATES[filter]) return journeyBase.filter(JOURNEY_PREDICATES[filter]);
@@ -5134,7 +5187,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   if (screen === "home") return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
     React.createElement(TodayHome, {
-      tabCounts, status, errMsg, myName, all, routePlan, inScope: all.filter(isMyRep), gaps, scopeKey: myName + "|" + showAllReps, noRepLeads: noRepAll, salesReps, onAssign: onRowAssign,
+      tabCounts, status, errMsg, myName, all, routePlan, inScope: all.filter(isMyRep), fuText, gaps, scopeKey: myName + "|" + showAllReps, noRepLeads: noRepAll, salesReps, onAssign: onRowAssign,
       mergeSuggestions: visibleMergeSuggestions,
       mergeTotal: visibleMergeSuggestions.length,
       onMergeReview: sug => setMergeConfirm(sug),
@@ -5224,7 +5277,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       style:{ paddingTop:12, paddingBottom:12, borderBottom:`1px solid ${C.borderLight}`,
         display:"flex", alignItems:"center", gap:12, flex:"none", flexWrap:"wrap" }
     },
-      React.createElement("h1", { className:"ct-ltitle", style:{ fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600, color:C.text } }, phoneBar_ ? "Customers" : "Customers/Leads"),
+      React.createElement("h1", { className:"ct-ltitle", style:{ fontFamily:FONT_DISPLAY, fontSize:20, fontWeight:600, color:C.text } }, phoneBar_ ? filter === "due" ? "Follow-ups" : "Customers" : "Customers/Leads"),
       React.createElement("div", {
         style:{ marginLeft:"auto", display:"flex", alignItems:"center", gap:8, fontSize:12, color:C.muted }
       },
@@ -5248,7 +5301,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
           React.createElement(X, { style:{ width:10, height:10, opacity:.7 } })
         ) : null
       ),
-      phoneBar_ ? sortBtn_ : null, phoneBar_ ? filtBtn_ : null,
+      phoneBar_ && filter !== "due" ? sortBtn_ : null, phoneBar_ ? filtBtn_ : null,
       React.createElement("button", {
         onClick: () => setAddOpen(true),
         className:"ct-addl", "aria-label":"Add lead",
@@ -5555,7 +5608,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
 
     React.createElement("div", { className:"lp-gutter", ref: listScrollRef, onScroll: onListScroll,
       style:{ flex:1, overflowY:"auto", paddingBottom:"var(--ct-sb,0px)" } },
-      otherHits ? React.createElement("div", { className:"ct-shm", style:{ display:"flex", flexWrap:"wrap", alignItems:"center", gap:10, margin:"10px 0", padding:"8px 12px", border:`1px solid ${C.border}`, borderRadius:10, background:"#fff", fontSize:13, color:C.text } },
+      otherHits && filter !== "due" ? React.createElement("div", { className:"ct-shm", style:{ display:"flex", flexWrap:"wrap", alignItems:"center", gap:10, margin:"10px 0", padding:"8px 12px", border:`1px solid ${C.border}`, borderRadius:10, background:"#fff", fontSize:13, color:C.text } },
         React.createElement("span", null, searchAll ? "Showing matches from all reps." : otherHits + (rows.length ? " more" : "") + (otherHits === 1 ? " match" : " matches") + " with other reps or without a rep."),
         React.createElement("button", { type:"button", className:"lp-hover", onClick:() => { listTop(); if (!searchAll) setFilter("all"); setSearchAll(v => !v); },
           style:{ padding:"8px 14px", minHeight:36, border:`1px solid ${C.greenDark}`, borderRadius:999, background:"#fff", color:C.greenDark, fontWeight:600, fontSize:13 } }, searchAll ? "Only mine" : "Show")) : null,
@@ -5565,6 +5618,8 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
             "Loading…")
       : status === "error" && !all.length
         ? React.createElement(LoadFailure, { msg:errMsg, onRetry:() => load() })
+      : filter === "due"
+        ? React.createElement(FollowUps, { items: hiddenCount > 0 ? fuItems.filter(x => rows.some(l => String(l.id) === x.lead)) : fuItems, loaded: !!fus, err: fuErr, q, all, onRetry: loadFu, onOpen: id => setOpenId(id), onDone: fuDone, onSave: fuSave, onAdd: fuAdd })
       : (!rows.length && !hiddenCount)
         ? React.createElement("div", { style:{ padding:40, textAlign:"center", fontSize:13, color:C.muted } },
             q ? (otherHits && !searchAll ? "No matches in your own customers." : "No matches.") : "Nothing here.")
@@ -9266,7 +9321,6 @@ const visitsUrl_ = () => { const u = new URL(ctBase_()); u.search = "?report=vis
 const vIso_ = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const vParse_ = s => { const p = String(s).split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12, 0, 0); };
 const vAdd_ = (s, n) => { const d = vParse_(s); d.setDate(d.getDate() + n); return vIso_(d); };
-const vMonday_ = s => { const d = vParse_(s); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return vIso_(d); };
 const V_DAYS_ = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const V_MON_ = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const vLabel_ = s => { const d = vParse_(s); return V_DAYS_[(d.getDay() + 6) % 7] + " " + V_MON_[d.getMonth()] + " " + d.getDate(); };
@@ -9316,13 +9370,122 @@ function VisitPick({ type, value, onChange, style }) {
     value ? React.createElement("button", { type: "button", className: "ct-clear", title: "Clear", "aria-label": "Clear", onClick: () => { if (ref.current) ref.current.value = ""; shown.current = ""; onChange(""); } }, "\u00D7") : null);
 }
 
+
+
+const FU_QUICK_ = [["Tomorrow", d => vAdd_(d, 1)], ["1 week", d => vAdd_(d, 7)], ["2 weeks", d => vAdd_(d, 14)], ["1 month", d => { const x = vParse_(d), day = x.getDate(); x.setMonth(x.getMonth() + 1); if (x.getDate() !== day) x.setDate(0); return vIso_(x); }]];
+function fuNextYear_(iso, today) { let y = Number(iso.slice(0, 4)) + 1; while (y + iso.slice(4) <= today) y++; return y + (iso.slice(4) === "-02-29" && new Date(y, 1, 29).getMonth() !== 1 ? "-02-28" : iso.slice(4)); }
+function fuDay_(iso, today) { return vLabel_(iso).slice(Math.abs(vParse_(iso) - vParse_(today)) < 8 * 86400000 ? 0 : 4) + (iso.slice(0, 4) !== today.slice(0, 4) && Math.abs(vParse_(iso) - vParse_(today)) > 120 * 86400000 ? " " + iso.slice(0, 4) : ""); }
+
+function fuSummary_(list) {
+  const b = list.slice().sort((x, y) => x.date.localeCompare(y.date))[0], d = b ? vParse_(b.date) : null, one = b && b.type !== "recurring";
+  const md = d ? V_MON_[d.getMonth()] + " " + d.getDate() : "";
+  return { followUp: one ? md + ", " + d.getFullYear() : "", followUpIso: one ? b.date : "", followUpTs: d ? d.getTime() + 12 * 3600000 : null, recurFollowUp: b && !one ? md : "", followUpCount: list.length };
+}
+
+function fuBuild_(o) {
+  const by = {}, out = [];
+  o.all.forEach(l => { by[String(l.id)] = l; });
+  const ok = l => String(l.classification).toLowerCase() !== "junk" && !(o.leadsOnly && l.isCurrentCustomer);
+  const place = l => [l.city, l.state].filter(Boolean).join(", ");
+  ((o.fus && o.fus.list) || []).forEach(e => {
+    const l = by[e.lead], own = !!o.me && String(e.name || "").trim().split(/\s+/)[0].toLowerCase() === o.me;
+    if (l ? !ok(l) || !(own || o.isMyRep(l)) : !(own || o.showAll)) return;
+    out.push({ id: e.id, lead: e.lead, type: e.type, date: e.date, label: e.label || "", cust: l ? l.name || l.company : "Customer " + e.lead, place: l ? place(l) : "", l });
+  });
+  const v = o.visits;
+  ((v && v.plan) || []).forEach(p => {
+    if (!p.follow || p.fu || !(o.showAll || String(p.rep || "").toLowerCase() === String(v.me || "").toLowerCase())) return;
+    const l = by[String(p.lead)];
+    if (l && !ok(l)) return;
+    out.push({ id: "visit:" + p.pid, pid: p.pid, lead: p.lead ? String(p.lead) : "", type: "visit", date: "", label: p.notes || "", cust: p.cust, place: "Visit " + vLabel_(p.date), l });
+  });
+  const s = (o.q || "").toLowerCase().trim();
+  return out.filter(x => !s || (x.cust + " " + x.label).toLowerCase().indexOf(s) > -1 || (x.l && ctHit_(x.l, s)))
+    .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || (a.date ? 0 : b.place.localeCompare(a.place)) || String(a.cust).localeCompare(String(b.cust)));
+}
+
+function FuFields({ text, date, today, onText, onDate }) {
+  const h = React.createElement;
+  return h("div", { className: "ct-fuf" },
+    h("label", null, h("span", null, "What to do"), h("input", { value: text, maxLength: 200, onChange: e => onText(e.target.value), placeholder: "e.g. Send the spring list" })),
+    h("div", null, h("span", null, "When"),
+      h("div", { className: "ct-fuq" }, FU_QUICK_.map(k => { const d = k[1](today); return h("button", { key: k[0], type: "button", className: date === d ? "on" : "", "aria-pressed": date === d, onClick: () => onDate(d) }, k[0]); })),
+      h(VisitPick, { type: "date", value: date, onChange: onDate, style: { padding: "9px 10px", border: "1px solid " + C.border, borderRadius: 8, fontSize: 15, background: "#fff" } })));
+}
+function FuSheet({ item, all, today, onClose, onSave }) {   
+  const h = React.createElement;
+  const [text, setText] = useState(item && item.type !== "visit" ? item.label : ""), [date, setDate] = useState(item ? item.date : "");
+  const [q, setQ] = useState(""), [cust, setCust] = useState(null), [yearly, setYearly] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const s = q.toLowerCase().trim();
+  const hits = !item && !cust && s ? all.filter(l => String(l.classification).toLowerCase() !== "junk" && ctHit_(l, s)).sort((a, b) => (String(a.name).toLowerCase().indexOf(s) ? 1 : 0) - (String(b.name).toLowerCase().indexOf(s) ? 1 : 0)).slice(0, 6) : [];
+  const save = () => {
+    if (!item && !cust) { setErr("Pick a customer."); return; }
+    if (!date) { setErr("Pick a date."); return; }
+    setBusy(true); setErr("");
+    onSave({ date, text: text.trim(), lead: item ? item.lead : String(cust.id), yearly }).then(onClose, e => { setBusy(false); setErr("Not saved. " + ((e && e.message) || "Please try again.")); });
+  };
+  const foot = h("div", { style: { display: "flex", gap: 8, justifyContent: "flex-end", padding: "10px 18px calc(10px + var(--ct-sb,0px))" } },
+    h("button", { type: "button", onClick: onClose, className: "ct-fbtn", style: { padding: "10px 16px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }, "Cancel"),
+    h("button", { type: "button", onClick: save, disabled: busy, className: "ct-fbtn main", style: { padding: "10px 22px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14, opacity: busy ? .6 : 1 } }, busy ? "Saving\u2026" : "Save"));
+  return h(VisitsModal, { title: item ? item.cust : "Add follow-up", onClose, footer: foot },
+    item && item.type === "visit" && item.label ? h("div", { className: "ct-fun" }, h("b", null, item.place), item.label) : null,
+    item ? null : cust ? h("div", { className: "ct-fuc" }, h("div", null, h("b", null, cust.name), h("span", null, [cust.city, cust.state].filter(Boolean).join(", "))), h("button", { type: "button", onClick: () => setCust(null) }, "Change"))
+      : h("div", { className: "ct-fuf" }, h("label", null, h("span", null, "Customer"), h("input", { value: q, autoFocus: !isPhone_(), autoComplete: "off", onChange: e => setQ(e.target.value), placeholder: "Company or person" })),
+        hits.map(l => h("button", { key: l.id, type: "button", className: "ct-fuh", onClick: () => { setCust(l); setErr(""); } }, h("b", null, l.name), h("span", null, [ctWho_(l, s), l.city, l.state].filter(Boolean).join(", ")))),
+        s && !hits.length ? h("div", { className: "ct-funo" }, "No customer found.") : null),
+    h(FuFields, { text, date, today, onText: setText, onDate: d => { setDate(d); setErr(""); } }),
+    item ? null : h("label", { className: "ct-fuy" }, h("input", { type: "checkbox", checked: yearly, onChange: e => setYearly(e.target.checked) }), "Repeat every year"),
+    item && item.type === "recurring" ? h("div", { className: "ct-funo" }, "This one comes back every year. A new date also counts for the next years.") : null,
+    err ? h("div", { role: "alert", style: { color: C.red, fontSize: 13.5, marginTop: 10 } }, err) : null);
+}
+function FollowUps({ items, loaded, err, q, all, onRetry, onOpen, onDone, onSave, onAdd }) {
+  const h = React.createElement, today = vIso_(new Date());
+  const [done, setDone] = useState({}), [last, setLast] = useState(null), [sheet, setSheet] = useState(null);
+  const wait = useRef(null), send = useRef(null);
+  const undone = id => setDone(d => { const n = { ...d }; delete n[id]; return n; });
+  
+  send.current = note => {
+    const w = wait.current; if (!w) return;
+    wait.current = null; clearTimeout(w.t); setLast(null);
+    onDone(w.it, !!note, today).then(() => undone(w.it.id), () => undone(w.it.id));
+  };
+  useEffect(() => { const f = () => send.current(); window.addEventListener("pagehide", f); return () => { window.removeEventListener("pagehide", f); f(); }; }, []);
+  const tick = it => {
+    if (done[it.id]) { if (wait.current && wait.current.it.id === it.id) undo(); return; }
+    send.current(); setDone(d => ({ ...d, [it.id]: 1 })); setLast(it);
+    wait.current = { it, t: setTimeout(() => send.current(), 5000) };
+  };
+  const undo = () => { const w = wait.current; if (!w) return; wait.current = null; clearTimeout(w.t); undone(w.it.id); setLast(null); };
+  const week = vAdd_(today, 7);
+  const groups = [["Overdue", x => x.date && x.date < today, "r"], ["Today", x => x.date === today, ""], ["Next 7 days", x => x.date > today && x.date <= week, ""], ["No date yet", x => !x.date, ""], ["Later", x => x.date > week, ""]]
+    .map(g => [g[0], items.filter(g[1]), g[2]]).filter(g => g[1].length);
+  const row = it => {
+    const on = !!done[it.id], unsent = /^wait:/.test(it.id), open = it.lead ? () => onOpen(it.lead) : null;
+    return h("div", { key: it.id, className: "ct-fui" + (on ? " done" : "") },
+      h("button", { type: "button", role: "checkbox", "aria-checked": on, "aria-label": "Done: " + (it.label || it.cust), disabled: unsent, className: "ct-fuo", onClick: () => tick(it) }, h("i", null, on ? h(Check, { style: { width: 15, height: 15 } }) : null)),
+      h("div", { className: "ct-fut", onClick: open, style: { cursor: open ? "pointer" : "default" } },
+        h("b", { className: it.label ? "" : "no" }, it.label || "No details"),
+        h("span", null, h("em", null, it.cust), [it.place, it.type === "recurring" ? "\u21BB every year" : ""].filter(Boolean).map(s => " \u00B7 " + s).join(""))),
+      h("button", { type: "button", className: "ct-fud" + (it.date && it.date < today ? " r" : ""), disabled: on || unsent, onClick: () => { send.current(); setSheet({ item: it }); } }, on ? "Done" : it.date ? fuDay_(it.date, today) : "Set date"));
+  };
+  return h("div", { className: "ct-fu" },
+    h("div", { className: "ct-fuhd" }, h("span", null, "Tick what is done. Tap the date to move it."), h("button", { type: "button", className: "lp-hover", onClick: () => { send.current(); setSheet({}); } }, h(Plus, { style: { width: 15, height: 15 } }), "Add follow-up")),
+    err && !loaded ? h("div", { className: "ct-funone" }, err, h("div", null, h("button", { type: "button", onClick: onRetry, className: "lp-hover", style: { marginTop: 10, padding: "8px 16px", border: "1px solid " + C.border, borderRadius: 8, background: "#fff" } }, "Try again")))
+      : !loaded ? h(Skel_, { rows: 6 })
+      : !groups.length ? h("div", { className: "ct-funone" }, q ? "No follow-ups match your search." : "No follow-ups open. Nice.")
+      : groups.map(g => h("section", { key: g[0] }, h("h2", { className: g[2] }, g[0] + " ", h("span", null, g[1].length)), h("div", { className: "ct-fuk" }, g[1].map(row)))),
+    last ? ReactDOM.createPortal(h("div", { className: "ct-fub", role: "status", style: { fontFamily: FONT } }, h("span", null, last.type === "recurring" ? "Done until next year" : "Done"),
+      last.lead ? h("button", { type: "button", onClick: () => send.current(true) }, "Add to notes") : null, h("button", { type: "button", onClick: undo }, "Undo")), document.body) : null,
+    sheet ? h(FuSheet, { item: sheet.item, all, today, onClose: () => setSheet(null), onSave: v => sheet.item ? onSave(sheet.item, v.date, v.text) : onAdd(v) }) : null);
+}
+
 window.__ctVC = window.__ctVC || { data:null, tasks:null, gen:0 }; 
 function VisitsReport() {
   const h = React.createElement;
   const [data, setData] = useState(window.__ctVC.data);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("week");
-  const [weekStart, setWeekStart] = useState(() => { const d = window.__ctVC.data; return d ? vMonday_(d.today) : ""; });
+  const [weekStart, setWeekStart] = useState(() => { const d = window.__ctVC.data; return d ? d.today : ""; });
   const [viewRep, setViewRep] = useState(() => { const d = window.__ctVC.data; return d ? (d.def || d.me) : ""; });
   const [modal, setModal] = useState(null);
   const [busy, setBusy] = useState("");
@@ -9332,12 +9495,12 @@ function VisitsReport() {
   const [tasks, setTasks] = useState(window.__ctVC.tasks);
   const [tasksErr, setTasksErr] = useState("");
 
-  useEffect(() => { if (data) window.__ctVC.data = data; }, [data]);
+  useEffect(() => { if (data) { window.__ctVC.data = data; window.dispatchEvent(new Event("ct-vc")); } }, [data]);
   useEffect(() => { if (tasks) window.__ctVC.tasks = tasks; }, [tasks]);
   function load() {
     const gen = window.__ctVC.gen;
     setErr("");
-    gs("visitsInit").then(d => { if (gen !== window.__ctVC.gen) return load(); setData(d); setViewRep(v => v || d.def || d.me); setWeekStart(w => w || vMonday_(d.today)); })
+    gs("visitsInit").then(d => { if (gen !== window.__ctVC.gen) return load(); setData(d); setViewRep(v => v || d.def || d.me); setWeekStart(w => w || d.today); })
       .catch(e => setErr((e && e.message) || "Couldn't load the visits."));
   }
   function loadTasks() {
@@ -9351,7 +9514,7 @@ function VisitsReport() {
       gs("visitsInit").then(d => {
         if (gen !== window.__ctVC.gen) return;
         setData(d); setErr("");
-        setWeekStart(w => !w || (was && w === vMonday_(was.today)) ? vMonday_(d.today) : w);
+        setWeekStart(w => !w || (was && w === was.today) ? d.today : w);
       }).catch(() => {});
     };
     window.addEventListener("ct-resume", f);
@@ -9385,12 +9548,13 @@ function VisitsReport() {
     return p.then(r => { setBusy(""); if (ok) ok(r); }).catch(e => { setBusy(""); setToast(""); setFail("Not saved. " + ((e && e.message) || "Please try again.")); });
   }
   const dayItems = d => plan.filter(p => p.date === d).sort((a, b) => a.order - b.order);
-  const days = [0, 1, 2, 3, 4, 5, 6].map(i => vAdd_(weekStart, i));
+  
+  const days = [0, 1, 2, 3, 4].map(i => vAdd_(weekStart, i));
+  const blockOf = d => vAdd_(data.today, Math.floor(Math.round((vParse_(d) - vParse_(data.today)) / 86400000) / 5) * 5);
 
   const pill = (txt, bg, fg) => h("span", { style: { fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: bg, color: fg, whiteSpace: "nowrap" } }, txt);
   const smallBtn = (txt, onClick, o) => h("button", Object.assign({ onClick, className: "lp-hover", style: { padding: "5px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 12.5, fontWeight: 500, color: C.muted, background: "#fff" } }, o || {}), txt);
   const tabBtn = (id, txt, n) => h("button", { onClick: () => setTab(id), style: { padding: "8px 12px", whiteSpace: "nowrap", fontSize: 14, fontWeight: tab === id ? 700 : 500, borderBottom: "2px solid " + (tab === id ? C.green : "transparent"), color: tab === id ? C.green : C.muted } }, txt + (n ? " (" + n + ")" : ""));
-  const followN = plan.filter(p => p.follow).length;
 
   function saveOrder(date, list, was) {   
     const put = l => setPlan(a => a.map(x => { const i = l.findIndex(p => p.pid === x.pid); return i < 0 ? x : { ...x, order: i + 1 }; }));
@@ -9480,7 +9644,7 @@ function VisitsReport() {
           !p.lead ? h("span", { style: { marginLeft: 8, fontSize: 11, color: C.amberDark }, title: "This name is not linked to a customer in the CRM." }, "not in CRM") : null,
           p.follow || p.arrive ? h("div", { style: { fontSize: 12, color: C.muted, marginTop: 2, display: "flex", gap: 10 } },
             p.arrive ? h("span", null, p.arrive + (p.leave ? "\u2013" + p.leave : "")) : null,
-            p.follow ? h("span", { style: { color: C.red, fontWeight: 600 } }, "Follow-up needed") : null) : null,
+            p.follow ? h("span", { style: p.fu ? { color: C.greenText, fontWeight: 600 } : { color: C.red, fontWeight: 600 } }, p.fu ? "Follow-up " + vLabel_(p.fu.date) + (p.fu.label ? ": " + p.fu.label : "") : "Follow-up needed, no date yet") : null) : null,
           p.notes ? h("div", { className: "ct-vnote", title: p.notes }, p.notes) : null),
         h("div", { className: "ct-vchk" }, mark(p.status === "Visited", p.status === "Missed" || past, "Visited")),
         h("div", { className: "ct-vchk" }, mark(!!p.talked, false, "Talked to the buyer")),
@@ -9496,18 +9660,16 @@ function VisitsReport() {
   const today = data.today;
   const weekView = h("div", null,
     h("div", { className: "ct-vbar" },
-      h("button", { type: "button", className: "ct-varr", title: "Previous week", "aria-label": "Previous week", onClick: () => setWeekStart(w => vAdd_(w, -7)) }, "\u2039"),
-      h("div", { className: "ct-vstrip" }, days.map((d, k) => { const n = dayItems(d).length; if (k > 4 && !n && !(mine && d === data.today)) return null;
+      h("button", { type: "button", className: "ct-varr", title: "5 days back", "aria-label": "5 days back", onClick: () => setWeekStart(w => vAdd_(w, -5)) }, "\u2039"),
+      h("div", { className: "ct-vstrip" }, days.map(d => { const n = dayItems(d).length;
         return h("button", { key: d, type: "button", className: "ct-vday" + (d === data.today ? " on" : "") + (n ? "" : " empty"), title: vLabel_(d) + ": " + n + (n === 1 ? " visit" : " visits"), onClick: () => { const el = document.getElementById("ct-day-" + d); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } },
           h("span", null, vLabel_(d).split(" ")[0]), h("b", null, Number(d.slice(8))), h("i", null, n ? n : "")); })),
-      h("button", { type: "button", className: "ct-varr", title: "Next week", "aria-label": "Next week", onClick: () => setWeekStart(w => vAdd_(w, 7)) }, "\u203A"),
+      h("button", { type: "button", className: "ct-varr", title: "Next 5 days", "aria-label": "Next 5 days", onClick: () => setWeekStart(w => vAdd_(w, 5)) }, "\u203A"),
       h("div", { className: "ct-vrange" },
-        smallBtn("This week", () => setWeekStart(vMonday_(today))),
-        h("div", { className: "ct-vweek", style: { fontFamily: FONT_DISPLAY, fontSize: 16, fontWeight: 600 } }, vLabel_(days[0]) + " \u2013 " + vLabel_(days[6])))),
+        smallBtn("Today", () => setWeekStart(today)),
+        h("div", { className: "ct-vweek", style: { fontFamily: FONT_DISPLAY, fontSize: 16, fontWeight: 600 } }, vLabel_(days[0]) + " \u2013 " + vLabel_(days[4])))),
       days.map(d => {
         const items = dayItems(d);
-        const wk = d === days[5] || d === days[6];
-        if (wk && !items.length && !(mine && d === today)) return null;
         const canSort = mine && d >= today && items.length > 1 && !items.some(p => p.off);
         const add = mine ? smallBtn("+ Add visit", () => setModal({ t: "add", date: d })) : null;
         const title = h("span", { style: { fontWeight: 700, fontSize: 14.5, color: d === today ? C.green : C.text } }, vLabel_(d) + (d === today ? "  \u00B7 Today" : ""));
@@ -9521,21 +9683,12 @@ function VisitsReport() {
           items.length && add ? h("div", { className: "ct-vaddm ct-vaddo" }, add) : null);
       }));
 
-  const followRows = plan.filter(p => p.follow).sort((a, b) => b.date.localeCompare(a.date));
-  const followView = h("div", { style: { marginTop: 14 } },
-    followRows.length ? followRows.map((p, i) => h("div", { key: p.pid, className: "ct-fitem", style: { background: "#fff", border: "1px solid " + C.border, borderRadius: 12, padding: "10px 16px", marginBottom: 8, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" } },
-      h("div", { style: { flex: "1 1 220px", minWidth: 0 } },
-        h("a", { href: p.lead ? leadDetailUrl_(p.lead) : undefined, target: "_blank", rel: "noopener", style: { fontWeight: 600, color: C.text, textDecoration: "none" } }, p.cust),
-        h("div", { style: { fontSize: 12.5, color: C.muted, marginTop: 2 } }, "Visit " + vLabel_(p.date) + (p.notes ? " — " + (p.notes.length > 160 ? p.notes.slice(0, 160) + "…" : p.notes) : ""))),
-      mine ? smallBtn("Follow-up done", () => run("fu", gs("visitsClearFollow", p.pid), () => patch(p.pid, { follow: false }))) : null))
-      : h("div", { style: { color: C.muted, fontSize: 14, padding: "20px 0" } }, "No follow-ups open. Tick “Follow-up needed” when you log a visit and it will show here."));
-
   return h("div", { style: { fontFamily: FONT, background: C.bg, minHeight: "100vh", color: C.text } },
     h("div", { className: "ct-vpage", style: { maxWidth: 900, margin: "0 auto", padding: "18px 14px 60px" } },
       h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" } },
         h("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
           h("h1", { style: { fontFamily: FONT_DISPLAY, fontSize: 24, fontWeight: 600 } }, "Visits"),
-          tab !== "week" ? null : h("button", { type: "button", className: "ct-vrm" + (weekStart === vMonday_(data.today) ? "" : " back"), title: "Back to this week", onClick: () => setWeekStart(vMonday_(data.today)) }, vLabel_(days[0]).slice(4) + " \u2013 " + (days[0].slice(5, 7) === days[6].slice(5, 7) ? Number(days[6].slice(8)) : vLabel_(days[6]).slice(4)) + (weekStart === vMonday_(data.today) ? "" : "  \u21BA"))),
+          tab !== "week" ? null : h("button", { type: "button", className: "ct-vrm" + (weekStart === data.today ? "" : " back"), title: "Back to today", onClick: () => setWeekStart(data.today) }, vLabel_(days[0]).slice(4) + " \u2013 " + (days[0].slice(5, 7) === days[4].slice(5, 7) ? Number(days[4].slice(8)) : vLabel_(days[4]).slice(4)) + (weekStart === data.today ? "" : "  \u21BA"))),
         h("div", { style: { display: "flex", gap: 8, alignItems: "center" } },
           data.reps.length > 1 && h("select", { value: viewRep, onChange: e => setViewRep(e.target.value), title: "Whose plan to show.", style: { padding: "6px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 13, background: "#fff" } },
             data.reps.map(r => h("option", { key: r, value: r }, r === data.me ? r + " (me)" : r))),
@@ -9543,21 +9696,20 @@ function VisitsReport() {
       tabErr ? h("div", { role: "alert", style: { marginTop: 10, fontSize: 13.5, color: C.red, background: "#F5E1DC", padding: "8px 12px", borderRadius: 8 } }, "The visits could not be read. " + tabErr) : null,
       !mine ? h("div", { style: { marginTop: 10, fontSize: 13, color: C.amberDark, background: C.amberPale, padding: "6px 12px", borderRadius: 8 } }, fromTab ? viewRep + "'s visits are saved in " + viewRep + "'s own route sheet. Only " + viewRep + " can change them." : "You are looking at " + viewRep + "'s plan. Only " + viewRep + " can change it.") : (fromTab ? h("div", { className: "ct-vinfo", style: { marginTop: 10, fontSize: 13, color: C.muted, background: C.chip, padding: "6px 12px", borderRadius: 8 } }, "These visits are saved in " + (viewRep === data.me ? "your" : viewRep + "'s") + " own route sheet, the same sheet the Sales Rep app uses. The visit note reaches the customer page within the hour.") : null),
       h("div", { style: { display: "flex", gap: 4, borderBottom: "1px solid " + C.border, marginTop: 12 } },
-        tabBtn("week", "My week"), tabBtn("follow", "Follow-ups", followN), tabBtn("req", "Task requests")),
+        tabBtn("week", "My visits"), tabBtn("req", "Task requests")),
       tab === "week" ? weekView : null,
-      tab === "follow" ? followView : null,
       tab === "req" ? h(TaskRequests, { tasks, tasksErr, reload: loadTasks, setToast }) : null),
     busy ? h("div", { style: { position: "fixed", right: 16, bottom: "var(--ct-fab, 16px)", background: C.green, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 13, display: "flex", gap: 8, alignItems: "center", zIndex: 970 } }, h(Loader2, { className: "lp-spin", style: { width: 14, height: 14 } }), "Saving…") : null,
     fail && !(modal && modal.t === "add") ? h("div", { className: "ct-toast ct-bad" + (modal ? " up" : ""), role: "alert" }, h("span", null, fail), h("button", { type: "button", className: "x lp-nogrow", "aria-label": "Close", onClick: () => setFail("") }, "\u2715")) : null,
     toast ? h("div", { style: { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: modal ? 90 : "var(--ct-fab, 20px)", background: C.text, color: "#fff", padding: "10px 16px", borderRadius: 8, fontSize: 13.5, maxWidth: "90vw", zIndex: 970 } }, toast) : null,
     modal && modal.t === "add" ? h(VisitAddModal, { data, rep: viewRep, busy: busy === "add", err: fail, date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => { setModal(null); setFail(""); },
-      onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); setWeekStart(vMonday_(date)); load(); }) }) : null,
+      onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); setWeekStart(blockOf(date)); load(); }) }) : null,
     modal && modal.t === "card" ? h(VisitCardModal, { key: modal.kind + modal.v.pid, v: modal.v, kind: modal.kind, onClose: () => setModal(null), setToast }) : null,
     modal && modal.t === "move" ? h(VisitsModal, { title: "Move " + modal.v.cust, onClose: () => setModal(null) },
-      h(MoveForm, { v: modal.v, onSave: d => run("mv", gs("visitsMove", modal.v.pid, d, 0), () => { setModal(null); load(); setWeekStart(vMonday_(d)); }) })) : null,
-    modal && modal.t === "log" ? h(VisitLogModal, { v: modal.v, past: modal.v.date < data.today, extra: moreActions(modal.v), busy: busy === "log", onClose: () => setModal(null),
-      onSave: o => run("log", gs("visitsSave", modal.v.pid, Object.assign({}, o, { lead: modal.v.lead || "" })), r => { patch(modal.v.pid, { status: o.status, arrive: o.arrive, leave: o.leave, talked: o.talked, follow: o.follow, hours: o.hours, notes: o.notes, missed: o.missed });
-        setModal(null); setToast(r && r.warn ? r.warn : "Saved." + (r && r.noteSaved ? " Note added to the customer." : "") + (r && r.topSent ? " Top items list emailed to you." : "")); }) }) : null);
+      h(MoveForm, { v: modal.v, onSave: d => run("mv", gs("visitsMove", modal.v.pid, d, 0), () => { setModal(null); load(); setWeekStart(blockOf(d)); }) })) : null,
+    modal && modal.t === "log" ? h(VisitLogModal, { v: modal.v, today: data.today, past: modal.v.date < data.today, extra: moreActions(modal.v), busy: busy === "log", onClose: () => setModal(null),
+      onSave: o => run("log", gs("visitsSave", modal.v.pid, Object.assign({}, o, { lead: modal.v.lead || "", fu: o.follow && o.fu.date && modal.v.lead ? o.fu : undefined })), r => { const fu = o.follow && o.fu.date && modal.v.lead && !(r && /not the follow-up/.test(r.warn || "")) ? o.fu : undefined; setTimeout(() => window.dispatchEvent(new Event("ct-fu")), 50); patch(modal.v.pid, { status: o.status, arrive: o.arrive, leave: o.leave, talked: o.talked, follow: o.follow, fu, hours: o.hours, notes: o.notes, missed: o.missed });
+        setModal(null); setToast(r && r.warn ? r.warn : "Saved." + (fu ? " Follow-up set for " + vLabel_(fu.date) + "." : "") + (r && r.noteSaved ? " Note added to the customer." : "") + (r && r.topSent ? " Top items list emailed to you." : "")); }) }) : null);
 }
 
 function MoveForm({ v, onSave }) {
@@ -9662,9 +9814,9 @@ function VisitAddModal({ data, rep, date, planOn, busy, err, onClose, onAdd }) {
         h("div", { style: { fontSize: 12, color: C.muted } }, info(c))))) : null);
 }
 
-function VisitLogModal({ v, past, extra, busy, onClose, onSave }) {
+function VisitLogModal({ v, past, today, extra, busy, onClose, onSave }) {
   const h = React.createElement;
-  const [o, setO] = useState({ status: past ? (v.status === "Visited" ? "Visited" : "Missed") : (v.status === "Planned" ? "Visited" : v.status), arrive: VisitTime_(v.arrive), leave: VisitTime_(v.leave), talked: !!v.talked, follow: !!v.follow, hours: v.hours || "", notes: v.notes || "", missed: v.missed || "" });
+  const [o, setO] = useState({ status: past ? (v.status === "Visited" ? "Visited" : "Missed") : (v.status === "Planned" ? "Visited" : v.status), arrive: VisitTime_(v.arrive), leave: VisitTime_(v.leave), talked: !!v.talked, follow: !!v.follow, fu: v.fu ? { date: v.fu.date, label: v.fu.label } : { date: "", label: "" }, hours: v.hours || "", notes: v.notes || "", missed: v.missed || "" });
   const set = (k, val) => setO(x => ({ ...x, [k]: val }));
   const lab = { fontSize: 12, fontWeight: 600, color: C.muted, textTransform: "uppercase", letterSpacing: ".4px", marginBottom: 4 };
   const inp = { width: "100%", padding: "8px 10px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 };
@@ -9679,7 +9831,10 @@ function VisitLogModal({ v, past, extra, busy, onClose, onSave }) {
       h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: lab }, "Arrive"), h(VisitPick, { type: "time", value: o.arrive, onChange: x => set("arrive", x), style: inp })),
       h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: lab }, "Leave"), h(VisitPick, { type: "time", value: o.leave, onChange: x => set("leave", x), style: inp }))),
     chk("talked", "Talked to the buyer"),
-    chk("follow", "Follow-up needed"),
+    h("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 14, padding: "6px 0", cursor: "pointer" } }, h("input", { type: "checkbox", checked: o.follow, onChange: e => { const on = e.target.checked; setO(x => ({ ...x, follow: on, fu: on && !x.fu.date && !v.follow ? { ...x.fu, date: vAdd_(today, 7) } : x.fu })); }, style: { width: 17, height: 17 } }), "Follow-up needed"),
+    !o.follow ? null : !v.lead ? h("div", { className: "ct-fuv" }, h("p", null, "This visit is not linked to a customer in the CRM, so it gets no date. It shows in the follow-up list under \u201CNo date yet\u201D."))
+      : h("div", { className: "ct-fuv" }, h(FuFields, { text: o.fu.label, date: o.fu.date, today, onText: t => setO(x => ({ ...x, fu: { ...x.fu, label: t } })), onDate: d => setO(x => ({ ...x, fu: { ...x.fu, date: d } })) }),
+        h("p", null, o.fu.date ? "Goes to your follow-up list (Home \u2192 Follow-up)." : "Without a date it shows under \u201CNo date yet\u201D in your follow-up list.")),
     h("div", { style: { margin: "8px 0" } }, h("div", { style: lab }, "Hours available (when is the buyer in)"), h("input", { value: o.hours, onChange: e => set("hours", e.target.value), style: inp, placeholder: "e.g. Tue–Fri 9–4" })),
     h("div", { style: { margin: "8px 0" } }, h("div", { style: lab }, "Missed opportunities date (optional)"), h(VisitPick, { type: "date", value: o.missed, onChange: x => set("missed", x), style: inp })),
     v.last ? h("div", { className: "ct-vlast" },
@@ -10396,6 +10551,9 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-vrow,.ct-vhead{display:grid;grid-template-columns:minmax(0,1fr) 64px 112px 270px;column-gap:8px;align-items:center}",
     ".ct-vrow{padding:12px 0;border-top:1px solid #ECEEE7}",
     ".ct-vrow.sort{cursor:grab}.ct-vrow.sort a{-webkit-user-drag:none}.ct-vrow.slide{transition:transform .16s ease}.ct-vrow.lift{position:relative;z-index:5;cursor:grabbing;background:#EEF4EC;border-radius:12px;border-top-color:transparent;margin:0 -8px;padding-left:8px;padding-right:8px;box-shadow:0 10px 26px rgba(20,40,30,.24)}html.ct-drag,html.ct-drag *{cursor:grabbing !important;user-select:none !important;-webkit-user-select:none !important}.ct-vhint{font-size:12px;color:#6B7368;padding:8px 0 0;border-top:1px solid #ECEEE7}@media (hover:none),(max-width:700px){.ct-vrow.sort,.ct-vrow.sort *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ct-vrow.sort{touch-action:pan-y}}",
+    ".ct-fu{max-width:900px;margin:0 auto;padding:12px 0 90px;font-family:inherit}.ct-fuhd{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:#5B655C}.ct-fuhd button{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:38px;padding:0 14px;border:1px solid #DDE1D6;border-radius:999px;background:#fff;color:#1C1F1B;font-size:13.5px;font-weight:600}.ct-fu h2{margin:0;padding:16px 4px 7px;font-size:13px;font-weight:700;color:#5B655C}.ct-fu h2.r{color:#B04A37}.ct-fu h2 span{font-weight:500}.ct-fuk{background:#fff;border:1px solid #DDE1D6;border-radius:14px;overflow:hidden}.ct-fui{display:flex;align-items:flex-start;gap:2px;padding:2px 12px 2px 4px;border-top:1px solid #ECEEE7}.ct-fui:first-child{border-top:0}.ct-fuo{flex:none;width:44px;min-height:46px !important;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}.ct-fuo i{display:grid;place-items:center;width:24px;height:24px;border:2px solid #8FA697;border-radius:50%;color:#fff}.ct-fuo:hover i{border-color:#2E5B44;background:#E4ECE4}.ct-fui.done .ct-fuo i{background:#2E5B44;border-color:#2E5B44}.ct-fut{flex:1;min-width:0;padding:9px 8px 9px 0}.ct-fut b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;font-weight:600;line-height:1.35;color:#1C1F1B;overflow-wrap:anywhere}.ct-fut b.no{font-weight:500;color:#6B7368}.ct-fut span{display:block;margin-top:2px;font-size:13px;color:#5B655C}.ct-fut em{font-style:normal}.ct-fut:hover em{text-decoration:underline}.ct-fui.done .ct-fut{opacity:.55}.ct-fui.done .ct-fut b{text-decoration:line-through}.ct-fud{flex:none;align-self:center;min-height:34px !important;padding:0 12px;border:1px solid #DDE1D6;border-radius:999px;background:#fff;font-size:13px;font-weight:500;color:#38423B;white-space:nowrap;cursor:pointer}.ct-fud:hover{background:#E4ECE4}.ct-fud.r{color:#B04A37;border-color:#E8B9AC;background:#FBF1EE;font-weight:600}.ct-funone{padding:36px 12px;text-align:center;font-size:14px;color:#5B655C}",
+    ".ct-fub{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:960;display:flex;align-items:center;gap:4px;min-width:320px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:5px 8px 5px 16px;border-radius:12px;background:#1C2A21;color:#fff;font-size:14px;box-shadow:0 10px 26px rgba(20,40,30,.28)}.ct-fub span{flex:1}.ct-fub button{font-family:inherit;min-height:40px;padding:0 10px;border:0;background:none;color:#BFE3C8;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}@media (max-width:760px){.ct-fub{left:12px;right:12px;transform:none;min-width:0;bottom:calc(76px + var(--ct-sb,0px))}}",
+    ".ct-fuf label,.ct-fuf>div{display:block;margin:0 0 12px}.ct-fuf label>span,.ct-fuf>div>span{display:block;margin-bottom:5px;font-size:13px;font-weight:600;color:#5B655C}.ct-fuf label input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #DDE1D6;border-radius:8px;background:#fff;font-size:15px}.ct-fuq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.ct-fuq button{min-height:38px;padding:0 13px;border:1px solid #DDE1D6;border-radius:999px;background:#fff;font-size:13.5px;font-weight:500;color:#1C1F1B;cursor:pointer}.ct-fuq button.on{background:#1F3D2E;border-color:#1F3D2E;color:#fff;font-weight:600}.ct-fuv{margin:2px 0 10px;padding:12px 12px 2px;border-radius:12px;background:#F1F4EE}.ct-fuv p{margin:0 0 10px;font-size:13px;color:#5B655C}.ct-fuh{display:block;width:100%;padding:9px 4px;border:0;border-top:1px solid #ECEEE7;background:none;text-align:left;cursor:pointer}.ct-fuh b,.ct-fuc b{display:block;font-size:14.5px;font-weight:600}.ct-fuh span,.ct-fuc span{font-size:12.5px;color:#5B655C}.ct-fuc{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding:10px 12px;border-radius:10px;background:#F1F4EE}.ct-fuc button{border:0;background:none;padding:8px;color:#2E5B44;font-size:13.5px;font-weight:600;cursor:pointer}.ct-fuy{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;cursor:pointer}.ct-fuy input{width:17px;height:17px}.ct-funo{font-size:13px;color:#5B655C;padding:4px 0}.ct-fun{margin-bottom:14px;padding:10px 12px;border-radius:10px;background:#F1F4EE;font-size:13.5px;line-height:1.4;white-space:pre-wrap}.ct-fun b{display:block;margin-bottom:3px;font-size:12.5px;color:#5B655C}.ct-slimt small{display:block;font-size:12.5px;font-weight:400;color:#5B655C;overflow:hidden;text-overflow:ellipsis}",
     ".ct-vhead{padding-bottom:10px}",
     ".ct-vhead .ct-vchk{font-size:12px;font-weight:600;color:#6B7368}",
     ".ct-vempty{display:flex;justify-content:space-between;align-items:center;gap:8px}",
