@@ -322,7 +322,7 @@
 (function(){
   if (!window.__CTCRM_HOSTED__ || !window.indexedDB || !window.Promise) return;
   var QF = { addNote:1, visitsAdd:1, visitsSave:1, visitsMove:1, visitsRemove:1, visitsClearFollow:1, addFollowUp:1, removeFollowUp:1, setClassification:1 };
-  var RF = { getAccount:1, getMyMessages:1, getUsualGaps:1, getAddableOrders:1, getLead:1, getLeadCurrentOrders:1, getLeadXmasOrders:1, getLeadOrderFrequency:1, getPaperInvoice:1, visitsInit:1, visitsCard:1, tasksInit:1, getSalesByMonth:1, getAnnualProjection:1, getSalesMap:1, getBootstrapAndLeads:1 };
+  var RF = { getAccount:1, getMyMessages:1, getUsualGaps:1, getContactIndex:1, getAddableOrders:1, getLead:1, getLeadCurrentOrders:1, getLeadXmasOrders:1, getLeadOrderFrequency:1, getPaperInvoice:1, visitsInit:1, visitsCard:1, tasksInit:1, getSalesByMonth:1, getAnnualProjection:1, getSalesMap:1, getBootstrapAndLeads:1 };
   var DAY = 86400000, KEEP = 30 * DAY, FRESH = 20 * 3600000, SKEY = "ctCrmSession";
   var NO_NET = "No connection. Check your internet and try again.";
   var P = window.__CTCRM_PARAMS__ || {};
@@ -1673,10 +1673,18 @@ function TabBar(){
     })));
 }
 function TopBar(props){ return React.createElement(React.Fragment, null, React.createElement(TopBarHead, props), React.createElement(TabBar, null)); }
+
+function ViewingLine(){
+  const [a, setA] = useState(window.__ctAcct || null);
+  useEffect(() => { if (!window.__ctAcct) gs("getAccount").then(x => { window.__ctAcct = x; setA(x); }).catch(() => {}); }, []);
+  if (!a || !a.admin || !a.viewing || a.viewing === a.name) return null;
+  return React.createElement("span", { className:"ct-viewing", title:"Viewing " + a.viewing + "'s screen", style:{ position:"absolute", left:0, top:"calc(50% + 11px)", whiteSpace:"nowrap",
+    fontFamily:FONT, fontSize:10, lineHeight:"12px", fontWeight:500, letterSpacing:0, color:"#F0D9A0" } }, "Viewing " + a.viewing.split(" ")[0] + "'s screen");
+}
 function TopBarHead({ myName, showAllReps, onToggleAllReps, onHome }){
   const initials = (myName || "?").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
   const brandStyle = { fontFamily:FONT_DISPLAY, fontWeight:600, fontSize:19, letterSpacing:.2,
-    color:"#fff", background:"none", border:"none", padding:0, textAlign:"left" };
+    color:"#fff", background:"none", border:"none", padding:0, textAlign:"left", position:"relative" };
   return React.createElement("div", {
     className:"lp-topbar", style:{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10,
       padding:"12px 22px", paddingTop:"calc(12px + env(safe-area-inset-top))",
@@ -1688,8 +1696,8 @@ function TopBarHead({ myName, showAllReps, onToggleAllReps, onHome }){
       ? React.createElement("button", {
           onClick: onHome, title:"Back to the home screen.", className:"lp-brand",
           style:{ ...brandStyle, cursor:"pointer" }
-        }, React.createElement("span", { className:"lp-brandfull" }, "Cascade Tropicals CRM"), React.createElement("span", { className:"lp-brandshort" }, "CT CRM"))
-      : React.createElement("div", { style: brandStyle }, React.createElement("span", { className:"lp-brandfull" }, "Cascade Tropicals CRM"), React.createElement("span", { className:"lp-brandshort" }, "CT CRM")),
+        }, React.createElement("span", { className:"lp-brandfull" }, "Cascade Tropicals CRM"), React.createElement("span", { className:"lp-brandshort" }, "CT CRM"), React.createElement(ViewingLine))
+      : React.createElement("div", { style: brandStyle }, React.createElement("span", { className:"lp-brandfull" }, "Cascade Tropicals CRM"), React.createElement("span", { className:"lp-brandshort" }, "CT CRM"), React.createElement(ViewingLine)),
     React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:10, marginLeft:"auto" } },
       React.createElement("button", {
         onClick: () => { if (window.crmPointFeedback) window.crmPointFeedback(); else if (window.crmOpenFeedback) window.crmOpenFeedback(); },
@@ -2084,16 +2092,34 @@ const HOME_PRIMARY = [
 
 
 
+
+function ctPerson_(l, needle){
+  const list = (window.__ctPeople || {})[l.id];
+  if (!list || needle.length < 3) return "";
+  const words = needle.split(/\s+/), full = needle.indexOf("@") > -1;
+  for (let i = 0; i < list.length; i++) {
+    const name = list[i][0] || l.contact || "", mail = list[i][1] || "";
+    const hay = (name + " " + (full ? mail : mail.split("@")[0])).toLowerCase();
+    if (words.every(w => hay.indexOf(w) > -1)) return name || mail;
+  }
+  return "";
+}
+function ctHit_(l, needle){ return (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(needle) > -1 || !!ctPerson_(l, needle); }
+
+function ctWho_(l, needle){
+  if (!needle || (l.company + " " + l.id).toLowerCase().indexOf(needle) > -1) return "";
+  return String(l.contact || "").toLowerCase().indexOf(needle) > -1 ? l.contact : ctPerson_(l, needle);
+}
 function HomeSearchResults({ term, all, every, onOpenLead, onSearchGo }){
   const [wide, setWide] = useState(false);   
   const most = window.matchMedia("(max-width:760px)").matches ? 40 : 8;
   const needle = term.trim().toLowerCase();
   if (!needle) return null;
-  const hit = l => String(l.classification).toLowerCase() !== "junk" && (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(needle) > -1;
+  const hit = l => String(l.classification).toLowerCase() !== "junk" && ctHit_(l, needle);
   const own = (all || []).filter(hit), total = (every || all || []).filter(hit), others = total.length - own.length;
   const matches = (wide ? total : own).slice()
     .sort((a, b) => {
-      const sw = x => (String(x.name || "").toLowerCase().indexOf(needle) === 0) ? 0 : 1;
+      const sw = x => (String(x.name || "").toLowerCase().indexOf(needle) === 0) ? 0 : ctWho_(x, needle) ? 2 : 1;
       return sw(a) - sw(b) || String(a.name || "").localeCompare(String(b.name || ""));
     });
   const shown = matches.slice(0, most);
@@ -2106,7 +2132,7 @@ function HomeSearchResults({ term, all, every, onOpenLead, onSearchGo }){
       ? React.createElement("div", { style:{ padding:"14px 16px", fontSize:13, color:C.muted } },
           others > 0 ? "No matches in your own customers." : `No matches for "${term.trim()}".`)
       : shown.map((l, i) => {
-          const place = [[l.city, l.state].filter(Boolean).join(", "), wide ? (l.salesRep || "No rep") : ""].filter(Boolean).join(" \u00b7 ");
+          const place = [ctWho_(l, needle), [l.city, l.state].filter(Boolean).join(", "), wide ? (l.salesRep || "No rep") : ""].filter(Boolean).join(" \u00b7 ");
           return React.createElement("div", {
             key:l.id, onClick:() => onOpenLead(l.id),
             className:"lp-hover",
@@ -3030,9 +3056,8 @@ function TodayHome(p){
   return h("div", { className:"lp-gutter ct-hscroll", style:{ flex:1, overflowY:"auto", paddingTop:28, paddingBottom:40, WebkitOverflowScrolling:"touch" } },
     h("div", { className:"ct-hin", style:{ maxWidth:1040, margin:"0 auto" } },
       h("div", { style:{ display:"flex", justifyContent:"space-between", alignItems: small ? "center" : "baseline", gap:12 } },
-        h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0, minWidth:0 } }, myName ? (timeGreeting_() + ", " + (acct && acct.admin ? acct.name : first)) : "Cascade Tropicals CRM"),
+        h("h1", { style:{ fontFamily:FONT_DISPLAY, fontSize:28, fontWeight:600, color:C.text, margin:0, minWidth:0 } }, myName ? (timeGreeting_() + ", " + (acct && acct.admin && acct.viewing === acct.name ? acct.name : acct && acct.admin && acct.viewing ? acct.viewing.split(" ")[0] : first)) : "Cascade Tropicals CRM"),
         h("div", { className:"ct-hdate", style:{ flex:"none", textAlign:"right", whiteSpace:"nowrap", fontSize: small ? 12.5 : 14, lineHeight:1.3, color:C.muted } }, dateLine)),
-      acct && acct.admin && acct.viewing !== acct.name ? h("div", { style:{ display:"inline-block", marginTop:6, fontSize:13, fontWeight:700, padding:"4px 12px", borderRadius:999, background:"#F7ECD3", color:"#7A5A16" } }, "Viewing " + acct.viewing + "'s screen") : null,
       msgCards,
       p.status === "error" ? h("div", { role:"alert", style:{ margin:"10px 0", padding:"10px 14px", borderRadius:10, fontSize:13.5, background:"#F5E1DC", color:"#B04A37", border:"1px solid #E8B9AC" } }, "The customers could not be loaded. ", p.errMsg, " Tap Refresh data at the bottom to try again.") : null,
       h("div", { style:{ height:14 } }),
@@ -3042,12 +3067,12 @@ function TodayHome(p){
         h(Search, { style:{ width:18, height:18, color:C.muted, flex:"none" } }),
         h("input", { "data-ctsearch":"1", enterKeyHint:"search", autoCorrect:"off", autoCapitalize:"none", spellCheck:false, value:term, onChange:function(e){ setTerm(e.target.value); },
           onKeyDown:function(e){ if (e.key === "Enter" && term.trim() && !(window.__ctSearch && window.__ctSearch.on())) p.onSearchGo(term); },
-          placeholder: window.matchMedia("(max-width:700px)").matches ? "Search customers" : "Search company, contact or ID", autoComplete:"off",
+          placeholder: window.matchMedia("(max-width:700px)").matches ? "Search customers" : "Search company, person, email or ID", autoComplete:"off",
           style:{ flex:1, padding:"13px 0", fontSize:16, outline:"none", border:"none", minWidth:0 } }),
         term ? h("button", { type:"button", className:"lp-nogrow", "aria-label":"Clear search", onMouseDown:function(e){ e.preventDefault(); }, onClick:function(){ setTerm(""); }, style:{ display:"flex", padding:8, margin:-8, flex:"none" } }, h(X, { style:{ width:16, height:16, color:C.muted } })) : null),
       btn("Add lead", p.onAddLead, true, Plus),
       h(SearchCancel, { onClear:function(){ setTerm(""); } })),
-      term.trim() ? null : h("div", { className:"ct-shint" }, "Type a company, contact or ID."),
+      term.trim() ? null : h("div", { className:"ct-shint" }, "Type a company, a person, an email or an ID."),
       term.trim() ? h("div", { className:"ct-hres", style:{ margin:"-4px 0 16px" } }, p.status !== "ok" && !all.length ? h("div", { style:{ fontSize:13.5, color:C.muted, padding:"6px 2px" } }, "Loading customers\u2026") : h(HomeSearchResults, { term:term, all:p.inScope || all, every:all, onOpenLead:openLead, onSearchGo:p.onSearchGo })) : null,
       views,
       note ? h("div", { role:"status", style:{ marginBottom:14, padding:"10px 14px", borderRadius:10, background:"#E4ECE4", color:"#2E5B44", fontSize:14, fontWeight:600 } }, note) : null,
@@ -4243,6 +4268,8 @@ function LeadActions(){
   const [all, setAll]         = useState([]);
   
   const [gaps, setGaps] = useState(window.__ctGaps || null);
+  const [people, setPeople] = useState(window.__ctPeople || null);   
+  useEffect(() => { const t = setTimeout(() => { gs("getContactIndex").then(d => { window.__ctPeople = d || {}; setPeople(window.__ctPeople); }).catch(() => {}); }, 2500); return () => clearTimeout(t); }, []);
   useEffect(() => { gs("getUsualGaps").then(g => { window.__ctGaps = g || {}; setGaps(window.__ctGaps); }).catch(() => {}); }, []);
   const [rep, setRep]         = useState("");
   const [classes, setClasses] = useState(["Hot","Warm","Cold"]);
@@ -4675,10 +4702,10 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       if (String(l.classification).toLowerCase() === "junk") return false;
       if (leadsOnly && l.isCurrentCustomer) return false;
       if (!isMyRep(l) && !(search && searchAll)) return false;
-      if (search && (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(search) === -1) return false;
+      if (search && !ctHit_(l, search)) return false;
       return true;
     });
-  }, [all, leadsOnly, q, isMyRep, searchAll]);
+  }, [all, leadsOnly, q, isMyRep, searchAll, people]);
   
   
   
@@ -4696,15 +4723,15 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   }, [all, newDays]);
   const noRepBase = useMemo(() => {
     const search = q.toLowerCase().trim();
-    return search ? noRepAll.filter(l => (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(search) > -1) : noRepAll;
-  }, [noRepAll, q]);
+    return search ? noRepAll.filter(l => ctHit_(l, search)) : noRepAll;
+  }, [noRepAll, q, people]);
 
   const otherHits = useMemo(() => {
     const s = q.toLowerCase().trim();
     if (!s || showAllReps) return 0;
     return all.filter(l => String(l.classification).toLowerCase() !== "junk" && !(leadsOnly && l.isCurrentCustomer) && !isMyRep(l)
-      && (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(s) > -1).length;
-  }, [all, leadsOnly, q, isMyRep, showAllReps]);
+      && ctHit_(l, s)).length;
+  }, [all, leadsOnly, q, isMyRep, showAllReps, people]);
   useEffect(() => { if (!q.trim()) setSearchAll(false); }, [q]);
 
   const journeyBase = useMemo(() => {
@@ -4712,10 +4739,10 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     return all.filter(l => {
       if (String(l.classification).toLowerCase() === "junk") return false;
       if (!isMyRep(l) && !(search && searchAll)) return false;
-      if (search && (l.company + " " + l.contact + " " + l.id).toLowerCase().indexOf(search) === -1) return false;
+      if (search && !ctHit_(l, search)) return false;
       return true;
     });
-  }, [all, q, isMyRep, searchAll]);
+  }, [all, q, isMyRep, searchAll, people]);
 
   const isNewLead = useCallback((l) => {
     if (l.addedTs == null) return l.noteCount === 0 && !l.classification;
@@ -5689,6 +5716,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
           React.createElement("tbody", null, rows.length ? [
             rows.slice(0, rowLimit).map(l =>
               React.createElement(LeadRow, {
+                who: q ? ctWho_(l, q.toLowerCase().trim()) : "",
                 key:l.id, l, classes, staleDays, newDays, gv: gaps ? 1 : 0,
                 onOpenId:setOpenId,
                 onClass:onRowClass, assignReps: filter === "noRep" ? salesReps : null, onAssign:onRowAssign,
@@ -5818,7 +5846,7 @@ function HelpModal({ onClose, statusHelp, links, custMonths, newDays }){
         Block("Home screen", [
           ["Tiles",        "Opens first. Tap one to jump straight into the list, already filtered — ordered by urgency, Hot and Follow-up first."],
           ["No rep",   "Leads not in the ERP, added in the last 30 days, with no Sales Rep. Everyone sees this list, also with \"My leads only\" on, so new website enquiries are not missed. Use \"Assign to…\" on a row to give the lead to a rep; it then moves to that rep's own lists."],
-          ["Quick search", "Matches company, contact name, or record ID across every account, customers included. Tap a result to open it directly, or press Enter to see every match in the list."],
+          ["Quick search", "Matches company, any contact (name or email), or record ID across every account, customers included. Tap a result to open it directly, or press Enter to see every match in the list."],
           ["Red dot",      "On the Follow-up tile (and tab) when something is actually overdue or due today."],
           ["Add-on orders", "Every order the ERP still has open for add-ons (Draft, Web, Reserved or Confirmed; orders already picked and reviewed (Invoice) or Shipping are left out), one line per customer per week, soonest first. Tap a line to open its detail view."]
         ]),
@@ -6160,13 +6188,13 @@ function CtMore(p){
       e("button", { type:"button", onClick:function(ev){ shut(ev); p.onHelp(); } }, "How this works")));
 }
 const LeadRow = React.memo(LeadRowInner);
-function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, staleDays, newDays, assignReps, onAssign }){
+function LeadRowInner({ l, onOpenId, classes, onClass, onVisitedLead, onHint, staleDays, newDays, assignReps, onAssign, who }){
   const hintTimer = useRef(null);
   useEffect(() => () => clearTimeout(hintTimer.current), []);
   const rk   = reasonKey(l.reason);
   const rs   = REASON[rk] || REASON.working;
   const over = l.due === "overdue";
-  const place = [l.city, l.state].filter(Boolean).join(", ");
+  const place = [who, [l.city, l.state].filter(Boolean).join(", ")].filter(Boolean).join(" \u00b7 ");
   const due   = over || l.due === "today";
   
   
