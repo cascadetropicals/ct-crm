@@ -326,7 +326,7 @@
   var DAY = 86400000, KEEP = 30 * DAY, FRESH = 20 * 3600000, SKEY = "ctCrmSession";
   var NO_NET = "No connection. Check your internet and try again.";
   var P = window.__CTCRM_PARAMS__ || {};
-  var down = navigator.onLine === false, slow = false, net = null, q = [], map = {}, listTs = 0, waiters = {}, flushing = false, again = false, fromCache = {}, retryT = null, lastUser = "";
+  var down = navigator.onLine === false, downAt = Date.now(), woke = Date.now(), slow = false, net = null, q = [], map = {}, listTs = 0, waiters = {}, flushing = false, again = false, fromCache = {}, retryT = null, lastUser = "";
 
   function raw(){ try { return JSON.parse(localStorage.getItem(SKEY) || "null"); } catch (e) { return null; } }
   if (!P.user && down) { var r0 = raw(); if (r0 && r0.email && r0.exp > Date.now() - 7 * DAY) P.user = String(r0.email).toLowerCase(); }
@@ -443,7 +443,32 @@
     return Promise.resolve(true);
   }
 
-  function setDown(v){ if (down === v) return; down = v; if (v) { fire(); probeSoon(1500); } else { slow = false; fire(); flush().then(function(){ fire("ct-online"); }); } }
+  
+  
+  var NO_SRV = "The CRM server did not answer. Please try again in a moment.", chk = null;
+  function pause(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function early(){ return Date.now() - woke < 5000; }
+  function check(){
+    if (navigator.onLine === false && !early()) return Promise.resolve(false);
+    if (chk) return chk;
+    var c = tmo(fetch("apple-touch-icon.png?ctprobe=" + Date.now(), { method: "HEAD", cache: "no-store" }), 3000).then(function(r){ return !!(r && r.ok); }, function(){ return false; });
+    chk = c; c.then(function(){ if (chk === c) chk = null; });
+    return c;
+  }
+  function really(n){ return check().then(function(ok){ if (ok || (navigator.onLine === false && !early()) || (n && !early())) return ok; return pause(1000).then(function(){ return really(1); }); }); }   
+  function suspect(){ really().then(function(ok){ if (!ok) setDown(true); }); }
+  function netRead(fn, args, n){
+    return net(fn).apply(null, args).catch(function(e){
+      if (!isNet(e)) throw e;
+      return really().then(function(ok){
+        if (!ok) throw e;
+        if (n >= 2) throw new Error(NO_SRV);
+        return pause(n ? 2500 : 500).then(function(){ return netRead(fn, args, n + 1); });
+      });
+    });
+  }
+
+  function setDown(v){ if (down === v) return; down = v; if (v) { downAt = Date.now(); setTimeout(fire, 2050); fire(); probeSoon(1500); } else { slow = false; fire(); flush().then(function(){ fire("ct-online"); }); } }
   var probeT = null, fastTill = 0, flying = 0;
   function probeSoon(ms){ clearTimeout(probeT); probeT = setTimeout(probe, ms); }
   function wake(){ fastTill = Date.now() + 60000; probeSoon(50); }
@@ -456,7 +481,7 @@
   }
   window.addEventListener("online", wake);
   window.addEventListener("offline", function(){ setDown(true); });
-  document.addEventListener("visibilitychange", function(){ if (!document.hidden) { if (down) wake(); else flush(); } });
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) { woke = Date.now(); if (down) wake(); else flush(); } });
 
   function noData(fn){ return new Error(fn === "getLead" ? "No connection. This customer is not stored on this phone yet." : NO_NET); }
   var late = {}, SWR = { getLead: 2500, visitsInit: 6000, visitsCard: 5000, getLeadCurrentOrders: 5000, getLeadXmasOrders: 5000, getLeadOrderFrequency: 5000, getPaperInvoice: 5000 };
@@ -466,12 +491,14 @@
     function useCache(fail){ return cached(fn, args).then(function(r){ return r || (fail && fn === "getLead" ? basicLead(args[0]) : null); }).then(function(r){ if (!r) throw fail; fromCache[id] = r.t; return over(fn, args, clone(r.v)); }); }
     var l = late[id];
     if (l && Date.now() - l.t < 30000) { delete late[id]; delete fromCache[id]; return Promise.resolve(over(fn, args, clone(l.v))); }
-    if (down) return ready.then(function(){ return useCache(noData(fn)); });
+    if (down) return ready.then(function(){ return useCache(noData(fn)); }).catch(function(e){
+      return really().then(function(ok){ if (!ok) throw e; setDown(false); return read(fn, args); });
+    });
     return ready.then(function(){ return new Promise(function(res, rej){
       var given = false;
       var t = fn === "getBootstrapAndLeads" ? null : setTimeout(function(){ useCache(0).then(function(v){ given = true; res(v); }, function(){}); }, SWR[fn] || 12000);
       var t2 = setTimeout(function(){ if (given && !slow) { slow = true; fire(); } }, 15000);
-      net(fn).apply(null, args).then(function(v){
+      netRead(fn, args, 0).then(function(v){
         clearTimeout(t); clearTimeout(t2); delete fromCache[id];
         if (slow) { slow = false; fire(); }
         if (fn === "getLead") delete basic[args[0]];
@@ -480,6 +507,7 @@
         res(over(fn, args, v));
       }, function(e){
         clearTimeout(t); clearTimeout(t2);
+        if (e && e.message === NO_SRV) { if (!given) useCache(e).then(res, rej); return; }
         if (!isNet(e)) return given ? null : rej(e);
         setDown(true); if (!given) useCache(noData(fn)).then(res, rej);
       });
@@ -570,7 +598,7 @@
         }, function(e){
           x.busy = false;
           var m = String((e && e.message) || e);
-          if (isNet(e)) { x.n = (x.n || 0) + 1; if (x.n >= 12) { fail(x, "The server did not answer. Please send it again."); return step(); } put("queue", x.id, plain(x)).catch(function(){}); setDown(true); Object.keys(waiters).forEach(function(k){ waiters[k].give(); }); return; }
+          if (isNet(e)) { x.n = (x.n || 0) + 1; if (x.n >= 12) { fail(x, "The server did not answer. Please send it again."); return step(); } put("queue", x.id, plain(x)).catch(function(){}); suspect(); later(5000); Object.keys(waiters).forEach(function(k){ waiters[k].give(); }); return; }
           if (isBusy(e) && (x.n = (x.n || 0) + 1) < 40) { put("queue", x.id, plain(x)).catch(function(){}); if (waiters[x.id]) waiters[x.id].give(); later(8000); return; }
           if (/OTHER_USER/.test(m)) { if (waiters[x.id]) waiters[x.id].give(); skip[x.id] = 1; return step(); }
           if (/OP_UNSURE/.test(m)) x.unsure = 1, m = "Not sure if this was saved. Please check first, then send it again or delete it.";
@@ -606,7 +634,7 @@
     if (RF[fn]) return read(fn, args);
     if (fn === "setViewAs" && mine().length) return Promise.reject(new Error(mine().length + (mine().length === 1 ? " change is" : " changes are") + " not sent yet. Wait until everything is sent, then switch."));
     if (down) return Promise.reject(new Error(NO_NET));
-    return net(fn).apply(null, args).then(function(v){ if (fn === "getLeadsWarm") keepWarm(v).catch(function(){}); if (fn === "setViewAs") return wipeReads().then(function(){ return v; }); return v; }, function(e){ if (isNet(e)) setDown(true); throw e; });
+    return net(fn).apply(null, args).then(function(v){ if (fn === "getLeadsWarm") keepWarm(v).catch(function(){}); if (fn === "setViewAs") return wipeReads().then(function(){ return v; }); return v; }, function(e){ if (!isNet(e)) throw e; return really().then(function(ok){ if (ok) throw new Error(NO_SRV); setDown(true); throw e; }); });
   }
   function keepWarm(v, full){
     var u = user(), now = Date.now(), all = [];
@@ -654,9 +682,9 @@
               var left = b.filter(function(x){ return !v[x.id] && !x.miss; }); left.forEach(function(x){ x.miss = 1; });
               todo = todo.slice(b.length).concat(left); fire(); return hold(400);
             });
-          }, function(e){ bad++; if (isNet(e)) setDown(true); else return hold(4000); }).then(leads);
+          }, function(e){ bad++; if (isNet(e)) suspect(); return hold(4000); }).then(leads);
         };
-        var cards = function(){ var p = vs.shift(); if (!p || !ok()) return; var a = [p.lead || "", p.cust, p.rep]; return cached("visitsCard", a).then(function(c){ if (c && Date.now() - c.t < FRESH) return; return net("visitsCard").apply(null, a).then(function(v){ save("visitsCard", a, v); return hold(500); }, function(e){ if (isNet(e)) setDown(true); }); }).then(cards); };
+        var cards = function(){ var p = vs.shift(); if (!p || !ok()) return; var a = [p.lead || "", p.cust, p.rep]; return cached("visitsCard", a).then(function(c){ if (c && Date.now() - c.t < FRESH) return; return net("visitsCard").apply(null, a).then(function(v){ save("visitsCard", a, v); return hold(500); }, function(e){ if (isNet(e)) suspect(); return hold(2000); }); }).then(cards); };
         var extra = function(){ return ["getSalesByMonth", "getAnnualProjection", "getSalesMap", "tasksInit"].reduce(function(p, f){ return p.then(function(){ if (!ok()) return; return cached(f, []).then(function(c){ if (c && Date.now() - c.t < FRESH) return; return net(f)().then(function(v){ save(f, [], v); }, function(){}); }); }); }, Promise.resolve()); };
         return Promise.resolve().then(leads).then(cards).then(extra);
       });
@@ -673,7 +701,7 @@
   });
   setTimeout(function(){ if (net && !down) flush(); }, 4000);
   setInterval(function(){ var m = document.getElementById("ctcrmSigninMsg"); if (m && /no longer allowed/.test(m.textContent)) wipeReads(); if (!down && net && !flushing && mine().some(function(x){ return x.st === "wait" && !x.busy; })) flush(); }, 15000);
-  if (down) probeSoon(3000);
+  if (down) { probeSoon(1000); setTimeout(fire, 2050); }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 
   var realOut = window.ctcrmSignOut;
@@ -685,7 +713,7 @@
   window.__ctOff = {
     call: call, preload: preload, wipe: wipeReads,
     wasCached: function(id){ return ("getLead|" + JSON.stringify([String(id)])) in fromCache; },
-    state: function(){ var m = mine().filter(function(x){ return !waiters[x.id]; }); return { down: down, slow: slow, ts: listTs, wait: m.filter(function(x){ return x.st !== "fail"; }).length, fail: m.filter(function(x){ return x.st === "fail"; }).length, pre: { done: pre.done, of: pre.of } }; },
+    state: function(){ var m = mine().filter(function(x){ return !waiters[x.id]; }); return { down: down && Date.now() - downAt >= 2000, slow: slow, ts: listTs, wait: m.filter(function(x){ return x.st !== "fail"; }).length, fail: m.filter(function(x){ return x.st === "fail"; }).length, pre: { done: pre.done, of: pre.of } }; },
     items: function(){ return mine().map(function(x){ return { id: x.id, label: label(x), at: x.at, st: x.st, msg: x.msg || "", text: x.fn === "addNote" ? x.args[1] : x.fn === "visitsSave" ? (x.args[1] || {}).notes || "" : x.fn === "visitsAdd" ? x.args[0] : "" }; }); },
     retry: function(id){
       var x = q.filter(function(y){ return y.id === id; })[0]; if (!x) return;
@@ -2441,7 +2469,7 @@ function AddOrdersScreen({ groups, err, showAllReps, onBack, onOpenLead }){
 
 
 
-function MergeConfirmModal({ sug, busy, onMerge, onDismiss, onClose }){
+function MergeConfirmModal({ sug, busy, onMerge, onSwap, onDismiss, onClose }){
   useEffect(() => {
     const esc = e => { if (e.key === "Escape" && !busy) onClose(); };
     window.addEventListener("keydown", esc);
@@ -2508,7 +2536,7 @@ function MergeConfirmModal({ sug, busy, onMerge, onDismiss, onClose }){
     React.createElement("div", { style:{ fontSize:10, fontWeight:700, color:C.muted, textTransform:"uppercase",
       letterSpacing:".4px", marginBottom:4 } }, label),
     React.createElement("div", { style:{ fontSize:14, fontWeight:600, color:C.text, marginBottom:2,
-      overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" } },
+      overflow:"hidden", textOverflow:"ellipsis", whiteSpace: sug.bothLeads ? "normal" : "nowrap" } },
       nameWithHighlight(company, matched.namePrefix)),
     contact ? React.createElement("div", { style:{ fontSize:12, color:C.muted, marginBottom:1 } }, contact) : null,
     phone ? React.createElement("div", { style:{ fontSize:12, color:C.muted, marginBottom:1 } },
@@ -2541,7 +2569,7 @@ function MergeConfirmModal({ sug, busy, onMerge, onDismiss, onClose }){
           display:"flex", alignItems:"center", justifyContent:"space-between" }
       },
         React.createElement("h2", { style:{ fontFamily:FONT_DISPLAY, fontSize:19, fontWeight:600, flex:1, minWidth:0,
-          marginRight:12, lineHeight:1.3 } }, "Possible merge — only click Merge if you're confident"),
+          marginRight:12, lineHeight:1.3 } }, sug.bothLeads ? "Merge two leads" : "Possible merge — only click Merge if you're confident"),
         React.createElement("button", {
           onClick: busy ? undefined : onClose, title:"Close", className:"lp-nogrow",
           style:{ display:"flex", alignItems:"center", justifyContent:"center", padding:11, margin:-11, flexShrink:0 }
@@ -2550,18 +2578,24 @@ function MergeConfirmModal({ sug, busy, onMerge, onDismiss, onClose }){
 
       React.createElement("div", { style:{ padding:"16px 18px", overflowY:"auto" } },
         React.createElement("p", { style:{ fontSize:13, color:C.muted, lineHeight:1.5, marginBottom:12 } },
-          sug.manual
+          sug.bothLeads
+            ? "Both are leads. Check which one should stay, then merge."
+            : sug.manual
             ? ("You picked this pair" + (sug.reasons && sug.reasons[0] && sug.reasons[0] !== "Chosen by you" ? " (" + sug.reasons.join(", ").toLowerCase() + ")" : "") + ". Check both cards before you merge.")
             : `Matched on: ${sug.reasons.join(", ").toLowerCase()}.`),
 
         React.createElement("div", { style:{ display:"flex", gap:10, marginBottom:12 } },
-          side("Lead — not yet in ERP", sug.leadCompany, sug.leadContact, sug.leadPhone, sug.leadEmail,
+          side(sug.bothLeads ? "Goes away" : "Lead — not yet in ERP", sug.leadCompany, sug.leadContact, sug.leadPhone, sug.leadEmail,
             sug.leadCity, sug.leadState, "lead"),
-          side("Customer — in ERP", sug.customerCompany, sug.customerContact, sug.customerPhone, sug.customerEmail,
-            sug.customerCity, sug.customerState, "customer", "Code " + (sug.customerCode || "—"))
+          side(sug.bothLeads ? "Stays" : "Customer — in ERP", sug.customerCompany, sug.customerContact, sug.customerPhone, sug.customerEmail,
+            sug.customerCity, sug.customerState, "customer", sug.bothLeads ? "" : "Code " + (sug.customerCode || "—"))
         ),
+        sug.bothLeads && onSwap ? React.createElement("button", { onClick: busy ? undefined : onSwap, disabled: busy, className:"lp-hover",
+          style:{ padding:"9px 15px", marginBottom:12, borderRadius:4, fontSize:13, fontWeight:500, border:`1px solid ${C.border}`, color:"#5B655C" }
+        }, "Swap: keep the other one") : null,
 
         React.createElement("p", { style:{ fontSize:12.5, color:C.muted, lineHeight:1.5, marginBottom:10 } },
+          sug.bothLeads ? "Notes, follow-ups and insights move to the lead that stays. Empty fields there are filled from the other lead; what it already has is not changed. A different contact person is added as an extra contact." :
           `If these are the same business, merging links the lead's Customer Code to the customer's, carries ` +
           `over any Temperature/Follow-up/Insights/Seasonality/Milestones the lead has that the customer doesn't ` +
           `already have, and moves the lead's notes into the customer's Visits/Communications Log. The lead's ` +
@@ -2658,10 +2692,10 @@ function MergePickerModal({ record, onPick, onClose }){
         React.createElement("p", { className:"ct-hid", style:{ fontSize:13, color:C.muted, lineHeight:1.5, marginBottom:10 } },
           isCustomer
             ? ("Find the lead that is the same business as " + (record.company || "this customer") + ". Names that look alike are listed first; type to search all leads.")
-            : ("Find the ERP customer that is the same business as " + (record.company || "this lead") + ". Names that look alike are listed first; type to search all customers.")),
+            : ("Find the customer or lead that is the same business as " + (record.company || "this lead") + ". Names that look alike are listed first; type to search all.")),
         React.createElement("input", {
           "data-ctsearch":"1", enterKeyHint:"search", autoCorrect:"off", spellCheck:false, autoFocus: true, value: term, onChange: e => setTerm(e.target.value),
-          placeholder: isCustomer ? "Name, contact, email or phone…" : "Search customers by name, contact, email or phone…",
+          placeholder: isCustomer ? "Name, contact, email or phone…" : "Name, contact, email or phone…",
           style:{ width:"100%", padding:"9px 11px", fontSize:14, border:`1px solid ${C.border}`, borderRadius:6, outline:"none" }
         })
       ),
@@ -2679,7 +2713,8 @@ function MergePickerModal({ record, onPick, onClose }){
             React.createElement("div", { style:{ flex:1, minWidth:0, fontSize:14, fontWeight:600, color:C.text,
               overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" } }, r.company || "(no name)"),
             r.hint ? React.createElement(Chip, { s:{ bg:C.amberPale, fg:C.amberDark, br:"#ECD9A8" } }, r.hint.split(", ")[0]) : null,
-            r.code ? React.createElement(Chip, { s:{ bg:C.sagePale, fg:C.greenText, br:"#C9DDCB" } }, "Code " + r.code) : null
+            r.code ? React.createElement(Chip, { s:{ bg:C.sagePale, fg:C.greenText, br:"#C9DDCB" } }, "Code " + r.code)
+              : React.createElement(Chip, { s:{ bg:"#fff", fg:C.muted, br:C.border } }, "Lead")
           ),
           React.createElement("div", { style:{ fontSize:12, color:C.muted, marginTop:2 } },
             [r.contact, [r.city, r.state].filter(Boolean).join(", "), r.phone, r.email].filter(Boolean).join(" · "))
@@ -4584,7 +4619,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   const onConfirmMerge = useCallback((sug) => {
     const key = sug.leadId + "|" + sug.customerId;
     setMergeBusyId(key);
-    gs("mergeAccounts", sug.leadId, sug.customerId)
+    gs(sug.bothLeads ? "mergeLeads" : "mergeAccounts", sug.leadId, sug.customerId)
       .then(() => {
         setMergeSuggestions(prev => prev.filter(s => s.leadId !== sug.leadId));   
         setMergeConfirm(null);
@@ -4593,7 +4628,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
         
         if (openId === sug.leadId) setOpenId(sug.customerId);
         setDetailVer(v => v + 1);
-        say("Merged — history, contacts and notes moved over to the customer record.");
+        say(sug.bothLeads ? "Merged — contacts, notes and follow-ups moved over." : "Merged — history, contacts and notes moved over to the customer record.");
         load();   
                    
                    
@@ -4605,11 +4640,12 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   
   
   const onMergePick = useCallback((rec, p) => {
-    const recIsCustomer = !!rec.code;
-    const lead = recIsCustomer ? p : rec, cust = recIsCustomer ? rec : p;
+    const bothLeads = !rec.code && !p.code;   
+    const recStays = !!rec.code || bothLeads;
+    const lead = recStays ? p : rec, cust = recStays ? rec : p;
     setMergePicker(null);
     setMergeConfirm({
-      manual: true,
+      manual: true, bothLeads,
       leadId: String(lead.id), leadCompany: lead.company || "", leadContact: lead.contact || "",
       leadPhone: lead.phone || "", leadEmail: lead.email || "", leadCity: lead.city || "", leadState: lead.state || "",
       leadSalesRep: lead.salesRep || "",
@@ -5008,6 +5044,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       onMergeReview: sug => setMergeConfirm(sug),
       onMergePick: rec => setMergePicker(rec),
       onPatch: patch => patchLead(openId, patch),
+      onMoved: keep => setOpenId(keep),
       onClose: clearOpenId
     }),
     mergePicker ? React.createElement(MergePickerModal, {
@@ -5019,6 +5056,11 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       sug: mergeConfirm,
       busy: mergeBusyId === (mergeConfirm.leadId + "|" + mergeConfirm.customerId),
       onMerge: () => onConfirmMerge(mergeConfirm),
+      onSwap: () => setMergeConfirm(s => {
+        const o = { ...s };
+        Object.keys(s).forEach(k => { if (k.indexOf("lead") === 0) { const c = "customer" + k.slice(4); o[k] = s[c] || ""; o[c] = s[k]; } });
+        return o;
+      }),
       onDismiss: () => onDismissMerge(mergeConfirm),
       onClose: () => setMergeConfirm(null)
     }) : null,
@@ -5076,6 +5118,11 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       sug: mergeConfirm,
       busy: mergeBusyId === (mergeConfirm.leadId + "|" + mergeConfirm.customerId),
       onMerge: () => onConfirmMerge(mergeConfirm),
+      onSwap: () => setMergeConfirm(s => {
+        const o = { ...s };
+        Object.keys(s).forEach(k => { if (k.indexOf("lead") === 0) { const c = "customer" + k.slice(4); o[k] = s[c] || ""; o[c] = s[k]; } });
+        return o;
+      }),
       onDismiss: () => onDismissMerge(mergeConfirm),
       onClose: () => setMergeConfirm(null)
     }) : null,
@@ -6745,7 +6792,7 @@ function prefetchLead_(l){
 const BLANK_ORDER_FREQ_HALF = { orders:0, years:[], yearsLabel:"", avgGapDays:null,
   spanLabel:null, usedYears:[], usedYearsLabel:"", usedOrders:0, windowPending:false };
 
-function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSuggestions, onMergeReview, onMergePick, onClose, onPatch }){
+function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSuggestions, onMergeReview, onMergePick, onClose, onPatch, onMoved }){
   const [seasonOpen, setSeasonOpen] = useState(false); 
   const [d, setD]       = useState(null);
   const [err, setErr]   = useState("");
@@ -6931,6 +6978,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
     if (guessCo) fireOrders(guessCo, pre && pre.company === guessCo ? pre : null, !!(ship && ship.notInErp));
     (pre ? pre.lead.catch(() => gs("getLead", id)) : gs("getLead", id)).then(x => {
       if (activeIdRef.current !== id) return;   
+      if (x && x.mergedInto && onMoved) { onMoved(String(x.mergedInto)); return; }   
       setD(x);
       setInsightsText(x.insights || "");
       insightsRef.current = x.insights || "";
@@ -6946,7 +6994,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
       contactPrefersRef.current = x.contactPrefers || "";
       contactPrefCodeRef.current = x.contactPrefCode || "";
       contactKeyRef.current = x.contactKey || "";
-      codeRef.current = x.code || "";
+      codeRef.current = x.code || x.contactPrefCode || "";
       const init = {};
       EDITABLE_KEYS.forEach(k => { init[k] = x[k] || ""; });
       setFieldsState(init);
@@ -7173,7 +7221,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
   }
   function flushStaffPrefers(key, value){
     clearTimeout(staffPrefersTimers.current[key]);
-    gs("setContactPref", d.code, key, "prefers", value, id)
+    gs("setContactPref", d.code || d.contactPrefCode, key, "prefers", value, id)
       .then(() => { staffPrefersDirty.current[key] = false; })
       .catch(() => say("Couldn't save Prefers"));
   }
@@ -7187,7 +7235,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
   }
   function removeStaffContact(c){
     setStaff(list => (list || []).filter(x => x.key !== c.key));
-    gs("setContactHidden", d.code, c.key, true, id)
+    gs("setContactHidden", d.code || d.contactPrefCode, c.key, true, id)
       .then(() => say("Contact removed from this list"))
       .catch(() => { setStaff(list => (list || []).concat([c])); say("Couldn't remove contact"); });
   }
@@ -7197,7 +7245,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
     
     
     if (next) setOpenContactKey(c.key);
-    gs("setContactPref", d.code, c.key, "default", next, id).catch(() => {
+    gs("setContactPref", d.code || d.contactPrefCode, c.key, "default", next, id).catch(() => {
       patchStaffContact(c.key, { isDefault: c.isDefault });
       say("Couldn't save default contact");
     });
@@ -7924,7 +7972,7 @@ title:"Back",
               className:"lp-hover",
               title: d.code
                 ? "Same business as a lead that isn't linked to this customer yet? Pick it and merge."
-                : "Same business as an ERP customer? Pick it and merge this lead into it.",
+                : "Same business as an ERP customer or another lead? Pick it and merge.",
               style:{ padding:"5px 11px", border:`1px solid ${C.border}`, borderRadius:4, fontSize:12.5, color:"#5B655C",
                 display:"inline-flex", alignItems:"center", gap:6 }
             }, React.createElement(Link2, { style:{ width:13, height:13 } }), "Merge with…")
