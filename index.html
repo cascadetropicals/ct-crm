@@ -2937,13 +2937,13 @@ function TodayHome(p){
       useEffect(function(){
     loadVisits();
     function again(){
-      gs("visitsInit").then(function(d){ setVd(d); setVerr(""); }).catch(function(){});
+      visitsLoad_().then(function(d){ setVd(d); setVerr(""); }).catch(function(){});
       gs("getMyMessages").then(setMsgs).catch(function(){});
     }
     window.addEventListener("ct-resume", again);
     return function(){ window.removeEventListener("ct-resume", again); };
   }, []);
-  function loadVisits(){ setVerr(""); gs("visitsInit").then(setVd).catch(function(e){ setVerr((e && e.message) || "Could not load today's visits."); }); }
+  function loadVisits(){ setVerr(""); visitsLoad_().then(setVd).catch(function(e){ setVerr((e && e.message) || "Could not load today's visits."); }); }
   useEffect(function(){
     if (!note) return;
     var t = setTimeout(function(){ setNote(""); }, 4000);
@@ -4867,7 +4867,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   }, []);
   const wasOpen = useRef(openId);
   useEffect(() => { if (wasOpen.current && !openId) loadFu(); wasOpen.current = openId; }, [openId]);   
-  useEffect(() => { if (screen === "list" && filter === "due" && window.__ctVC && !window.__ctVC.data) gs("visitsInit").then(d => { if (!window.__ctVC.data) { window.__ctVC.data = d; setVcN(n => n + 1); } }).catch(() => {}); }, [screen, filter]);
+  useEffect(() => { if (screen === "list" && filter === "due" && window.__ctVC && !window.__ctVC.data) visitsLoad_().then(d => { if (!window.__ctVC.data) { window.__ctVC.data = d; setVcN(n => n + 1); } }).catch(() => {}); }, [screen, filter]);
   const fuItems = useMemo(() => fuBuild_({ fus, visits: window.__ctVC && window.__ctVC.data, all, isMyRep, me: myFirstName, showAll: showAllReps, leadsOnly, q }), [fus, vcN, all, isMyRep, myFirstName, showAllReps, leadsOnly, q, people]);
   const fuText = useMemo(() => { const o = {}; ((fus && fus.list) || []).slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(e => { if (!o[e.lead]) o[e.lead] = e.label || " "; }); return o; }, [fus]);
   function fuLocal(lead, fn){   
@@ -5130,6 +5130,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       .catch(() => { patchLead(id, { classification: was }); say("Not saved: " + (target || "temperature"), () => setRowClass(id, value)); });
   }
 
+  window.__ctSay = say;
   window.__ctMenu = [
     { text:"Add lead", run:() => setAddOpen(true) },
     { text: refreshing ? "Refreshing…" : "Refresh data", run:refreshAll },
@@ -9412,7 +9413,14 @@ function FollowUps({ items, doneItems, loaded, err, q, all, onRetry, onOpen, onD
     sheet ? h(FuSheet, { item: sheet.item, all, today, onClose: () => setSheet(null), onRemove, onSave: v => sheet.item ? onSave(sheet.item, v.date, v.text) : onAdd(v) }) : null);
 }
 
-window.__ctVC = window.__ctVC || { data:null, tasks:null, gen:0 }; 
+window.__ctVC = window.__ctVC || { data:null, tasks:null, gen:0 };
+
+const VORD_ = { q: Promise.resolve(), m: {} };
+const vOrdPut_ = (d, o, pids) => ({ ...d, plan: d.plan.map(p => { const i = p.rep === o.rep && p.date === o.date ? pids.indexOf(p.pid) : -1; return i < 0 ? p : { ...p, order: i + 1 }; }) });
+function visitsLoad_(){
+  const t = Date.now();
+  return gs("visitsInit").then(d => Object.keys(VORD_.m).reduce((a, k) => VORD_.m[k].at && VORD_.m[k].at < t ? a : vOrdPut_(a, VORD_.m[k], VORD_.m[k].pids), d));
+} 
 function VisitsReport() {
   const h = React.createElement;
   const [data, setData] = useState(window.__ctVC.data);
@@ -9433,7 +9441,7 @@ function VisitsReport() {
   function load() {
     const gen = window.__ctVC.gen;
     setErr("");
-    gs("visitsInit").then(d => { if (gen !== window.__ctVC.gen) return load(); setData(d); setViewRep(v => v || d.def || d.me); setWeekStart(w => w || d.today); })
+    visitsLoad_().then(d => { if (gen !== window.__ctVC.gen) return load(); setData(d); setViewRep(v => v || d.def || d.me); setWeekStart(w => w || d.today); })
       .catch(e => setErr((e && e.message) || "Couldn't load the visits."));
   }
   function loadTasks() {
@@ -9444,7 +9452,7 @@ function VisitsReport() {
   useEffect(() => {
     const f = () => {
       const gen = window.__ctVC.gen, was = window.__ctVC.data;
-      gs("visitsInit").then(d => {
+      visitsLoad_().then(d => {
         if (gen !== window.__ctVC.gen) return;
         setData(d); setErr("");
         setWeekStart(w => !w || (was && w === was.today) ? d.today : w);
@@ -9455,7 +9463,8 @@ function VisitsReport() {
   }, []);
   useEffect(() => { if (tab === "req") loadTasks(); }, [tab]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 4000); return () => clearTimeout(t); }, [toast]);
-  const hold = useRef(null), orderQ = useRef(Promise.resolve()), orderN = useRef(0);
+  const hold = useRef(null), alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {   
     const still = e => { if (hold.current && hold.current.on && e.cancelable) e.preventDefault(); };
     document.addEventListener("touchmove", still, { passive: false });
@@ -9490,11 +9499,22 @@ function VisitsReport() {
   const tabBtn = (id, txt, n) => h("button", { onClick: () => setTab(id), style: { padding: "8px 12px", whiteSpace: "nowrap", fontSize: 14, fontWeight: tab === id ? 700 : 500, borderBottom: "2px solid " + (tab === id ? C.green : "transparent"), color: tab === id ? C.green : C.muted } }, txt + (n ? " (" + n + ")" : ""));
 
   function saveOrder(date, list, was) {   
-    const put = l => setPlan(a => a.map(x => { const i = l.findIndex(p => p.pid === x.pid); return i < 0 ? x : { ...x, order: i + 1 }; }));
-    const n = ++orderN.current, job = orderQ.current.then(() => gs("visitsOrder", viewRep, date, list.map(p => p.pid)));
-    orderQ.current = job.catch(() => {});
-    put(list);
-    run("order", job.catch(e => { if (n === orderN.current) put(was); throw e; }), () => setToast("Order saved."));
+    const k = viewRep + "|" + date, pids = list.map(p => p.pid), old = VORD_.m[k];
+    const o = old && !old.at ? old : (VORD_.m[k] = { rep: viewRep, date, ok: was.map(p => p.pid) });
+    o.pids = pids; setFail("");
+    setData(d => vOrdPut_(d, o, pids));
+    const send = () => {
+      const now = o.pids;
+      return gs("visitsOrder", o.rep, o.date, now).then(() => { o.ok = now; if (o.pids !== now) return send(); o.at = Date.now(); }, e => {
+        if (o.pids !== now) return send();
+        delete VORD_.m[k];
+        const msg = "New order not saved. " + ((e && e.message) || "Please try again.");
+        if (alive.current) { setData(d => vOrdPut_(d, o, o.ok)); setFail(msg); return; }
+        if (window.__ctVC.data) { window.__ctVC.data = vOrdPut_(window.__ctVC.data, o, o.ok); window.dispatchEvent(new Event("ct-vc")); }
+        if (window.__ctSay) window.__ctSay(msg);
+      });
+    };
+    if (!o.on) { o.on = true; VORD_.q = VORD_.q.then(send); }
   }
   
   function grab(e, date, items) {
