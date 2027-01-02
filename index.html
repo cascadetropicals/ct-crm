@@ -1620,6 +1620,7 @@ function Tooltips(){
 
 
 const WHATS_NEW = [
+  { n:8, d:"2027-01-02", t:"Email the Top 100 list directly to a customer" },
   { n:7, d:"2027-01-02", t:"Follow-ups are now a to-do list" },
   { n:6, d:"2027-01-01", t:"Improved Home page on the computer" },
   { n:5, d:"2027-01-01", t:"Customer page shows fulfillment and credits" },
@@ -6923,6 +6924,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
   
   
   const [topItemsSending, setTopItemsSending] = useState(false);
+  const [topMail, setTopMail] = useState(false);
 
   
   
@@ -8790,9 +8792,9 @@ title:"Back",
               React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:10, flexWrap:"nowrap", marginLeft:"auto", flex:"none" } },
                 React.createElement("div", { style:{ display:"flex", flexDirection:"column", alignItems:"flex-start", gap:2 } },
                   React.createElement("button", {
-                    onClick: onSendTopItemsList,
+                    onClick: () => setTopMail(true),
                     disabled: topItemsSending,
-                    title:"Builds a PDF of this customer's best-selling items and emails it to your work email (the one set for your login; your sign-in address if none is set), so you can review it and forward it on yourself.",
+                    title:"Builds a PDF of this customer's Top 100 list and emails it to you or directly to the customer.",
                     style:{ display:"flex", alignItems:"center", justifyContent:"center", gap:6, flex:"none",
                       padding:"6px 9px", borderRadius:8, border:"1px solid #7FB48B",
                       background:"#CFE8D2", color:C.greenDark, fontSize:12, fontWeight:600, fontFamily:FONT,
@@ -8807,9 +8809,12 @@ title:"Back",
                     
                     topItemsSending ? "Sending…" : "Top Items"
                   ),
+                  topMail ? React.createElement(TopMail, { lead: d.id, cust: d.name || d.company || "", last: d.topItemsLastSent || "", onMe: onSendTopItemsList, onClose: () => setTopMail(false),
+                    onDone: r => { setD(x => ({ ...x, topItemsLastSent: r.lastSent || x.topItemsLastSent, notes: r.notes || x.notes })); if (r.notes) onPatch({ noteCount: r.notes.length }); say("Top 100 list emailed to " + (r.sentTo || "the customer") + "." + (r.warn ? " " + r.warn : "")); },
+                    onFail: m => say(m) }) : null,
                   d.topItemsLastSent ? React.createElement("span", {
                     style:{ fontSize:10, color:C.muted, fontFamily:FONT_MONO },
-                    title:"The last time \"Email me their Top Items list\" was sent for this customer, by any rep."
+                    title:"The last time the Top 100 list was emailed for this customer, by any rep."
                   }, "Last sent " + d.topItemsLastSent) : null
                 ),
                 React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:5, flex:"none" } },
@@ -9433,6 +9438,7 @@ function VisitsReport() {
   const [toast, setToast] = useState("");
   const [fail, setFail] = useState("");
   const [sure, setSure] = useState("");
+  const [mail, setMail] = useState(null);
   const [tasks, setTasks] = useState(window.__ctVC.tasks);
   const [tasksErr, setTasksErr] = useState("");
 
@@ -9575,16 +9581,14 @@ function VisitsReport() {
     const phone = () => window.matchMedia("(max-width:700px)").matches;
     const removeVisit = p => { setSure(""); setModal(null); run("rm", gs("visitsRemove", p.pid), () => setPlan(a => a.filter(x => x.pid !== p.pid))); };
     const askSure = k => { setSure(k); setTimeout(() => setSure(""), 6000); };
-    const sendTop = p => { setSure(""); setToast("Building the top items list…"); run("top", gs("visitsTop100", p.pid, p.lead), r => setToast("Top items list emailed to " + ((r && r.sentTo) || "you") + ".")); };
-    const topBtn = (p, txt) => !p.lead ? null : sure === "top:" + p.pid
-      ? smallBtn("Send?", () => sendTop(p), { key: "t", style: { padding: "5px 10px", border: "1px solid " + C.green, borderRadius: 6, fontSize: 12.5, fontWeight: 700, color: "#fff", background: C.green } })
-      : smallBtn(txt, () => askSure("top:" + p.pid), { key: "t", title: "Email me this customer's top items list" });
+    const sendTop = p => { setFail(""); setToast("Building the Top 100 list…"); gs("visitsTop100", p.pid, p.lead).then(r => setToast("Top 100 list emailed to " + ((r && r.sentTo) || "you") + "."), e => { setToast(""); setFail("Not sent. " + ((e && e.message) || "Please try again.")); }); };
+    const topBtn = (p, txt) => !p.lead ? null : smallBtn(txt, () => setMail({ v: p, step: "pick" }), { key: "t", title: "Email this customer's Top 100 list" });
+    const topTwo = p => !p.lead ? null : h("div", { className: "ct-tm2" }, h("b", null, "Top 100 list"), h("div", null, smallBtn("Email to me", () => sendTop(p)), smallBtn("Email to customer", () => setMail({ v: p, step: "cust" }))));
     const removeBtn = (p, txt) => sure === p.pid
       ? smallBtn("Remove?", () => removeVisit(p), { key: "x", style: { padding: "5px 10px", border: "1px solid " + C.red, borderRadius: 6, fontSize: 12.5, fontWeight: 700, color: C.red, background: "#fff" } })
       : smallBtn(txt, () => askSure(p.pid), { key: "x", title: "Remove from the plan" });
     const moreActions = p => h("div", { className: "ct-vmore" },
       p.lead ? h("a", { href: leadDetailUrl_(p.lead), target: "_blank", rel: "noopener", className: "ct-vbtn" }, "Open customer") : null,
-      topBtn(p, "Top 100 list"),
       p.date < data.today ? null : smallBtn("Move", () => setModal({ t: "move", v: p }), { key: "m" }),
       p.date < data.today ? null : removeBtn(p, "Remove"));
 
@@ -9657,12 +9661,86 @@ function VisitsReport() {
     toast ? h("div", { style: { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: modal ? 90 : "var(--ct-fab, 20px)", background: C.text, color: "#fff", padding: "10px 16px", borderRadius: 8, fontSize: 13.5, maxWidth: "90vw", zIndex: 970 } }, toast) : null,
     modal && modal.t === "add" ? h(VisitAddModal, { data, rep: viewRep, busy: busy === "add", err: fail, date: modal.date, planOn: d => plan.filter(p => p.date === d), onClose: () => { setModal(null); setFail(""); },
       onAdd: (date, c) => run("add", gs("visitsAdd", date, c[0], c[1], c[2], viewRep), r => { setPlan(a => a.concat([r])); setToast("Added " + c[2] + " to " + vLabel_(date) + "."); setModal(null); setWeekStart(blockOf(date)); load(); }) }) : null,
+    mail ? h(TopMail, { key: mail.v.pid + mail.step, lead: mail.v.lead, cust: mail.v.cust, pid: mail.v.pid, start: mail.step, onMe: () => sendTop(mail.v), onClose: () => setMail(null),
+      onDone: r => setToast((r.sentTo ? "Top 100 list emailed to " + r.sentTo + "." : "Sent.") + (r.warn ? " " + r.warn : "")), onFail: m => { setToast(""); setFail(m); } }) : null,
     modal && modal.t === "card" ? h(VisitCardModal, { key: modal.kind + modal.v.pid, v: modal.v, kind: modal.kind, onClose: () => setModal(null), setToast }) : null,
     modal && modal.t === "move" ? h(VisitsModal, { title: "Move " + modal.v.cust, onClose: () => setModal(null) },
       h(MoveForm, { v: modal.v, onSave: d => run("mv", gs("visitsMove", modal.v.pid, d, 0), () => { setModal(null); load(); setWeekStart(blockOf(d)); }) })) : null,
-    modal && modal.t === "log" ? h(VisitLogModal, { v: modal.v, today: data.today, past: modal.v.date < data.today, extra: moreActions(modal.v), busy: busy === "log", onClose: () => setModal(null),
+    modal && modal.t === "log" ? h(VisitLogModal, { v: modal.v, today: data.today, past: modal.v.date < data.today, extra: h(React.Fragment, null, topTwo(modal.v), moreActions(modal.v)), busy: busy === "log", onClose: () => setModal(null),
       onSave: o => run("log", gs("visitsSave", modal.v.pid, Object.assign({}, o, { lead: modal.v.lead || "", fu: o.follow && o.fu.date && modal.v.lead ? o.fu : undefined })), r => { const fu = o.follow && o.fu.date && modal.v.lead && !(r && /not the follow-up/.test(r.warn || "")) ? o.fu : undefined; setTimeout(() => window.dispatchEvent(new Event("ct-fu")), 50); patch(modal.v.pid, { status: o.status, arrive: o.arrive, leave: o.leave, talked: o.talked, follow: o.follow, fu, hours: o.hours, notes: o.notes, missed: o.missed });
         setModal(null); setToast(r && r.warn ? r.warn : "Saved." + (fu ? " Follow-up set for " + vLabel_(fu.date) + "." : "") + (r && r.noteSaved ? " Note added to the customer." : "") + (r && r.topSent ? " Top items list emailed to you." : "")); }) }) : null);
+}
+
+const tmMails_ = s => String(s || "").split(/[;,\s]+/).filter(x => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/.test(x));
+function tmPeople_(d) {
+  const out = [], add = (c, main) => tmMails_(c.email).forEach(m => {
+    const hit = out.find(x => x.mail.toLowerCase() === m.toLowerCase());
+    if (hit) { hit.main = hit.main || main; hit.name = hit.name || String(c.name || "").trim(); return; }
+    out.push({ mail: m, name: String(c.name || "").trim(), role: String(c.title || "").trim(), main });
+  });
+  add({ name: d.contact, title: d.role, email: d.email }, false);
+  (d.staffContacts || []).forEach(c => add(c, !!c.isDefault));
+  return out.sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
+}
+function tmHi_(name) {
+  const f = String(name || "").trim().split(/\s+/)[0].replace(/[^\p{L}'\u2019-]/gu, "");
+  return f.length > 1 ? "Hi " + (f === f.toUpperCase() ? f.charAt(0) + f.slice(1).toLowerCase() : f) + "," : "Hi,";
+}
+function TopMail({ lead, cust, pid, start, last, onMe, onClose, onDone, onFail }) {
+  const h = React.createElement;
+  const [step, setStep] = useState(start || "pick"), [d, setD] = useState(null), [me, setMe] = useState(""), [to, setTo] = useState(""), [other, setOther] = useState(""), [text, setText] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [loadN, setLoadN] = useState(0);
+  const alive = useRef(true), op = useRef(""), close = useRef(onClose); close.current = onClose;
+  useEffect(() => {
+    alive.current = true;
+    const esc = e => { if (e.key === "Escape") { e.stopPropagation(); close.current(); } };
+    document.addEventListener("keydown", esc, true);
+    return () => { alive.current = false; document.removeEventListener("keydown", esc, true); };
+  }, []);
+  useEffect(() => {
+    if (step !== "cust") return;
+    setErr("");
+    Promise.all([gs("getLead", lead), gs("getAccount").catch(() => null)]).then(([x, a]) => {
+      if (!alive.current) return;
+      const p = tmPeople_(x || {}), name = (a && a.name) || "";
+      setMe(name); setTo(p.length ? p[0].mail : "other"); setD(p);
+      setText(tmHi_(p.length ? p[0].name : "") + "\n\nAttached is a list with our best sellers these last four weeks. Items in green are ones you bought in the last ten weeks.\n\nLet me know if I can help you find anything!\n\n" + (name ? name + "\n" : "") + "Cascade Tropicals");
+    }, e => { if (alive.current) setErr((e && e.message) || "Couldn't load the contacts."); });
+  }, [step, loadN]);
+  const pick = (mail, name) => { setTo(mail); setErr(""); setText(t => t.replace(/^Hi[^\n]*/, () => tmHi_(name))); };
+  const send = () => {
+    const mail = to === "other" ? other.trim() : to;
+    if (tmMails_(mail)[0] !== mail) { setErr("Type a full email address."); return; }
+    if (!text.trim()) { setErr("The message is empty."); return; }
+    const who = d.find(p => p.mail === mail), sig = mail + "|" + text;
+    if (op.current.split("#")[1] !== sig) op.current = Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + "#" + sig;
+    setBusy(true); setErr("");
+    gs("sendTopItemsToCustomer", lead, mail, (who && who.name) || "", text, pid || "", op.current.split("#")[0]).then(r => { onDone(r || {}); if (alive.current) close.current(); }, e => {
+      const m = "Not sent. " + ((e && e.message) || "Please try again.");
+      if (alive.current) { setBusy(false); setErr(m); } else onFail(m);
+    });
+  };
+  const line = (id, a, b, on, go) => h("button", { key: id, type: "button", role: "radio", "aria-checked": on, disabled: busy, className: "ct-tmr" + (on ? " on" : ""), onClick: go }, h("i", { "aria-hidden": true }), h("span", null, h("b", null, a), b ? h("small", null, b) : null));
+  const warn = err ? h("div", { role: "alert", className: "ct-tmerr" }, err) : null;
+  if (step === "pick") return h(VisitsModal, { title: "Top 100 list", onClose },
+    h("div", { className: "ct-tmc" }, cust),
+    h("button", { type: "button", className: "ct-tmb", onClick: () => { onMe(); onClose(); } }, h("b", null, "Email to me"), h("small", null, "To check it or forward it yourself")),
+    h("button", { type: "button", className: "ct-tmb", onClick: () => setStep("cust") }, h("b", null, "Email to customer"), h("small", null, "You pick the person and can change the text")),
+    last ? h("div", { className: "ct-tmn" }, "Last sent " + last) : null);
+  const foot = h("div", { style: { display: "flex", gap: 8, justifyContent: "flex-end", padding: "10px 18px calc(10px + var(--ct-sb,0px))" } },
+    h("button", { type: "button", onClick: onClose, className: "ct-fbtn", style: { padding: "10px 16px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }, busy ? "Close" : "Cancel"),
+    h("button", { type: "button", onClick: send, disabled: busy || !d, className: "ct-fbtn main", style: { padding: "10px 22px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14, opacity: busy || !d ? .6 : 1 } }, busy ? "Sending\u2026" : "Send"));
+  return h(VisitsModal, { title: "Email to customer", onClose, footer: foot },
+    h("div", { className: "ct-tmc" }, cust),
+    !d ? err ? h("div", null, warn, h("button", { type: "button", className: "ct-tmb", onClick: () => setLoadN(x => x + 1) }, h("b", null, "Try again"))) : h("div", { className: "ct-tmn" }, "Loading the contacts\u2026") : h("div", null,
+      h("div", { className: "ct-tml" }, "To"),
+      h("div", { role: "radiogroup", "aria-label": "To" },
+        d.map(p => line(p.mail, p.name || p.mail, [p.name ? p.mail : "", p.role].filter(Boolean).join(" \u00b7 "), to === p.mail, () => pick(p.mail, p.name))),
+        line("other", d.length ? "Another email address" : "Type an email address", "", to === "other", () => pick("other", ""))),
+      to === "other" ? h("input", { type: "email", inputMode: "email", autoCapitalize: "none", autoComplete: "off", "aria-label": "Email address", placeholder: "name@company.com", value: other, disabled: busy, onChange: e => { setOther(e.target.value); setErr(""); }, className: "ct-tmi" }) : null,
+      h("label", { className: "ct-tml", htmlFor: "ct-tmt" }, "Message"),
+      h("textarea", { id: "ct-tmt", rows: isPhone_() ? 12 : 10, value: text, disabled: busy, maxLength: 3000, onChange: e => setText(e.target.value), className: "ct-tmi" }),
+      warn,
+      h("div", { className: "ct-tmn" }, busy ? "Building the list. This can take half a minute; you can close this window." : "With the Top 100 list as PDF. You get a copy, and answers go to you.")));
 }
 
 function MoveForm({ v, onSave }) {
@@ -10684,6 +10762,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:760px){.ct-sbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#F5F6F1;padding:6px 0}.ct-sbar input{flex:1;min-width:0;max-width:none !important}.ct-sheet .ct-sbar{background:#fff;top:-14px}.lp-head:has(>.ct-ltitle){flex-wrap:nowrap !important}.ct-ltitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-lsearch{max-width:none !important}}@media (max-width:420px){.lp-head:has(>.ct-ltitle) .ct-ltitle{font-size:16px !important}.lp-head:has(>.ct-ltitle) button{padding-left:9px !important;padding-right:9px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-cancel{display:block}html.ct-srch :is(.lp-topbar,.ct-hid,.ct-newrow,.ct-swrap,.ct-embed .ct-rhead,.sbm-stats,.sbm-phonebar,.sbm-filters){display:none !important}html.ct-srch .lp-shell{padding-top:env(safe-area-inset-top)}html.ct-srch .lp-head:has(>.ct-ltitle),html.ct-srch body .lp-hid.lp-hid{display:none !important}html.ct-srch .ct-lbar{flex-wrap:nowrap !important;padding-top:8px !important;padding-bottom:8px !important}html.ct-srch .ct-lbar>*:not(.ct-lsearch):not(.ct-cancel){display:none !important}html.ct-srch .ct-sheet-wrap{padding-top:calc(8px + env(safe-area-inset-top)) !important}html.ct-srch .ct-sheet>div:first-child:not(.ct-sheet-body){display:none !important}html.ct-srch .ct-sheet-body{padding-top:8px !important}html.ct-srch .ct-sheet .ct-sbar{top:-8px}html.ct-srch .ct-embed .ct-rhead+div{padding-top:2px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-hscroll{padding-top:0 !important}html.ct-srch .ct-hin>*:not(.ct-hsearch):not(.ct-hres):not(.ct-shint){display:none !important}html.ct-srch .ct-hsearch.ct-hsearch{position:sticky;top:0;z-index:5;flex-wrap:nowrap !important;align-items:center !important;background:#F5F6F1;margin:0 -14px !important;padding:8px 14px !important}html.ct-srch .ct-hsearch>button:not(.ct-cancel){display:none !important}html.ct-srch .ct-hres{margin:0 !important}html.ct-srch .ct-hres>div{margin-top:2px !important}html.ct-srch .ct-shint{display:block;padding:14px 2px;font-size:14px;color:#5B655C}}",
+    ".ct-tmc{margin:0 0 4px;font-size:14px;color:#5B655C}.ct-tmb{display:block;box-sizing:border-box;width:100%;margin:10px 0 0;padding:12px 14px;border:1px solid #D5DACF;border-radius:10px;background:#fff;text-align:left;cursor:pointer}.ct-tmb:hover{background:#F4F7F1}.ct-tmb b{display:block;font-size:15px;font-weight:600}.ct-tmb small,.ct-tmr small{display:block;margin-top:2px;font-size:13px;color:#5B655C;overflow-wrap:anywhere}.ct-tmn{margin:12px 0 0;font-size:13px;line-height:1.45;color:#5B655C}.ct-tml{display:block;margin:14px 0 6px;font-size:13px;font-weight:600;color:#5B655C}.ct-tmr{display:flex;align-items:center;gap:11px;box-sizing:border-box;width:100%;min-height:46px;margin:0 0 7px;padding:8px 12px;border:1px solid #D5DACF;border-radius:10px;background:#fff;text-align:left;cursor:pointer}.ct-tmr.on{border-color:#1F3D2E;background:#EEF4EC}.ct-tmr i{flex:none;box-sizing:border-box;width:17px;height:17px;border:1.5px solid #9AA596;border-radius:50%;background:#fff}.ct-tmr.on i{border:5px solid #1F3D2E}.ct-tmr span{min-width:0}.ct-tmr b{display:block;font-size:14.5px;font-weight:600;overflow-wrap:anywhere}.ct-tmi{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid #D5DACF;border-radius:10px;background:#fff;font-size:15px;line-height:1.45}.ct-tmerr{margin:10px 0 0;font-size:14px;font-weight:600;color:#A33A2C}.ct-tm2{margin:14px 0 10px;padding-top:12px;border-top:1px solid #E1E5DA}.ct-tm2>b{display:block;margin-bottom:8px;font-size:14px;font-weight:600}.ct-tm2>div{display:flex;gap:8px}.ct-tm2 button{flex:1 1 0;min-height:40px}@media (min-width:761px){.ct-tm2 button{flex:none}}",
     ".ct-wnb{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#2F8F4E;color:#fff;font-size:12px;font-weight:700;line-height:1}.ct-wnb.top{position:absolute;top:-5px;right:-5px;border:2px solid #1F3D2E;pointer-events:none}.ct-wnrow{display:flex;gap:10px;padding:13px 0;font-size:15px;line-height:1.4}.ct-wnrow i{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%}.ct-wnrow.new i{background:#2F8F4E}.ct-wnrow.new span{font-weight:600}.ct-wnrow span{flex:1;min-width:0}.ct-wnrow time{flex:none;color:#5B655C;font-size:13px;line-height:21px}",
     ".ct-round{display:none;width:44px;height:44px;flex:none;padding:0;place-items:center;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;cursor:pointer}.ct-mitem{display:flex;align-items:center;box-sizing:border-box;width:100%;height:46px;min-height:46px !important;padding:0 16px;border:0;background:none;font-size:16px;font-weight:600;color:#1C1F1B;text-align:left;text-decoration:none;cursor:pointer}.ct-mitem:active{background:#E4ECE4}.ct-mseg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-bottom:1px solid #EEF0EA;font-size:16px;font-weight:600}.ct-mseg>div{display:flex;padding:2px;border-radius:11px;background:#E4ECE4}.ct-mseg button{white-space:nowrap;min-height:36px !important;padding:0 11px;border:0;border-radius:9px;background:none;color:#1F3D2E;font-size:14px;font-weight:600;cursor:pointer}.ct-mseg button[aria-pressed=true]{background:#1F3D2E;color:#fff}",
     "@media (max-width:760px){.ct-round{display:grid}.ct-ava{display:none !important}.lp-topbar{padding-left:calc(14px + env(safe-area-inset-left)) !important;padding-right:calc(14px + env(safe-area-inset-right)) !important;padding-bottom:10px !important;padding-top:calc(10px + env(safe-area-inset-top)) !important}.lp-topbar>div:last-child{gap:8px !important}html:not(.ct-srch) :is(.ct-hsearch,.ct-lbar,.ct-sbar).nq{display:none !important}.ct-who,.lp-head .ct-more{display:none !important}.ct-addl{width:42px;height:38px;min-height:38px;padding:0 !important;justify-content:center;border-radius:10px !important}.ct-addl .lp-linklab{display:none !important}.ct-addl svg{display:block !important;width:18px !important;height:18px !important}.lp-shell .lp-head .ct-ltitle.ct-ltitle{flex:1;font-size:20px !important}}",
