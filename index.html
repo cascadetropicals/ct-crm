@@ -1620,6 +1620,7 @@ function Tooltips(){
 
 
 const WHATS_NEW = [
+  { n:9, d:"2027-01-02", t:"Home shows leads that could be the same business" },
   { n:8, d:"2027-01-02", t:"Email the Top 100 list directly to a customer" },
   { n:7, d:"2027-01-02", t:"Follow-ups are now a to-do list" },
   { n:6, d:"2027-01-01", t:"Improved Home page on the computer" },
@@ -2176,6 +2177,29 @@ function ctWho_(l, needle){
   if (!needle || (l.company + " " + l.id).toLowerCase().indexOf(needle) > -1) return "";
   return String(l.contact || "").toLowerCase().indexOf(needle) > -1 ? l.contact : ctPerson_(l, needle);
 }
+function ctNear_(list, text){
+  const cut = s => String(s || "").toLowerCase().replace(/['\u2019]/g, "").split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^(the|and|inc|llc|ltd|corp|company)$/.test(w));
+  const words = [...new Set(cut(text))];
+  if (!words.length) return [];
+  const like = (a, b) => {   
+    if (a === b || (a.length > 3 && b.indexOf(a) === 0)) return true;
+    if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  };
+  const rows = (list || []).filter(l => String(l.classification).toLowerCase() !== "junk").map(l => { const t = cut(l.company || l.name); return { l, hit: words.map(w => t.some(x => like(w, x))) }; });
+  const worth = words.map((w, k) => { const c = rows.filter(r => r.hit[k]).length; return c && c <= 25 ? 1 + 1 / c : 0; });   
+  return rows.map(r => ({ l: r.l, s: r.hit.reduce((a, on, k) => a + (on ? worth[k] : 0), 0), all: r.hit.filter(Boolean).length }))
+    .filter(r => r.s > 0).sort((a, b) => b.s - a.s || b.all - a.all || String(a.l.name || "").localeCompare(String(b.l.name || ""))).slice(0, 5).map(r => r.l);
+}
+function NearNames({ list, text, onOpen }){
+  const h = React.createElement;
+  const near = useMemo(() => ctNear_(list, text), [list, text]);
+  if (!near.length) return null;
+  return h("div", { className:"ct-near" }, h("div", { className:"t" }, "Closest names"),
+    near.map(l => h("button", { key:l.id, type:"button", className:"lp-hover", onClick:() => onOpen(l.id) }, h("b", null, l.name || l.company), h("span", null, [[l.city, l.state].filter(Boolean).join(", "), l.salesRep || "No rep"].filter(Boolean).join(" \u00b7 ")))));
+}
 function HomeSearchResults({ term, all, every, onOpenLead, onSearchGo }){
   const [wide, setWide] = useState(false);   
   const most = window.matchMedia("(max-width:760px)").matches ? 40 : 8;
@@ -2196,7 +2220,7 @@ function HomeSearchResults({ term, all, every, onOpenLead, onSearchGo }){
   },
     shown.length === 0
       ? React.createElement("div", { style:{ padding:"14px 16px", fontSize:13, color:C.muted } },
-          others > 0 ? "No matches in your own customers." : `No matches for "${term.trim()}".`)
+          others > 0 ? "No matches in your own customers." : `No matches for "${term.trim()}".`, others > 0 ? null : React.createElement(NearNames, { list: every || all, text: needle, onOpen: onOpenLead }))
       : shown.map((l, i) => {
           const place = [ctWho_(l, needle), [l.city, l.state].filter(Boolean).join(", "), wide ? (l.salesRep || "No rep") : ""].filter(Boolean).join(" \u00b7 ");
           return React.createElement("div", {
@@ -2324,7 +2348,7 @@ function useClickAway_(refs, active, onAway){
 
 
 
-function MergeReviewScreen({ suggestions, onBack, onReview, showAllReps }){
+function MergeReviewScreen({ suggestions, onBack, onReview, showAllReps, leads }){
   const [term, setTerm] = useState("");
   const filtered = useMemo(() => {
     const t = term.toLowerCase().trim();
@@ -2347,8 +2371,9 @@ function MergeReviewScreen({ suggestions, onBack, onReview, showAllReps }){
       React.createElement("h1", {
         style:{ fontFamily:FONT_DISPLAY, fontSize:24, fontWeight:600, color:C.text, marginBottom:4,
           display:"flex", alignItems:"center", gap:9 }
-      }, React.createElement(Link2, { style:{ width:19, height:19 } }), "Possible merges"),
+      }, React.createElement(Link2, { style:{ width:19, height:19 } }), leads ? "Similar leads" : "Possible merges"),
       React.createElement("p", { style:{ fontSize:13, color:C.muted, marginBottom:16 } },
+        leads ? "These leads look like the same business twice" + (showAllReps ? " (all reps)." : ".") + " None of them is in the ERP yet. Tap one to check it: merge the two, or choose \u201CNot a match\u201D." :
         `${(suggestions || []).length} candidate pair${(suggestions || []).length === 1 ? "" : "s"} found` +
         (showAllReps ? " — every one detected, regardless of Sales Rep." : " for your own accounts — use the “All reps” toggle above to see everyone’s.") +
         " Click any row to review and decide."),
@@ -2369,12 +2394,12 @@ function MergeReviewScreen({ suggestions, onBack, onReview, showAllReps }){
         }, React.createElement(X, { style:{ width:15, height:15, color:C.muted } })) : null
       ),
 
-      React.createElement(MergeCriteriaNote, null),
+      leads ? null : React.createElement(MergeCriteriaNote, null),
 
       !filtered.length ? React.createElement("div", {
         style:{ padding:"18px 16px", textAlign:"center", fontSize:13, color:C.muted,
           border:`1px solid ${C.border}`, borderRadius:10, background:"#fff" }
-      }, (suggestions || []).length ? "No matches for that search." : "No possible merges right now.") :
+      }, (suggestions || []).length ? "No matches for that search." : leads ? "No similar leads right now." : "No possible merges right now.") :
       React.createElement("div", {
         style:{ border:`1px solid ${C.border}`, borderRadius:10, background:"#fff",
           boxShadow:CARD_SHADOW, overflow:"hidden" }
@@ -3067,8 +3092,10 @@ function TodayHome(p){
   var callCard = cardShell("Call or email", calls.length || null, [btn(slim ? "Open list" : "Open as list", function(){ p.onPick("call"); }, false, null)], callBody,
     h(HelpBtn, { open:helpFor === "call", onClick:flipHelp("call"), label:"How this list works" }));
 
-  var needBtn = p.mergeTotal > 0 ? h("button", { type:"button", className:"ct-need", onClick:function(){ (p.onOpenMergeReview || p.onMergeReview)(); } },
-    h("b", null, "Needs you"), h("span", null, p.mergeTotal + " possible merge" + (p.mergeTotal === 1 ? "" : "s")), chev()) : null;
+  function need(key, text, go){ return h("button", { key:key, type:"button", className:"ct-need", onClick:go }, h("b", null, "Needs you"), h("span", null, text), chev()); }
+  var needBtn = [
+    p.mergeTotal > 0 ? need("m", p.mergeTotal + " possible merge" + (p.mergeTotal === 1 ? "" : "s"), function(){ (p.onOpenMergeReview || p.onMergeReview)(); }) : null,
+    p.similarTotal > 0 ? need("s", p.similarTotal + " similar lead" + (p.similarTotal === 1 ? "" : "s"), function(){ p.onOpenSimilar(); }) : null];
 
   function tipOf(t){ return (FILTERS.filter(function(f){ return f.id === t.id; })[0] || {}).tip || t.tip || ""; }
   function chip(t){
@@ -4450,6 +4477,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   
   
   const [mergeSuggestions, setMergeSuggestions] = useState([]);
+  const [similarLeads, setSimilarLeads] = useState([]);
   const [mergeConfirm, setMergeConfirm] = useState(null);
   const [mergeBusyId, setMergeBusyId] = useState("");
   
@@ -4499,6 +4527,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
         setAll((res && res.leads) || []);
         setStatus("ok"); setErrMsg("");
         if (r[1]) setMergeSuggestions(r[1]);
+        loadSimilar();
         if (r[2]) { setAddOrders(r[2]); setAddOrdersErr(""); }
         setRefreshing(false);
         say("Data refreshed");
@@ -4536,6 +4565,12 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     prefetchClear_();   
     gs("getMergeSuggestions").then(rows => setMergeSuggestions(rows || [])).catch(() => {});
   }, []);
+  const [noRepMine, setNoRepMine] = useState(false);   
+  const loadSimilar = useCallback(() => {
+    gs("getSimilarLeads").then(rows => setSimilarLeads(rows || [])).catch(() => {});
+    gs("getAccount").then(a => setNoRepMine(!!a && NO_REP_ALERT_FOR_.indexOf(a.name) > -1)).catch(() => {});
+  }, []);
+  useEffect(() => { const t = setTimeout(loadSimilar, 1500); return () => clearTimeout(t); }, [loadSimilar]);
   useEffect(() => { loadMergeSuggestions(); }, [loadMergeSuggestions]);
 
   
@@ -4645,6 +4680,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   
   
   function openMergeReview(){ setScreen("merges"); }
+  function openSimilar(){ setScreen("similar"); }
   
   function openAddOrders(){ setScreen("addOrders"); loadAddOrders(); }
 
@@ -4676,6 +4712,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     return (mergeSuggestions || []).filter(sug =>
       isMyRep({ salesRep: sug.customerSalesRep || sug.leadSalesRep }));
   }, [mergeSuggestions, isMyRep]);
+  const visibleSimilar = useMemo(() => (similarLeads || []).filter(s => (!s.leadSalesRep && !s.customerSalesRep ? showAllReps || noRepMine : (s.leadSalesRep && isMyRep({ salesRep: s.leadSalesRep })) || (s.customerSalesRep && isMyRep({ salesRep: s.customerSalesRep })))), [similarLeads, isMyRep, showAllReps, noRepMine]);
 
   
   
@@ -4696,8 +4733,9 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   const onDismissMerge = useCallback((sug) => {
     const key = sug.leadId + "|" + sug.customerId;
     setMergeBusyId(key);
-    gs("dismissMergeSuggestion", sug.leadId, sug.customerId)
+    gs(sug.similar ? "dismissSimilarLeads" : "dismissMergeSuggestion", sug.leadId, sug.customerId)
       .then(() => {
+        if (sug.similar) { setSimilarLeads(prev => prev.filter(s => !(s.leadId === sug.leadId && s.customerId === sug.customerId) && !(s.leadId === sug.customerId && s.customerId === sug.leadId))); loadSimilar(); }
         setMergeSuggestions(prev => prev.filter(s => !(s.leadId === sug.leadId && s.customerId === sug.customerId)));
         setMergeConfirm(null);
         say("Dismissed — won't be suggested again.");
@@ -4711,7 +4749,9 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     setMergeBusyId(key);
     gs(sug.bothLeads ? "mergeLeads" : "mergeAccounts", sug.leadId, sug.customerId)
       .then(() => {
-        setMergeSuggestions(prev => prev.filter(s => s.leadId !== sug.leadId));   
+        setMergeSuggestions(prev => prev.filter(s => s.leadId !== sug.leadId));
+        setSimilarLeads(prev => prev.filter(s => s.leadId !== sug.leadId && s.customerId !== sug.leadId));
+        if (sug.bothLeads) loadSimilar();   
         setMergeConfirm(null);
         setMergePicker(null);
         
@@ -5178,7 +5218,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     React.createElement(Detail, {
       key: openId + ":" + detailVer,
       id: openId, ship: openShip, classes, say, myName, salesReps, sources,
-      mergeSuggestions,
+      mergeSuggestions: (mergeSuggestions || []).concat(similarLeads || []),
       onMergeReview: sug => setMergeConfirm(sug),
       onMergePick: rec => setMergePicker(rec),
       onPatch: patch => patchLead(openId, patch),
@@ -5235,6 +5275,8 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       tabCounts, status, errMsg, myName, all, routePlan, inScope: all.filter(isMyRep), fuText, gaps, scopeKey: myName + "|" + showAllReps, noRepLeads: noRepAll, salesReps, onAssign: onRowAssign,
       mergeSuggestions: visibleMergeSuggestions,
       mergeTotal: visibleMergeSuggestions.length,
+      similarTotal: visibleSimilar.length,
+      onOpenSimilar: openSimilar,
       onMergeReview: sug => setMergeConfirm(sug),
       onOpenMergeReview: openMergeReview,
       addOrdersCount,
@@ -5285,10 +5327,11 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     React.createElement(Toast, { msg: toast })
   );
 
-  if (screen === "merges") return React.createElement(Shell, null,
+  if (screen === "merges" || screen === "similar") return React.createElement(Shell, null,
     React.createElement(TopBar, { myName, showAllReps, onToggleAllReps: toggleAllReps, onHome: goHome }),
     React.createElement(MergeReviewScreen, {
-      suggestions: showAllReps ? mergeSuggestions : visibleMergeSuggestions,
+      key: screen, leads: screen === "similar",
+      suggestions: screen === "similar" ? (showAllReps ? similarLeads : visibleSimilar) : showAllReps ? mergeSuggestions : visibleMergeSuggestions,
       showAllReps,
       onBack: goHome,
       onReview: sug => setMergeConfirm(sug)
@@ -5297,6 +5340,11 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       sug: mergeConfirm,
       busy: mergeBusyId === (mergeConfirm.leadId + "|" + mergeConfirm.customerId),
       onMerge: () => onConfirmMerge(mergeConfirm),
+      onSwap: () => setMergeConfirm(s => {
+        const o = { ...s };
+        Object.keys(s).forEach(k => { if (k.indexOf("lead") === 0) { const c = "customer" + k.slice(4); o[k] = s[c] || ""; o[c] = s[k]; } });
+        return o;
+      }),
       onDismiss: () => onDismissMerge(mergeConfirm),
       onClose: () => setMergeConfirm(null)
     }) : null,
@@ -5667,7 +5715,8 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
         ? React.createElement(FollowUps, { items: hiddenCount > 0 ? fuItems.filter(x => rows.some(l => String(l.id) === x.lead)) : fuItems, doneItems: fuDoneItems, loaded: !!fus, err: fuErr, q, all, onRetry: loadFu, onOpen: id => setOpenId(id), onDone: fuDone, onSave: fuSave, onAdd: fuAdd, onRemove: fuRemove, onReopen: fuReopen, onNote: fuNote })
       : (!rows.length && !hiddenCount)
         ? React.createElement("div", { style:{ padding:40, textAlign:"center", fontSize:13, color:C.muted } },
-            q ? (otherHits && !searchAll ? "No matches in your own customers." : "No matches.") : "Nothing here.")
+            q ? (otherHits && !searchAll ? "No matches in your own customers." : "No matches.") : "Nothing here.",
+            q && !otherHits ? React.createElement(NearNames, { list: all, text: q, onOpen: id => setOpenId(id) }) : null)
       : React.createElement("div", { className:"lp-tbl-card ct-list" },
           React.createElement("table", { className:"lp-tbl" },
           
@@ -10763,6 +10812,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:760px){html.ct-srch .ct-cancel{display:block}html.ct-srch :is(.lp-topbar,.ct-hid,.ct-newrow,.ct-swrap,.ct-embed .ct-rhead,.sbm-stats,.sbm-phonebar,.sbm-filters){display:none !important}html.ct-srch .lp-shell{padding-top:env(safe-area-inset-top)}html.ct-srch .lp-head:has(>.ct-ltitle),html.ct-srch body .lp-hid.lp-hid{display:none !important}html.ct-srch .ct-lbar{flex-wrap:nowrap !important;padding-top:8px !important;padding-bottom:8px !important}html.ct-srch .ct-lbar>*:not(.ct-lsearch):not(.ct-cancel){display:none !important}html.ct-srch .ct-sheet-wrap{padding-top:calc(8px + env(safe-area-inset-top)) !important}html.ct-srch .ct-sheet>div:first-child:not(.ct-sheet-body){display:none !important}html.ct-srch .ct-sheet-body{padding-top:8px !important}html.ct-srch .ct-sheet .ct-sbar{top:-8px}html.ct-srch .ct-embed .ct-rhead+div{padding-top:2px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-hscroll{padding-top:0 !important}html.ct-srch .ct-hin>*:not(.ct-hsearch):not(.ct-hres):not(.ct-shint){display:none !important}html.ct-srch .ct-hsearch.ct-hsearch{position:sticky;top:0;z-index:5;flex-wrap:nowrap !important;align-items:center !important;background:#F5F6F1;margin:0 -14px !important;padding:8px 14px !important}html.ct-srch .ct-hsearch>button:not(.ct-cancel){display:none !important}html.ct-srch .ct-hres{margin:0 !important}html.ct-srch .ct-hres>div{margin-top:2px !important}html.ct-srch .ct-shint{display:block;padding:14px 2px;font-size:14px;color:#5B655C}}",
     ".ct-tmc{margin:0 0 4px;font-size:14px;color:#5B655C}.ct-tmb{display:block;box-sizing:border-box;width:100%;margin:10px 0 0;padding:12px 14px;border:1px solid #D5DACF;border-radius:10px;background:#fff;text-align:left;cursor:pointer}.ct-tmb:hover{background:#F4F7F1}.ct-tmb b{display:block;font-size:15px;font-weight:600}.ct-tmb small,.ct-tmr small{display:block;margin-top:2px;font-size:13px;color:#5B655C;overflow-wrap:anywhere}.ct-tmn{margin:12px 0 0;font-size:13px;line-height:1.45;color:#5B655C}.ct-tml{display:block;margin:14px 0 6px;font-size:13px;font-weight:600;color:#5B655C}.ct-tmr{display:flex;align-items:center;gap:11px;box-sizing:border-box;width:100%;min-height:46px;margin:0 0 7px;padding:8px 12px;border:1px solid #D5DACF;border-radius:10px;background:#fff;text-align:left;cursor:pointer}.ct-tmr.on{border-color:#1F3D2E;background:#EEF4EC}.ct-tmr i{flex:none;box-sizing:border-box;width:17px;height:17px;border:1.5px solid #9AA596;border-radius:50%;background:#fff}.ct-tmr.on i{border:5px solid #1F3D2E}.ct-tmr span{min-width:0}.ct-tmr b{display:block;font-size:14.5px;font-weight:600;overflow-wrap:anywhere}.ct-tmi{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid #D5DACF;border-radius:10px;background:#fff;font-size:15px;line-height:1.45}.ct-tmerr{margin:10px 0 0;font-size:14px;font-weight:600;color:#A33A2C}.ct-tm2{margin:14px 0 10px;padding-top:12px;border-top:1px solid #E1E5DA}.ct-tm2>b{display:block;margin-bottom:8px;font-size:14px;font-weight:600}.ct-tm2>div{display:flex;gap:8px}.ct-tm2 button{flex:1 1 0;min-height:40px}@media (min-width:761px){.ct-tm2 button{flex:none}}",
+    ".ct-near{margin-top:10px;text-align:left}.ct-near .t{margin-bottom:6px;font-size:13px;font-weight:600;color:#5B655C}.ct-near button{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;box-sizing:border-box;width:100%;min-height:44px;padding:10px 4px;border:0;border-top:1px solid #EAEDE5;background:none;text-align:left;cursor:pointer}.ct-near b{font-size:14px;font-weight:600;color:#1C1F1B}.ct-near span{font-size:12.5px;color:#5B655C}",
     ".ct-wnb{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#2F8F4E;color:#fff;font-size:12px;font-weight:700;line-height:1}.ct-wnb.top{position:absolute;top:-5px;right:-5px;border:2px solid #1F3D2E;pointer-events:none}.ct-wnrow{display:flex;gap:10px;padding:13px 0;font-size:15px;line-height:1.4}.ct-wnrow i{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%}.ct-wnrow.new i{background:#2F8F4E}.ct-wnrow.new span{font-weight:600}.ct-wnrow span{flex:1;min-width:0}.ct-wnrow time{flex:none;color:#5B655C;font-size:13px;line-height:21px}",
     ".ct-round{display:none;width:44px;height:44px;flex:none;padding:0;place-items:center;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;cursor:pointer}.ct-mitem{display:flex;align-items:center;box-sizing:border-box;width:100%;height:46px;min-height:46px !important;padding:0 16px;border:0;background:none;font-size:16px;font-weight:600;color:#1C1F1B;text-align:left;text-decoration:none;cursor:pointer}.ct-mitem:active{background:#E4ECE4}.ct-mseg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-bottom:1px solid #EEF0EA;font-size:16px;font-weight:600}.ct-mseg>div{display:flex;padding:2px;border-radius:11px;background:#E4ECE4}.ct-mseg button{white-space:nowrap;min-height:36px !important;padding:0 11px;border:0;border-radius:9px;background:none;color:#1F3D2E;font-size:14px;font-weight:600;cursor:pointer}.ct-mseg button[aria-pressed=true]{background:#1F3D2E;color:#fff}",
     "@media (max-width:760px){.ct-round{display:grid}.ct-ava{display:none !important}.lp-topbar{padding-left:calc(14px + env(safe-area-inset-left)) !important;padding-right:calc(14px + env(safe-area-inset-right)) !important;padding-bottom:10px !important;padding-top:calc(10px + env(safe-area-inset-top)) !important}.lp-topbar>div:last-child{gap:8px !important}html:not(.ct-srch) :is(.ct-hsearch,.ct-lbar,.ct-sbar).nq{display:none !important}.ct-who,.lp-head .ct-more{display:none !important}.ct-addl{width:42px;height:38px;min-height:38px;padding:0 !important;justify-content:center;border-radius:10px !important}.ct-addl .lp-linklab{display:none !important}.ct-addl svg{display:block !important;width:18px !important;height:18px !important}.lp-shell .lp-head .ct-ltitle.ct-ltitle{flex:1;font-size:20px !important}}",
