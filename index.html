@@ -1617,8 +1617,50 @@ function Tooltips(){
 
 
 
+
+
+const WHATS_NEW = [
+  { n:7, d:"2027-01-02", t:"Follow-ups are now a to-do list" },
+  { n:6, d:"2027-01-01", t:"Improved Home page on the computer" },
+  { n:5, d:"2027-01-01", t:"Customer page shows fulfillment and credits" },
+  { n:4, d:"2027-01-01", t:"Visits shows today and the next 4 days" },
+  { n:3, d:"2027-01-01", t:"Hold a visit to move it up or down" },
+  { n:2, d:"2027-01-01", t:"Search also finds people" },
+  { n:1, d:"2027-01-01", t:"Merge two leads of the same business" }
+];
+let wnMem_ = null;
+function wnSeen_(){
+  if (wnMem_ !== null) return wnMem_;
+  const top = WHATS_NEW[0].n;
+  try { const v = localStorage.getItem("ctWhatsNew"); return v === null ? top - 3 : Number(v) || 0; } catch (e) { return top; }
+}
+function wnRead_(){
+  wnMem_ = WHATS_NEW[0].n;
+  try { localStorage.setItem("ctWhatsNew", String(wnMem_)); } catch (e) {}
+}
+function WhatsNew({ seen, onClose }){
+  const h = React.createElement;
+  useEffect(() => {
+    const esc = e => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, []);
+  return ReactDOM.createPortal(h("div", { className:"ct-modal", onClick:onClose, style:{ position:"fixed", inset:0, zIndex:960, display:"flex", alignItems:"center", justifyContent:"center", padding:16, background:"rgba(0,0,0,.45)", fontFamily:FONT, color:C.text } },
+    h("div", { role:"dialog", "aria-label":"What's new", onClick:e => e.stopPropagation(), style:{ background:"#fff", borderRadius:16, maxWidth:460, width:"100%", maxHeight:"80vh", display:"flex", flexDirection:"column" } },
+      h("div", { style:{ padding:"14px 18px", borderBottom:"1px solid " + C.border, display:"flex", alignItems:"center", justifyContent:"space-between" } },
+        h("h2", { style:{ fontFamily:FONT_DISPLAY, fontSize:19, fontWeight:600 } }, "What's new"),
+        h("button", { type:"button", onClick:onClose, "aria-label":"Close", title:"Close", style:{ display:"flex", padding:13, margin:-13 } }, h(X, { style:{ width:18, height:18 } }))),
+      h("div", { style:{ padding:"0 18px 10px", overflowY:"auto" } },
+        WHATS_NEW.map((u, i) => h("div", { key:u.n, className:"ct-wnrow" + (u.n > seen ? " new" : ""), style: i ? { borderTop:"1px solid " + C.borderLight } : null },
+          h("i", { "aria-hidden":true }),
+          h("span", null, u.t),
+          h("time", { dateTime:u.d }, new Date(u.d + "T12:00:00").toLocaleDateString("en-US", { month:"short", day:"numeric" }))))))), document.body);
+}
 function AccountMenu(p){
   var h = React.createElement;
+  var wS = useState(null), wn = wS[0], setWn = wS[1];
+  var fresh = WHATS_NEW.filter(function(u){ return u.n > wnSeen_(); }).length;
+  var freshText = fresh ? ", " + fresh + (fresh === 1 ? " update" : " updates") : "";
   var aS = useState(null), acct = aS[0], setAcct = aS[1];
   var oS = useState(false), open = oS[0], setOpen = oS[1];
   var mS = useState(""), msg = mS[0], setMsg = mS[1];
@@ -1640,19 +1682,23 @@ function AccountMenu(p){
   }
   var viewKey = acct && acct.viewing === acct.name ? "me" : (acct && acct.viewing);
   return h("div", { style:{ position:"relative", flex:"none" } },
-    h("button", { onClick:function(){ setOpen(!open); setMsg(""); }, className:"ct-ava", "aria-label":"Account menu", "aria-expanded":open, title: name ? ("Signed in as " + name) : "Account", style:{ width:40, height:40, borderRadius:"50%", background:C.sage, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, cursor:"pointer", border:"2px solid rgba(255,255,255,.5)" } }, ini),
-    h("button", { type:"button", className:"ct-round ct-dots lp-nogrow", onClick:function(){ setOpen(!open); setMsg(""); }, "aria-label":"Menu", "aria-expanded":open },
+    h("button", { onClick:function(){ setOpen(!open); setMsg(""); }, className:"ct-ava", "aria-label":"Account menu" + freshText, "aria-expanded":open, title: name ? ("Signed in as " + name) : "Account", style:{ width:40, height:40, borderRadius:"50%", background:C.sage, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, cursor:"pointer", border:"2px solid rgba(255,255,255,.5)" } }, ini),
+    h("button", { type:"button", className:"ct-round ct-dots lp-nogrow", onClick:function(){ setOpen(!open); setMsg(""); }, "aria-label":"Menu" + freshText, "aria-expanded":open },
       h("svg", { width:24, height:24, viewBox:"0 0 24 24", fill:"currentColor", "aria-hidden":true }, [5, 12, 19].map(function(y){ return h("circle", { key:y, cx:12, cy:y, r:1.8 }); }))),
+    fresh ? h("span", { className:"ct-wnb top", "aria-hidden":true }, fresh) : null,
+    wn !== null ? h(WhatsNew, { seen:wn, onClose:function(){ setWn(null); } }) : null,
     open ? h("div", null,
       h("div", { onClick:function(){ setOpen(false); }, style:{ position:"fixed", top:0, left:0, right:0, bottom:0, zIndex:9500 } }),
       h("div", { role:"menu", style:{ position:"fixed", top:"calc(58px + env(safe-area-inset-top))", right:10, width:270, maxWidth:"calc(100vw - 20px)", maxHeight:"calc(100vh - 80px)", overflowY:"auto", background:"#fff", color:C.text, borderRadius:14, border:"1px solid " + C.border, boxShadow:"0 10px 30px rgba(20,40,30,.22)", zIndex:9501, paddingBottom:6, textAlign:"left" } },
         h("div", { style:{ padding:"14px 16px", borderBottom:"1px solid " + C.borderLight } },
           h("div", { style:{ fontSize:16, fontWeight:700 } }, name || "Loading..."),
           h("div", { style:{ fontSize:13, color:C.muted, wordBreak:"break-all", marginTop:2 } }, (acct && acct.email) || "")),
-        isPhone_() && window.__ctMenu ? h("div", { style:{ padding:"6px 0", borderBottom:"1px solid " + C.borderLight } },
-          window.__ctMenu.map(function(m){ return m.href
+        h("div", { style:{ padding:"6px 0", borderBottom:"1px solid " + C.borderLight } },
+          h("button", { type:"button", className:"ct-mitem", onClick:function(){ setOpen(false); setWn(wnSeen_()); wnRead_(); } },
+            h("span", { style:{ flex:1 } }, "What's new"), fresh ? h("span", { className:"ct-wnb" }, fresh) : null),
+          (isPhone_() && window.__ctMenu || []).map(function(m){ return m.href
             ? h("a", { key:m.text, className:"ct-mitem", href:m.href, target:"_blank", rel:"noopener", onClick:function(){ setOpen(false); } }, m.text)
-            : h("button", { key:m.text, type:"button", className:"ct-mitem", onClick:function(){ setOpen(false); m.run(); } }, m.text); })) : null,
+            : h("button", { key:m.text, type:"button", className:"ct-mitem", onClick:function(){ setOpen(false); m.run(); } }, m.text); })),
         acct && acct.admin ? h("div", { style:{ padding:"6px 0", borderBottom:"1px solid " + C.borderLight } },
           h("button", { type:"button", className:"ct-mitem", "aria-expanded":viewOpen, onClick:function(){ setViewOpen(!viewOpen); } },
             h("span", { style:{ flex:1 } }, "Viewing as"), h("span", { style:{ color:C.greenText, fontWeight:700 } }, acct.viewing === acct.name ? "Me" : acct.viewing),
@@ -10615,6 +10661,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:760px){.ct-sbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#F5F6F1;padding:6px 0}.ct-sbar input{flex:1;min-width:0;max-width:none !important}.ct-sheet .ct-sbar{background:#fff;top:-14px}.lp-head:has(>.ct-ltitle){flex-wrap:nowrap !important}.ct-ltitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-lsearch{max-width:none !important}}@media (max-width:420px){.lp-head:has(>.ct-ltitle) .ct-ltitle{font-size:16px !important}.lp-head:has(>.ct-ltitle) button{padding-left:9px !important;padding-right:9px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-cancel{display:block}html.ct-srch :is(.lp-topbar,.ct-hid,.ct-newrow,.ct-swrap,.ct-embed .ct-rhead,.sbm-stats,.sbm-phonebar,.sbm-filters){display:none !important}html.ct-srch .lp-shell{padding-top:env(safe-area-inset-top)}html.ct-srch .lp-head:has(>.ct-ltitle),html.ct-srch body .lp-hid.lp-hid{display:none !important}html.ct-srch .ct-lbar{flex-wrap:nowrap !important;padding-top:8px !important;padding-bottom:8px !important}html.ct-srch .ct-lbar>*:not(.ct-lsearch):not(.ct-cancel){display:none !important}html.ct-srch .ct-sheet-wrap{padding-top:calc(8px + env(safe-area-inset-top)) !important}html.ct-srch .ct-sheet>div:first-child:not(.ct-sheet-body){display:none !important}html.ct-srch .ct-sheet-body{padding-top:8px !important}html.ct-srch .ct-sheet .ct-sbar{top:-8px}html.ct-srch .ct-embed .ct-rhead+div{padding-top:2px !important}}",
     "@media (max-width:760px){html.ct-srch .ct-hscroll{padding-top:0 !important}html.ct-srch .ct-hin>*:not(.ct-hsearch):not(.ct-hres):not(.ct-shint){display:none !important}html.ct-srch .ct-hsearch.ct-hsearch{position:sticky;top:0;z-index:5;flex-wrap:nowrap !important;align-items:center !important;background:#F5F6F1;margin:0 -14px !important;padding:8px 14px !important}html.ct-srch .ct-hsearch>button:not(.ct-cancel){display:none !important}html.ct-srch .ct-hres{margin:0 !important}html.ct-srch .ct-hres>div{margin-top:2px !important}html.ct-srch .ct-shint{display:block;padding:14px 2px;font-size:14px;color:#5B655C}}",
+    ".ct-wnb{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#2F8F4E;color:#fff;font-size:12px;font-weight:700;line-height:1}.ct-wnb.top{position:absolute;top:-5px;right:-5px;border:2px solid #1F3D2E;pointer-events:none}.ct-wnrow{display:flex;gap:10px;padding:13px 0;font-size:15px;line-height:1.4}.ct-wnrow i{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%}.ct-wnrow.new i{background:#2F8F4E}.ct-wnrow.new span{font-weight:600}.ct-wnrow span{flex:1;min-width:0}.ct-wnrow time{flex:none;color:#5B655C;font-size:13px;line-height:21px}",
     ".ct-round{display:none;width:44px;height:44px;flex:none;padding:0;place-items:center;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;cursor:pointer}.ct-mitem{display:flex;align-items:center;box-sizing:border-box;width:100%;height:46px;min-height:46px !important;padding:0 16px;border:0;background:none;font-size:16px;font-weight:600;color:#1C1F1B;text-align:left;text-decoration:none;cursor:pointer}.ct-mitem:active{background:#E4ECE4}.ct-mseg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-bottom:1px solid #EEF0EA;font-size:16px;font-weight:600}.ct-mseg>div{display:flex;padding:2px;border-radius:11px;background:#E4ECE4}.ct-mseg button{white-space:nowrap;min-height:36px !important;padding:0 11px;border:0;border-radius:9px;background:none;color:#1F3D2E;font-size:14px;font-weight:600;cursor:pointer}.ct-mseg button[aria-pressed=true]{background:#1F3D2E;color:#fff}",
     "@media (max-width:760px){.ct-round{display:grid}.ct-ava{display:none !important}.lp-topbar{padding-left:calc(14px + env(safe-area-inset-left)) !important;padding-right:calc(14px + env(safe-area-inset-right)) !important;padding-bottom:10px !important;padding-top:calc(10px + env(safe-area-inset-top)) !important}.lp-topbar>div:last-child{gap:8px !important}html:not(.ct-srch) :is(.ct-hsearch,.ct-lbar,.ct-sbar).nq{display:none !important}.ct-who,.lp-head .ct-more{display:none !important}.ct-addl{width:42px;height:38px;min-height:38px;padding:0 !important;justify-content:center;border-radius:10px !important}.ct-addl .lp-linklab{display:none !important}.ct-addl svg{display:block !important;width:18px !important;height:18px !important}.lp-shell .lp-head .ct-ltitle.ct-ltitle{flex:1;font-size:20px !important}}",
     "@media (max-width:760px){.lp-shell.lp-shell{padding-bottom:calc(65px + var(--ct-sb,0px))}.lp-shell .ct-tabs button{flex:1 1 0;min-width:0;min-height:64px;justify-content:center;gap:3px;padding:7px 2px;border-top:3px solid transparent;font-size:12px;font-weight:600}.lp-shell .ct-tabs button[aria-current=page]{background:#E4ECE4;border-top-color:#1F3D2E;font-weight:800}.lp-shell .ct-tabs svg{width:24px;height:24px}.lp-shell .ct-tabs .ct-cl>span{display:none}}",
