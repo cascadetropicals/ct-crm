@@ -1190,6 +1190,8 @@ const COL_ABOUT = {
 const TEMP_RANK = { hot:3, warm:2, cold:1 };
 
 const dayText_ = s => String(s || "").replace(/\b(\d{1,2})\/(\d{1,2})\b/, (m, a, b) => (["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][a - 1] || a) + " " + Number(b)).replace(/^([A-Z][a-z]{2}), /, "$1 ");
+
+const FOLD_ = {};
 const PHONE_SORTS_ = [["","Standard order"],["lead:asc","Name A to Z"],["sales12:desc","Highest sales, 12 months"],["sales3:desc","Highest sales, 3 months"],["salesThisMonth:desc","Highest sales, this month"],["lastOrder:desc","Last order: newest first"],["lastOrder:asc","Last order: oldest first"],["followUp:asc","Next follow-up first"]];
 const SORTS = {
   lead:      { label:"Account",     dir:"asc",  type:"text", get:l => l.name || "" },
@@ -6969,6 +6971,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
   useClickAway_([recurBtnRef, recurPanelRef], showRecurInfo, () => setShowRecurInfo(false));
   
   const [fuOpen, setFuOpen] = useState(false);
+  const [folds_, setFolds_] = useState(FOLD_);
   const [fuDate, setFuDate] = useState("");     
   const [fuMonth, setFuMonth] = useState("");   
   const [fuDay, setFuDay] = useState("");       
@@ -7949,6 +7952,43 @@ title:"Back",
   
   
   
+  const Fold = (key, t, sum) => React.createElement("button", {
+    type:"button", className:"ct-fold lp-hover", "aria-expanded": !!folds_[key],
+    onClick: () => { FOLD_[key] = !FOLD_[key]; setFolds_(Object.assign({}, FOLD_)); }
+  },
+    React.createElement("span", { className:"ct-foldt" }, t),
+    React.createElement("span", { className:"ct-folds" }, folds_[key] ? null : sum),
+    React.createElement(folds_[key] ? ArrowUp : ArrowDown, { style:{ width:14, height:14, flex:"none" } }));
+  const yearTop_ = (d.salesByYear || []).find(y => y.disp);
+
+  
+  const ffc_ = orderFrequency && orderFrequency.ffc;
+  const ffcN_ = n => Number(n || 0).toLocaleString("en-US");
+  const ffcP_ = n => n == null ? "\u2014" : n.toFixed(1) + "%";
+  const ffcBadF_ = (x, i) => x.f != null && ffc_.all[i].f != null && x.f < ffc_.all[i].f;
+  const ffcBadC_ = (x, i) => x.cp != null && ffc_.all[i].cp != null && x.cp > ffc_.all[i].cp;
+  const ffcV_ = (txt, bad) => React.createElement("b", { style: bad ? { color:C.red } : null }, txt);
+  const ffcRow_ = (k, v, subs) => React.createElement("div", { key:k, className:"ct-ffr" },
+    React.createElement("span", { className:"ct-ffk" }, k),
+    React.createElement("span", { className:"ct-ffv" }, v),
+    subs.filter(Boolean).map((s, i) => React.createElement("span", { key:i, className:"ct-ffs" }, s)));
+  const ffcAvg_ = n => n == null ? "" : ` \u00b7 company average ${ffcP_(n)}`;
+  const ffcSum_ = !ffc_ ? null : React.createElement(React.Fragment, null, ffcP_(ffc_.per[0].f),
+    ffc_.credits ? [" \u00b7 ", React.createElement("span", { key:"c", style: ffcBadC_(ffc_.per[0], 0) ? { color:C.red, fontWeight:600 } : null }, ffcP_(ffc_.per[0].cp))] : null);
+  const ffcBody_ = () => {
+    const L = ffc_.last, per = ["12 months", "3 months"];
+    return React.createElement("div", { className:"ct-ff", style:{ border:`1px solid ${C.border}`, borderRadius:14, padding:"2px 14px", background:"#fff", boxShadow:CARD_SHADOW } },
+      L ? ffcRow_("Last order shipped", React.createElement(React.Fragment, null, React.createElement("b", null, L.date), ` \u00b7 $${ffcN_(L.amt)}`), [
+        L.walk ? "Walk-in order" : `Fulfillment ${ffcP_(L.f)} (${ffcN_(L.p)} of ${ffcN_(L.o)} units)`,
+        ffc_.credits ? (L.c ? `Credits $${ffcN_(L.c)}` : "No credits so far") : ""]) : null,
+      ffc_.per.map((x, i) => ffcRow_("Fulfillment, " + per[i], ffcV_(x.o ? ffcP_(x.f) : "No orders", ffcBadF_(x, i)),
+        [x.o ? `${ffcN_(x.p)} of ${ffcN_(x.o)} units${ffcAvg_(ffc_.all[i].f)}` : ""])),
+      ffc_.credits ? ffc_.per.map((x, i) => ffcRow_("Credits, " + per[i], ffcV_(x.s ? ffcP_(x.cp) : x.c ? "$" + ffcN_(x.c) : "No orders", ffcBadC_(x, i)),
+        [x.s ? `$${ffcN_(x.c)} of $${ffcN_(x.s)}${ffcAvg_(ffc_.all[i].cp)}` : "",
+         i === 0 && ffc_.codes.length ? "By ERP code: " + ffc_.codes.map(k => `${k[0]}\u00a0$${ffcN_(k[1])}`).join(", ") : ""]))
+        : ffcRow_("Credits", "Not available right now", []));
+  };
+
   const retailPricingChip = d.retailPricingOn
     ? React.createElement(Chip, {
         s:{ bg:"#F1E9FA", fg:C.purple, br:"#D9C3EF" },
@@ -8331,8 +8371,8 @@ title:"Back",
               (staff || []).slice().sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0)).map(renderStaffContact)
             ),
 
-            Label("History"),
-            React.createElement("div", {
+            Fold("history", "History", d.sales3 ? d.sales3 + " in 3 months" : d.lastOrder ? "Last order " + d.lastOrder : "No orders yet"),
+            !folds_.history ? null : React.createElement("div", {
               style:{ border:`1px solid ${C.border}`, borderRadius:14, padding:"2px 14px", background:"#fff", boxShadow:CARD_SHADOW }
             },
               Field("Last order", lastOrder, "Most recent order date from the ERP. " + LAST_ORDER_LOOKBACK_NOTE),
@@ -8345,8 +8385,8 @@ title:"Back",
             
             
             
-            (d.salesByYear || []).some(y => y.disp) ? Label("Sales by Year") : null,
-            (d.salesByYear || []).some(y => y.disp)
+            yearTop_ ? Fold("years", "Sales by Year", `${yearTop_.disp} in ${yearTop_.year}${yearTop_.ytd ? " so far" : ""}`) : null,
+            (yearTop_ && folds_.years)
               ? React.createElement("div", { className:"ct-years",
                   style:{ border:`1px solid ${C.border}`, borderRadius:14, padding:"2px 14px", background:"#fff", boxShadow:CARD_SHADOW }
                 },
@@ -8368,6 +8408,10 @@ title:"Back",
             
             
             
+            ffc_ ? Fold("ffc", "Fulfillment / Credits", ffcSum_)
+              : (orderFrequency === null && d.lastOrder && !d.notInErp) ? Fold("ffc", "Fulfillment / Credits", "Loading\u2026") : null,
+            ffc_ && folds_.ffc ? ffcBody_() : null,
+
             Label("Order Frequency"),
             React.createElement("div", { className:"ct-freq", style:{ display:"flex", gap:8, flexWrap:"wrap" } },
               React.createElement(SalesByMonthStat, {
@@ -10743,6 +10787,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     "@media (max-width:760px){:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='font-size: 10px'],:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='font-size: 10.5px'],:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='font-size: 11px'],:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='font-size: 11.5px']{font-size:12px !important}:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='font-size: 12.5px'],:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='font-size: 13px'],:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='font-size: 13.5px'],:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='font-size: 14.5px']{font-size:14px !important}:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='IBM Plex Mono']{font-family:inherit !important;font-variant-numeric:tabular-nums}.ct-next.ct-next,.ct-temp.ct-temp{font-size:12px !important}.ct-chip.ct-chip,.ct-vall.ct-vall,.ct-showall.ct-showall,.ct-cnote.ct-cnote,.ct-hbox.ct-hbox,.ct-hbox.ct-hbox button,.ct-vrm.ct-vrm,.sbm-pbtn.sbm-pbtn,.ct-jr-t.ct-jr-t,.ct-jr-set.ct-jr-set,.ct-vempty.ct-vempty>button,.ct-vhtop.ct-vhtop{font-size:14px !important}.ct-quick.ct-quick>*,.ct-vq.ct-vq>*,.ct-vh.ct-vh{font-size:12px !important}.ct-frow.ct-frow{font-size:15px !important}.ct-frow.ct-frow>span:first-child{font-size:14px}}",
     "@media (max-width:760px){.lp-shell.lp-shell.lp-shell.lp-shell h1,.lp-shell.lp-shell.lp-shell h1.ct-ltitle.ct-ltitle,.lp-shell.lp-shell .ct-rhead.ct-rhead [style*='Fraunces'],.lp-shell .ct-det.ct-det h2{font-size:22px !important;line-height:1.25 !important}.ct-embed .ct-rhead>svg{display:none !important}.ct-embed .ct-rhead.ct-rhead{padding:4px 14px 10px !important}.lp-shell section h2,.lp-shell .ct-embed h2{font-size:17px !important}:is(.ct-modal,.ct-sheet,.ct-fpanel) :is(h2,.ct-fhd b),.ct-fhd.ct-fhd b{font-size:19px !important}}",
     "@media (max-width:700px){.ct-list .lp-tbl tbody{margin:10px 0 14px;background:#fff;border:1px solid #DDE2D8;border-radius:14px;overflow:hidden}.ct-list .lp-tbl tbody tr.lp-row.lp-row{margin:0;border:0;border-top:1px solid #EBEEE7;border-radius:0;box-shadow:none;background:#fff;padding:10px 14px}.ct-list .lp-tbl tbody tr.lp-row.lp-row:first-child{border-top:0}.ct-list .lp-tbl tbody tr.lp-row.lp-over{box-shadow:inset 3px 0 0 #B4553F}.ct-vcard.ct-vcard{margin:0;border:1px solid #DDE2D8 !important;border-bottom-width:0 !important;border-radius:0}.ct-vcard.now{background:#F0F4EE}.ct-vbar+.ct-vcard.ct-vcard{border-radius:14px 14px 0 0}.ct-vcard.ct-vcard:last-child{border-bottom-width:1px !important;border-radius:0 0 14px 14px}.ct-vcard.ct-vcard:has(.ct-vempty){margin:0}.ct-fitem.ct-fitem.ct-fitem.ct-fitem{margin:0 !important;border-radius:0 !important;border-bottom-width:0 !important;padding:12px 14px !important}.ct-fitem.ct-fitem.ct-fitem.ct-fitem:first-child{border-radius:14px 14px 0 0 !important}.ct-fitem.ct-fitem.ct-fitem.ct-fitem:last-child{border-bottom-width:1px !important;border-radius:0 0 14px 14px !important}.ct-fitem.ct-fitem.ct-fitem.ct-fitem:only-child{border-radius:14px !important}}",
+    ".ct-fold{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 2px;border:none;border-top:1px solid #DFE0D8;background:transparent;cursor:pointer;font:inherit;font-size:13px;color:#6B6F68;text-align:left}div:not(.ct-fold)+.ct-fold{margin-top:12px}.ct-fold:focus-visible{outline:2px solid #1F3D2E;outline-offset:-2px}.ct-foldt{font-weight:600;color:#1C1F1B;white-space:nowrap}.ct-folds{flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-ffr{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:12px;padding:9px 0;font-size:13px}.ct-ffr+.ct-ffr{border-top:1px solid #EEEFE8}.ct-ffk{color:#6B6F68;flex:none}.ct-ffv{text-align:right;min-width:0}.ct-ffs{flex:0 0 100%;text-align:right;color:#6B6F68;font-size:12px;margin-top:2px;overflow-wrap:anywhere}@media (max-width:760px){.ct-fold.ct-fold{min-height:46px !important;font-size:14px}.ct-foldt{font-size:15px}.ct-ffr{font-size:14px}.ct-ffs{font-size:13px}}",
     "@media (max-width:760px){.ct-lock,.ct-pencil{display:none !important}:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='text-transform: uppercase']{text-transform:none !important;letter-spacing:0 !important}.ct-lab.ct-lab{font-size:15px !important;color:#1C1F1B !important;margin:18px 0 7px !important}.ct-lab.ct-yn.ct-yn{margin:10px 0 !important}}",
     "@media (max-width:760px){:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='border-radius: 4px'],:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='border-radius: 5px'],:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='border-radius: 6px'],:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='border-radius: 8px'],.sbm-pbtn.sbm-pbtn,.ct-clear.ct-clear,.ct-vtools.ct-vtools button,.ct-vmore.ct-vmore>*{border-radius:10px !important}:is(.lp-shell,.ct-modal,.ct-sheet,.ct-fpanel) [style*='border-radius: 12px'],.lp-shell section{border-radius:14px !important}.sbm-stat.sbm-stat{border-radius:14px !important}}",
     "@media (max-width:760px){.ct-modal.ct-modal{align-items:flex-end !important;padding:calc(20px + env(safe-area-inset-top)) 0 0 !important}.ct-modal.ct-modal>div{max-width:none !important;max-height:100% !important;border-radius:16px 16px 0 0 !important;padding-bottom:var(--ct-sb,0px)}.ct-fbg.ct-fbg{align-items:flex-end}.ct-fpanel.ct-fpanel{width:100%;height:auto;max-height:calc(100% - 20px - env(safe-area-inset-top));padding-top:0;border-radius:16px 16px 0 0}}",
