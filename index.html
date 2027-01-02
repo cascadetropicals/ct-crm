@@ -10203,17 +10203,18 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
     endPick();
     st.el = el; st.element = d.element; st.path = d.path; st.screen = screenName();
     st.actions = trail.slice(-5).join(' > '); st.shot = ''; st.thumb = ''; st.msg = '';
-    setTimeout(function () { snap(rc, openForm); }, 80);
+    var mine = st;
+    setTimeout(function () { snap(rc, function () { if (st === mine && !pickOn && !back) openForm(); }); }, 80);
   }
   function snap(rc, done) {
-    var fin = false;
-    function end() { if (!fin) { fin = true; try { if (st.el && st.el.removeAttribute) st.el.removeAttribute('data-pfb-t'); } catch (e) {} done(); } }
+    var fin = false, mine = st;
+    function end() { if (!fin) { fin = true; try { if (mine.el && mine.el.removeAttribute) mine.el.removeAttribute('data-pfb-t'); } catch (e) {} done(); } }
     setTimeout(end, 15000);
     loadLib(function (ok) {
       if (!ok || !window.html2canvas) return end();
       var sc = Math.min(1, 900 / Math.max(1, window.innerWidth));
       try {
-        if (st.el && st.el.setAttribute) st.el.setAttribute('data-pfb-t', '1');
+        if (mine.el && mine.el.setAttribute) mine.el.setAttribute('data-pfb-t', '1');
         window.html2canvas(document.body, {
           x: window.pageXOffset, y: window.pageYOffset, width: window.innerWidth, height: window.innerHeight,
           scale: sc, useCORS: true, logging: false, backgroundColor: '#F5F6F1',
@@ -10234,7 +10235,7 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
             g.strokeRect(rc.left * sc, rc.top * sc, rc.width * sc, rc.height * sc);
           }
           var url = cv.toDataURL('image/jpeg', 0.62);
-          st.shot = url.split(',')[1] || ''; st.thumb = url;
+          mine.shot = url.split(',')[1] || ''; mine.thumb = url;
           end();
         }).catch(function () { end(); });
       } catch (e) { end(); }
@@ -10308,12 +10309,13 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
     sync();
   }
   function doSend() {
+    var mine = st;
     st.busy = true; st.msg = ''; paint();
     var p = { type: st.type, text: st.text, screen: st.screen, element: st.element, path: st.path, actions: st.actions, photos: (st.useShot && st.shot) ? [st.shot] : [] };
     try {
       google.script.run
-        .withSuccessHandler(function () { st.busy = false; thanks(); })
-        .withFailureHandler(function (e) { st.busy = false; st.msg = 'Could not send: ' + ((e && e.message) || 'try again'); paint(); })
+        .withSuccessHandler(function () { mine.busy = false; if (st === mine) thanks(); })
+        .withFailureHandler(function (e) { mine.busy = false; mine.msg = 'Could not send: ' + ((e && e.message) || 'try again'); if (st === mine) paint(); })
         .submitPointFeedback(p);
     } catch (e) { st.busy = false; st.msg = 'Could not send. Try again.'; paint(); }
   }
@@ -10321,7 +10323,8 @@ const __REPORT_COMPONENTS = { salesByMonth: SalesByMonthReport, annualProjection
     if (!card) return;
     while (card.firstChild) card.removeChild(card.firstChild);
     card.appendChild(mk('div', 'font-size:17px;font-weight:700;padding:14px 4px;text-align:center;', 'Thank you. Sent to the tech team.'));
-    setTimeout(function () { closeAll(); st = fresh(); }, 1600);
+    var mine = st;
+    setTimeout(function () { if (st === mine) { closeAll(); st = fresh(); } }, 1600);
   }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
