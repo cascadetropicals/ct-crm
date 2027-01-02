@@ -1150,8 +1150,6 @@ function statusTip(status){
 }
 
 const pad = n => (n<10?"0":"")+n;
-const isoInDays = n => { const d=new Date(); d.setDate(d.getDate()+n);
-  return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
 
 function netErr_(e){
   const m = String((e && e.message) || e);
@@ -4828,7 +4826,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
   const fuText = useMemo(() => { const o = {}; ((fus && fus.list) || []).slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(e => { if (!o[e.lead]) o[e.lead] = e.label || " "; }); return o; }, [fus]);
   function fuLocal(lead, fn){   
     const list = fn(((window.__ctFu && window.__ctFu.list) || []));
-    window.__ctFu = { list }; setFus(window.__ctFu);
+    window.__ctFu = { ...window.__ctFu, list }; setFus(window.__ctFu);
     if (lead) patchLead(lead, fuSummary_(list.filter(e => e.lead === String(lead))));
   }
   function fuVisit(pid, o){ const d = window.__ctVC.data; if (d) { window.__ctVC.data = { ...d, plan: d.plan.map(p => p.pid === pid ? { ...p, ...o } : p) }; setVcN(n => n + 1); } }
@@ -4836,6 +4834,8 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
     const next = it.type === "recurring" ? fuNextYear_(it.date, today) : "";
     const job = it.pid ? gs("visitsClearFollow", it.pid) : next ? gs("changeFollowUp", it.id, next, it.label) : gs("removeFollowUp", it.id, "Done");
     return job.then(() => {
+      if (!it.pid && !next) window.__ctFu = { ...window.__ctFu, done: [{ id: it.id, lead: it.lead, type: it.type, date: it.date, label: it.label, doneAt: today }].concat(((window.__ctFu || {}).done || []).filter(e => e.id !== it.id)) };
+      if (note) FU_NOTED_[it.id] = 1;
       if (it.pid) fuVisit(it.pid, { follow: false });
       else fuLocal(it.lead, l => next ? l.map(e => e.id === it.id ? { ...e, date: next } : e) : l.filter(e => e.id !== it.id));
       if (!note) return;
@@ -4849,6 +4849,11 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       fuLocal(it.lead, l => l.map(e => e.id === it.id ? { ...e, date, label: text } : e));
     });
   }
+  const fuDoneItems = useMemo(() => fuBuild_({ fus: fus && { list: fus.done || [] }, visits: null, all, isMyRep, me: myFirstName, showAll: showAllReps, leadsOnly, q }).sort((a, b) => b.doneAt.localeCompare(a.doneAt)), [fus, all, isMyRep, myFirstName, showAllReps, leadsOnly, q, people]);
+  const fuFail = e => { say("Not saved. " + ((e && e.message) || "Please try again.")); throw e; };
+  function fuReopen(it){ return gs("reopenFollowUp", it.id).then(() => loadFu()).then(() => { fuLocal(it.lead, l => l); say("Open again"); }, fuFail); }
+  function fuNote(it){ return gs("addNote", it.lead, "Follow-up done" + (it.label ? ": " + it.label : ".")).then(() => { FU_NOTED_[it.id] = 1; say("Added to the customer's notes"); }, fuFail); }
+  function fuRemove(it){ return gs("removeFollowUp", it.id).then(() => { fuLocal(it.lead, l => l.filter(e => e.id !== it.id)); say("Follow-up removed"); }); }
   function fuAdd(v){ return gs("addFollowUp", v.lead, v.yearly ? "recurring" : "oneoff", v.yearly ? v.date.slice(5) : v.date, v.text).then(() => loadFu()).then(() => { fuLocal(v.lead, l => l); say("Follow-up added"); }); }
 
   const tabCounts = useMemo(() => {
@@ -5296,7 +5301,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       phoneBar_ && filter !== "due" ? sortBtn_ : null, phoneBar_ ? filtBtn_ : null,
       React.createElement("button", {
         onClick: () => setAddOpen(true),
-        className:"ct-addl", "aria-label":"Add lead",
+        className:"ct-addl" + (filter === "due" ? " fu" : ""), "aria-label":"Add lead",
         title:"Add a new lead. You can fill in the rest later.",
         style:{ padding:"4px 10px", border:`1px solid ${C.greenDark}`, borderRadius:4, fontSize:12,
           color:"#fff", background:C.green, display:"flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }
@@ -5611,7 +5616,7 @@ useEffect(function(){ var esc = function(e){ if (e.key === "Escape") setShowFilt
       : status === "error" && !all.length
         ? React.createElement(LoadFailure, { msg:errMsg, onRetry:() => load() })
       : filter === "due"
-        ? React.createElement(FollowUps, { items: hiddenCount > 0 ? fuItems.filter(x => rows.some(l => String(l.id) === x.lead)) : fuItems, loaded: !!fus, err: fuErr, q, all, onRetry: loadFu, onOpen: id => setOpenId(id), onDone: fuDone, onSave: fuSave, onAdd: fuAdd })
+        ? React.createElement(FollowUps, { items: hiddenCount > 0 ? fuItems.filter(x => rows.some(l => String(l.id) === x.lead)) : fuItems, doneItems: fuDoneItems, loaded: !!fus, err: fuErr, q, all, onRetry: loadFu, onOpen: id => setOpenId(id), onDone: fuDone, onSave: fuSave, onAdd: fuAdd, onRemove: fuRemove, onReopen: fuReopen, onNote: fuNote })
       : (!rows.length && !hiddenCount)
         ? React.createElement("div", { style:{ padding:40, textAlign:"center", fontSize:13, color:C.muted } },
             q ? (otherHits && !searchAll ? "No matches in your own customers." : "No matches.") : "Nothing here.")
@@ -6684,58 +6689,6 @@ function JourneyStepsFull({ d, onSetMilestoneDate, savingStep }){
 
 
 
-const RECUR_HELP_TEXT = "Each repeats every year on its own month/day. After its date it stays flagged at the top of the list until you press “Done for this year”, which sets it up again for next year. The button only appears once the entry is due.";
-
-function FollowUpEntryRow({ entry, busy, onRemove, onReset }){
-  const recurring = entry.type === "recurring";
-  const needsAction = recurring && (entry.overdue || entry.dueToday);
-  return React.createElement("div", {
-    style:{ display:"flex", alignItems:"flex-start", gap:8, padding:"6px 0", borderBottom:`1px solid ${C.borderLight}` }
-  },
-    React.createElement("span", {
-      title: recurring ? "Repeats every year." : "One-time follow-up.",
-      style:{ flex:"none", width:14, textAlign:"center", fontSize:12.5,
-        color: entry.overdue ? C.red : C.muted, marginTop:1 }
-    }, recurring ? "↻" : React.createElement(CalendarDays, { style:{ width:12, height:12 } })),
-    React.createElement("div", { style:{ flex:1, minWidth:0 } },
-      React.createElement("div", {
-        style:{ fontSize:13, fontWeight: (entry.overdue || entry.dueToday) ? 600 : 400,
-          color: entry.overdue ? C.red : C.text }
-      }, recurring ? ("Every year on " + entry.disp) : entry.disp),
-      entry.label ? React.createElement("div", {
-        style:{ fontSize:11.5, color:C.muted, marginTop:1, overflowWrap:"break-word" }
-      }, entry.label) : null,
-      needsAction ? React.createElement("div", {
-        style:{ fontSize:11.5, color:C.red, marginTop:2 }
-      }, (entry.dueToday ? "Due today" : "Overdue") + " — stays at the top of the list until you press “Done for this year”.") : null
-    ),
-    
-    
-    (needsAction && !busy && onReset) ? React.createElement("button", {
-      onClick:onReset, className:"lp-hover",
-      title:"Mark this one as done for this year. It leaves the top of the list now and comes back on the same date next year.",
-      style:{ flex:"none", display:"flex", alignItems:"center", gap:4, padding:"2px 8px", height:20, borderRadius:4,
-        fontSize:11.5, fontWeight:600, whiteSpace:"nowrap",
-        border:`1px solid ${needsAction ? C.greenDark : C.border}`,
-        background: needsAction ? C.green : "#fff", color: needsAction ? "#fff" : C.greenText }
-    }, React.createElement(Check, { style:{ width:11, height:11 } }), "Done for this year") : null,
-    busy
-      ? React.createElement(Loader2, { className:"lp-spin", style:{ width:12, height:12, color:C.muted, flex:"none", marginTop:2 } })
-      : React.createElement("button", {
-          onClick:onRemove, title:"Remove this follow-up.", className:"lp-hover",
-          style:{ flex:"none", width:20, height:20, borderRadius:4, border:`1px solid ${C.border}`,
-            color:C.red, display:"flex", alignItems:"center", justifyContent:"center" }
-        }, React.createElement(X, { style:{ width:11, height:11 } }))
-  );
-}
-
-
-
-
-
-
-
-
 const SEASON_YEAR = "2001"; 
 const SEASON_MONTHS = [
   ["01","Jan"],["02","Feb"],["03","Mar"],["04","Apr"],["05","May"],["06","Jun"],
@@ -6958,18 +6911,10 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
   
   
   
-  const [fuAdd, setFuAdd] = useState("");
-  const [showRecurInfo, setShowRecurInfo] = useState(false); 
-  const recurBtnRef = useRef(null), recurPanelRef = useRef(null);
-  useClickAway_([recurBtnRef, recurPanelRef], showRecurInfo, () => setShowRecurInfo(false));
-  
   const [fuOpen, setFuOpen] = useState(false);
   const [folds_, setFolds_] = useState(FOLD_);
-  const [fuDate, setFuDate] = useState("");     
-  const [fuMonth, setFuMonth] = useState("");   
-  const [fuDay, setFuDay] = useState("");       
-  const [fuLabel, setFuLabel] = useState("");   
-  const [fuBusy, setFuBusy] = useState("");     
+  const [fuSheet, setFuSheet] = useState(null);   
+  const fuTick = useFuTick_(fuDoneHere);
   const followUpsOneoff = useMemo(() => (d && d.followUps || []).filter(e => e.type === "oneoff"), [d]);
   const followUpsRecurring = useMemo(() => (d && d.followUps || []).filter(e => e.type === "recurring"), [d]);
   
@@ -7076,7 +7021,7 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
       insightsRef.current = x.insights || "";
       setSeasonStart(x.seasonStartIso ? x.seasonStartIso.slice(5) : ""); 
       setSeasonEnd(x.seasonEndIso ? x.seasonEndIso.slice(5) : "");
-      setFuAdd(""); setFuDate(""); setFuMonth(""); setFuDay(""); setFuLabel(""); setFuBusy("");
+      setFuSheet(null);
       setSeasonNoteText(x.seasonNote || "");
       seasonNoteRef.current = x.seasonNote || "";
       sharedRef.current = { otherVendors: x.otherVendors || "", retailMarkup: x.retailMarkup || "", liftgateNote: x.liftgateNote || "" };
@@ -7619,47 +7564,22 @@ function Detail({ id, ship, classes, say, myName, salesReps, sources, mergeSugge
   
   
   
-  function cancelAddFollowUp(){
-    setFuAdd(""); setFuDate(""); setFuMonth(""); setFuDay(""); setFuLabel("");
+  
+  function fuTake(res){ setD(x => ({ ...x, followUps: res.entries, ...res.summary })); onPatch(res.summary); }
+  function fuDoneHere(it, withNote, today){
+    const next = it.type === "recurring" ? fuNextYear_(it.date, today) : "";
+    return (next ? gs("changeFollowUp", it.id, next, it.label) : gs("removeFollowUp", it.id, "Done")).then(res => {
+      fuTake(res);
+      if (!withNote) return;
+      FU_NOTED_[it.id] = 1;
+      return gs("addNote", d.id, "Follow-up done" + (it.label ? ": " + it.label : ".")).then(notes => { setD(x => ({ ...x, notes })); setNotesOpen(true); onPatch({ noteCount: (notes || []).length }); say("Added to the notes"); }, () => say("The follow-up is done, but the note was not saved."));
+    }, e => { say("Not saved. " + ((e && e.message) || "Please try again.")); throw e; });
   }
-  function submitAddFollowUp(){
-    const type = fuAdd;
-    if (!type) return;
-    const dateStr = type === "oneoff" ? fuDate : (fuMonth && fuDay ? (fuMonth + "-" + fuDay) : "");
-    if (!dateStr) return;
-    setFuBusy("adding");
-    gs("addFollowUp", d.id, type, dateStr, fuLabel.trim())
-      .then(res => {
-        setD(x => ({ ...x, followUps: res.entries, ...res.summary }));
-        onPatch(res.summary);
-        setFuBusy("");
-        cancelAddFollowUp();
-        say("Follow-up added");
-      })
-      .catch(() => { setFuBusy(""); say("Follow-up not saved", () => submitAddFollowUp()); });
+  function fuSaveHere(v){
+    const it = fuSheet.item;
+    return (it ? gs("changeFollowUp", it.id, v.date, v.text) : gs("addFollowUp", d.id, v.yearly ? "recurring" : "oneoff", v.yearly ? v.date.slice(5) : v.date, v.text)).then(res => { fuTake(res); say(it ? "Follow-up saved" : "Follow-up added"); });
   }
-  function removeFollowUpEntry(entryId){
-    setFuBusy(entryId);
-    gs("removeFollowUp", entryId)
-      .then(res => {
-        setD(x => ({ ...x, followUps: res.entries, ...res.summary }));
-        onPatch(res.summary);
-        setFuBusy("");
-        say("Follow-up removed");
-      })
-      .catch(() => { setFuBusy(""); say("Follow-up not removed", () => removeFollowUpEntry(entryId)); });
-  }
-  function resetRecurringEntry(entryId){
-    setFuBusy(entryId);
-    gs("resetRecurringFollowUp", entryId)
-      .then(res => {
-        setD(x => ({ ...x, followUps: res.entries, ...res.summary }));
-        onPatch(res.summary);
-        setFuBusy("");
-        say("Marked done for this year");
-      })
-      .catch(() => { setFuBusy(""); say("Follow-up not saved", () => resetRecurringEntry(entryId)); });
-  }
+  function fuRemoveHere(it){ return gs("removeFollowUp", it.id).then(res => { fuTake(res); say("Follow-up removed"); }); }
   function setSeason(mode, startIso, endIso){
     setSaving("season");
     gs("setSeasonality", d.id, mode, startIso || "", endIso || "")
@@ -7952,6 +7872,7 @@ title:"Back",
     React.createElement("span", { className:"ct-foldt" }, t),
     React.createElement("span", { className:"ct-folds" }, folds_[key] ? null : sum),
     React.createElement(folds_[key] ? ArrowUp : ArrowDown, { style:{ width:14, height:14, flex:"none" } }));
+  const fuHere_ = (d.followUps || []).map(e => ({ id:e.id, type:e.type, label:e.label || "", date:fuFull_(e), lead:String(d.id), cust:d.company || d.name })).sort((a, b) => a.date.localeCompare(b.date));
   const yearTop_ = (d.salesByYear || []).find(y => y.disp);
 
   
@@ -8636,125 +8557,13 @@ title:"Back",
               React.createElement(fuOpen ? ArrowUp : ArrowDown, { style:{ width:13, height:13 } })
             ), "ct-yn"),
             fuOpen ? React.createElement(React.Fragment, null,
-            Label("One-time Follow-ups"),
-            React.createElement("div", { style:{ marginBottom:4 } },
-              followUpsOneoff.length === 0
-                ? React.createElement("div", { style:{ fontSize:13, color:C.muted, padding:"2px 0 6px" } }, "None set")
-                : followUpsOneoff.map(e => React.createElement(FollowUpEntryRow, {
-                    key:e.id, entry:e, busy: fuBusy === e.id, onRemove: () => removeFollowUpEntry(e.id)
-                  })),
-              fuAdd === "oneoff"
-                ? React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap", marginTop:6 } },
-                    React.createElement("input", {
-                      type:"date", value: fuDate, autoFocus:true, min: isoInDays(0),
-                      onChange: e => setFuDate(e.target.value),
-                      title:"Follow-up date.",
-                      style:{ padding:"6px 8px", borderRadius:4, fontSize:12.5, border:`1px solid ${C.border}`,
-                        outline:"none", opacity: fuBusy === "adding" ? .5 : 1 },
-                      disabled: fuBusy === "adding"
-                    }),
-                    React.createElement("input", {
-                      type:"text", value: fuLabel, placeholder:"Label (optional) — e.g. “FLA order 1 — via Cascade”",
-                      onChange: e => setFuLabel(e.target.value),
-                      title:"What this date is for — helps tell multiple follow-ups apart.",
-                      style:{ flex:"1 1 170px", minWidth:130, padding:"6px 8px", borderRadius:4, fontSize:12.5,
-                        border:`1px solid ${C.border}`, outline:"none", opacity: fuBusy === "adding" ? .5 : 1 },
-                      disabled: fuBusy === "adding"
-                    }),
-                    React.createElement("button", {
-                      onClick: submitAddFollowUp, disabled: !fuDate || fuBusy === "adding",
-                      className:"lp-hover",
-                      style:{ padding:"6px 12px", borderRadius:4, fontSize:12.5, fontWeight:600,
-                        border:`1px solid ${C.greenDark}`, background:C.green, color:"#fff", opacity: !fuDate ? .5 : 1 }
-                    }, fuBusy === "adding" ? "Saving…" : "Save"),
-                    React.createElement("button", {
-                      onClick: cancelAddFollowUp, title:"Cancel.", className:"lp-hover", disabled: fuBusy === "adding",
-                      style:{ padding:"6px 10px", borderRadius:4, fontSize:12.5, border:`1px solid ${C.border}`, color:C.muted }
-                    }, "×")
-                  )
-                : React.createElement("button", {
-                    onClick: () => { setFuAdd("oneoff"); setFuLabel(""); setFuDate(""); }, className:"lp-hover",
-                    style:{ display:"flex", alignItems:"center", gap:5, padding:"6px 11px", borderRadius:4, fontSize:12.5,
-                      fontWeight:500, border:`1px solid ${C.border}`, color:C.greenText, marginTop:2 }
-                  }, React.createElement(Plus, { style:{ width:12, height:12 } }), "Add follow-up")
-            ),
-            
-            
-            
-            
-            
-            
-            
-            Label("Recurring Follow-ups", React.createElement("button", {
-              ref: recurBtnRef, onClick: () => setShowRecurInfo(v => !v), className:"lp-hover",
-              title: RECUR_HELP_TEXT, "aria-label":"How recurring follow-ups work",
-              style:{ display:"flex", alignItems:"center", justifyContent:"center", padding:2, margin:"-2px 0",
-                borderRadius:999, color: showRecurInfo ? C.greenText : C.muted, flex:"none" }
-            }, React.createElement(HelpCircle, { style:{ width:13, height:13 } }))),
-            showRecurInfo ? React.createElement("div", { ref: recurPanelRef, style:{ border:"1px solid " + C.border, borderRadius:10, background:"#fff", padding:"8px 12px",
-  margin:"0 0 8px", fontSize:12, lineHeight:1.5, color:C.muted } }, RECUR_HELP_TEXT) : null,
-            React.createElement("div", { style:{ marginBottom:8 } },
-              followUpsRecurring.length === 0
-                ? React.createElement("div", { style:{ fontSize:13, color:C.muted, padding:"2px 0 6px" } }, "None set")
-                : followUpsRecurring.map(e => React.createElement(FollowUpEntryRow, {
-                    key:e.id, entry:e, busy: fuBusy === e.id, onRemove: () => removeFollowUpEntry(e.id),
-                    onReset: () => resetRecurringEntry(e.id)
-                  })),
-              fuAdd === "recurring"
-                ? React.createElement("div", { style:{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap", marginTop:6 } },
-                    React.createElement("select", {
-                      value: fuMonth, autoFocus:true, disabled: fuBusy === "adding",
-                      onChange: e => {
-                        const mm = e.target.value;
-                        setFuMonth(mm);
-                        const dim = mm ? seasonDaysInMonth_(mm) : 31;
-                        if (fuDay && Number(fuDay) > dim) setFuDay(pad2_(1));
-                      },
-                      title:"Recurring follow-up month.",
-                      style:{ flex:"1 1 74px", minWidth:0, padding:"5px 5px", borderRadius:4, fontSize:12,
-                        border:`1px solid ${C.borderLight}`, color:C.text, background:"#fff", outline:"none",
-                        opacity: fuBusy === "adding" ? .5 : 1 }
-                    }, [React.createElement("option", { key:"", value:"" }, "Month")]
-                        .concat(SEASON_MONTHS.map(m => React.createElement("option", { key:m[0], value:m[0] }, m[1])))),
-                    React.createElement("select", {
-                      value: fuDay, disabled: fuBusy === "adding",
-                      onChange: e => setFuDay(e.target.value),
-                      title:"Recurring follow-up day.",
-                      style:{ flex:"1 1 54px", minWidth:0, padding:"5px 5px", borderRadius:4, fontSize:12,
-                        border:`1px solid ${C.borderLight}`, color:C.text, background:"#fff", outline:"none",
-                        opacity: fuBusy === "adding" ? .5 : 1 }
-                    }, [React.createElement("option", { key:"", value:"" }, "Day")]
-                        .concat(Array.from({ length: seasonDaysInMonth_(fuMonth || "01") }, (_, i) => pad2_(i + 1))
-                          .map(dd => React.createElement("option", { key:dd, value:dd }, String(Number(dd)))))),
-                    React.createElement("input", {
-                      type:"text", value: fuLabel, placeholder:"Label (optional)",
-                      onChange: e => setFuLabel(e.target.value),
-                      title:"What this date is for — helps tell multiple follow-ups apart.",
-                      style:{ flex:"1 1 130px", minWidth:100, padding:"5px 7px", borderRadius:4, fontSize:12,
-                        border:`1px solid ${C.borderLight}`, outline:"none", opacity: fuBusy === "adding" ? .5 : 1 },
-                      disabled: fuBusy === "adding"
-                    }),
-                    React.createElement("button", {
-                      onClick: submitAddFollowUp, disabled: !fuMonth || !fuDay || fuBusy === "adding",
-                      className:"lp-hover",
-                      style:{ padding:"5px 11px", borderRadius:4, fontSize:12, fontWeight:600, flex:"none",
-                        border:`1px solid ${C.greenDark}`, background:C.green, color:"#fff",
-                        opacity:(!fuMonth || !fuDay) ? .5 : 1 }
-                    }, fuBusy === "adding" ? "Saving…" : "Save"),
-                    React.createElement("button", {
-                      onClick: cancelAddFollowUp, title:"Cancel.", className:"lp-hover", disabled: fuBusy === "adding",
-                      style:{ padding:"5px 9px", borderRadius:4, fontSize:12, border:`1px solid ${C.border}`, color:C.muted }
-                    }, "×")
-                  )
-                : React.createElement("button", {
-                    onClick: () => { setFuAdd("recurring"); setFuLabel(""); setFuMonth(""); setFuDay(""); }, className:"lp-hover",
-                    style:{ display:"flex", alignItems:"center", gap:5, padding:"6px 11px", borderRadius:4, fontSize:12.5,
-                      fontWeight:500, border:`1px solid ${C.border}`, color:C.greenText, marginTop:2 }
-                  }, React.createElement(Plus, { style:{ width:12, height:12 } }), "Add recurring follow-up")
-            ),
+              fuHere_.length ? React.createElement("div", { className:"ct-fuk" }, fuHere_.map(it => React.createElement(FuLine, { key:it.id, it, on:fuTick.done[it.id], today:vIso_(new Date()),
+                sub: it.type === "recurring" ? "\u21BB every year" : "", onTick:() => fuTick.tick(it), onEdit:() => { fuTick.flush(); setFuSheet({ item:it }); } }))) : null,
+              React.createElement("button", { type:"button", className:"ct-fuadd lp-hover", onClick:() => { fuTick.flush(); setFuSheet({}); } }, React.createElement(Plus, { style:{ width:14, height:14 } }), "Add follow-up")
             ) : null,
+            fuTick.bar,
+            fuSheet ? React.createElement(FuSheet, { item:fuSheet.item, all:[], today:vIso_(new Date()), forCust:{ id:d.id, name:d.company || d.name }, onClose:() => setFuSheet(null), onSave:fuSaveHere, onRemove:fuRemoveHere }) : null,
 
-            
             Label("Seasonality", null, "ct-in ct-in2"),
             React.createElement("div", { className:"ct-season" + (d.yearRound && !seasonOpen ? " shut" : ""), style:{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" } },
               React.createElement("button", {
@@ -9411,6 +9220,13 @@ function VisitPick({ type, value, onChange, style }) {
 
 const FU_QUICK_ = [["Tomorrow", d => vAdd_(d, 1)], ["1 week", d => vAdd_(d, 7)], ["2 weeks", d => vAdd_(d, 14)], ["1 month", d => { const x = vParse_(d), day = x.getDate(); x.setMonth(x.getMonth() + 1); if (x.getDate() !== day) x.setDate(0); return vIso_(x); }]];
 function fuNextYear_(iso, today) { let y = Number(iso.slice(0, 4)) + 1; while (y + iso.slice(4) <= today) y++; return y + (iso.slice(4) === "-02-29" && new Date(y, 1, 29).getMonth() !== 1 ? "-02-28" : iso.slice(4)); }
+
+function fuFull_(e) {
+  if (e.full) return e.full;
+  if (String(e.dateIso).length > 5) return e.dateIso;
+  const t = vIso_(new Date()), y = Number(t.slice(0, 4)), md = "-" + e.dateIso;
+  return e.overdue ? (y + md < t ? y : y - 1) + md : (y + md >= t ? y : y + 1) + md;
+}
 function fuDay_(iso, today) { return vLabel_(iso).slice(Math.abs(vParse_(iso) - vParse_(today)) < 8 * 86400000 ? 0 : 4) + (iso.slice(0, 4) !== today.slice(0, 4) && Math.abs(vParse_(iso) - vParse_(today)) > 120 * 86400000 ? " " + iso.slice(0, 4) : ""); }
 
 function fuSummary_(list) {
@@ -9427,7 +9243,7 @@ function fuBuild_(o) {
   ((o.fus && o.fus.list) || []).forEach(e => {
     const l = by[e.lead], own = !!o.me && String(e.name || "").trim().split(/\s+/)[0].toLowerCase() === o.me;
     if (l ? !ok(l) || !(own || o.isMyRep(l)) : !(own || o.showAll)) return;
-    out.push({ id: e.id, lead: e.lead, type: e.type, date: e.date, label: e.label || "", cust: l ? l.name || l.company : "Customer " + e.lead, place: l ? place(l) : "", l });
+    out.push({ id: e.id, lead: e.lead, type: e.type, date: e.date, label: e.label || "", doneAt: e.doneAt || "", cust: l ? l.name || l.company : "Customer " + e.lead, place: l ? place(l) : "", l });
   });
   const v = o.visits;
   ((v && v.plan) || []).forEach(p => {
@@ -9449,10 +9265,10 @@ function FuFields({ text, date, today, onText, onDate }) {
       h("div", { className: "ct-fuq" }, FU_QUICK_.map(k => { const d = k[1](today); return h("button", { key: k[0], type: "button", className: date === d ? "on" : "", "aria-pressed": date === d, onClick: () => onDate(d) }, k[0]); })),
       h(VisitPick, { type: "date", value: date, onChange: onDate, style: { padding: "9px 10px", border: "1px solid " + C.border, borderRadius: 8, fontSize: 15, background: "#fff" } })));
 }
-function FuSheet({ item, all, today, onClose, onSave }) {   
+function FuSheet({ item, all, today, forCust, onClose, onSave, onRemove }) {   
   const h = React.createElement;
   const [text, setText] = useState(item && item.type !== "visit" ? item.label : ""), [date, setDate] = useState(item ? item.date : "");
-  const [q, setQ] = useState(""), [dd, setDd] = useState(false), [at, setAt] = useState(0), [cust, setCust] = useState(null), [yearly, setYearly] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const [q, setQ] = useState(""), [dd, setDd] = useState(false), [at, setAt] = useState(0), [cust, setCust] = useState(forCust || null), [sure, setSure] = useState(false), [yearly, setYearly] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const s = q.toLowerCase().trim();
   const hits = !item && !cust && s ? all.filter(l => String(l.classification).toLowerCase() !== "junk" && ctHit_(l, s)).sort((a, b) => (String(a.name).toLowerCase().indexOf(s) ? 1 : 0) - (String(b.name).toLowerCase().indexOf(s) ? 1 : 0)).slice(0, 6) : [];
   const pick = l => { setCust(l); setQ(""); setDd(false); setErr(""); };
@@ -9462,6 +9278,11 @@ function FuSheet({ item, all, today, onClose, onSave }) {
     else if (hits.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setAt(i => (i + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length); }
     else if (hits[at] && e.key === "Enter") { e.preventDefault(); pick(hits[at]); }
   };
+  const remove = () => {
+    if (!sure) { setSure(true); return; }
+    setBusy(true); setErr("");
+    onRemove(item).then(onClose, e => { setBusy(false); setErr("Not removed. " + ((e && e.message) || "Please try again.")); });
+  };
   const save = () => {
     if (!item && !cust) { setErr("Pick a customer."); return; }
     if (!date) { setErr("Pick a date."); return; }
@@ -9469,11 +9290,12 @@ function FuSheet({ item, all, today, onClose, onSave }) {
     onSave({ date, text: text.trim(), lead: item ? item.lead : String(cust.id), yearly }).then(onClose, e => { setBusy(false); setErr("Not saved. " + ((e && e.message) || "Please try again.")); });
   };
   const foot = h("div", { style: { display: "flex", gap: 8, justifyContent: "flex-end", padding: "10px 18px calc(10px + var(--ct-sb,0px))" } },
+    item && item.type !== "visit" && onRemove ? h("button", { type: "button", disabled: busy, onClick: remove, className: "ct-furm" }, sure ? "Tap again to remove" : "Remove") : null,
     h("button", { type: "button", onClick: onClose, className: "ct-fbtn", style: { padding: "10px 16px", border: "1px solid " + C.border, borderRadius: 6, fontSize: 14 } }, "Cancel"),
     h("button", { type: "button", onClick: save, disabled: busy, className: "ct-fbtn main", style: { padding: "10px 22px", background: C.green, color: "#fff", borderRadius: 6, fontWeight: 600, fontSize: 14, opacity: busy ? .6 : 1 } }, busy ? "Saving\u2026" : "Save"));
   return h(VisitsModal, { title: item ? item.cust : "Add follow-up", onClose, footer: foot },
     item && item.type === "visit" && item.label ? h("div", { className: "ct-fun" }, h("b", null, item.place), item.label) : null,
-    item ? null : cust ? h("div", { className: "ct-fuc" }, h("div", null, h("b", null, cust.name), h("span", null, [cust.city, cust.state].filter(Boolean).join(", "))), h("button", { type: "button", onClick: () => setCust(null) }, "Change"))
+    item || forCust ? null : cust ? h("div", { className: "ct-fuc" }, h("div", null, h("b", null, cust.name), h("span", null, [cust.city, cust.state].filter(Boolean).join(", "))), h("button", { type: "button", onClick: () => setCust(null) }, "Change"))
       : h("div", { className: "ct-fuf ct-fupick" }, h("label", null, h("span", null, "Customer"), h("input", { value: q, autoFocus: !isPhone_(), autoComplete: "off", role: "combobox", "aria-expanded": !!(dd && s), "aria-controls": "ct-fudd",
           onChange: e => { setQ(e.target.value); setDd(true); setAt(0); }, onFocus: () => setDd(true), onBlur: () => setDd(false), onKeyDown: keys, placeholder: "Company or person" })),
         dd && s ? h("div", { className: "ct-fudd", id: "ct-fudd", role: "listbox", onMouseDown: e => e.preventDefault() },   
@@ -9484,45 +9306,64 @@ function FuSheet({ item, all, today, onClose, onSave }) {
     item && item.type === "recurring" ? h("div", { className: "ct-funo" }, "This one comes back every year. A new date also counts for the next years.") : null,
     err ? h("div", { role: "alert", style: { color: C.red, fontSize: 13.5, marginTop: 10 } }, err) : null);
 }
-function FollowUps({ items, loaded, err, q, all, onRetry, onOpen, onDone, onSave, onAdd }) {
+const FU_NOTED_ = {};   
+
+function useFuTick_(onDone) {
   const h = React.createElement, today = vIso_(new Date());
-  const [done, setDone] = useState({}), [last, setLast] = useState(null), [sheet, setSheet] = useState(null);
+  const [done, setDone] = useState({}), [last, setLast] = useState(null);
   const wait = useRef(null), send = useRef(null);
   const undone = id => setDone(d => { const n = { ...d }; delete n[id]; return n; });
-  
   send.current = note => {
     const w = wait.current; if (!w) return;
     wait.current = null; clearTimeout(w.t); setLast(null);
     onDone(w.it, !!note, today).then(() => undone(w.it.id), () => undone(w.it.id));
   };
   useEffect(() => { const f = () => send.current(); window.addEventListener("pagehide", f); return () => { window.removeEventListener("pagehide", f); f(); }; }, []);
+  const undo = () => { const w = wait.current; if (!w) return; wait.current = null; clearTimeout(w.t); undone(w.it.id); setLast(null); };
   const tick = it => {
     if (done[it.id]) { if (wait.current && wait.current.it.id === it.id) undo(); return; }
     send.current(); setDone(d => ({ ...d, [it.id]: 1 })); setLast(it);
-    wait.current = { it, t: setTimeout(() => send.current(), 5000) };
+    wait.current = { it, t: setTimeout(() => send.current(), 10000) };
   };
-  const undo = () => { const w = wait.current; if (!w) return; wait.current = null; clearTimeout(w.t); undone(w.it.id); setLast(null); };
+  const bar = last ? ReactDOM.createPortal(h("div", { className: "ct-fub", role: "status", style: { fontFamily: FONT } }, h("span", null, last.type === "recurring" ? "Done until next year" : "Done"),
+    last.lead ? h("button", { type: "button", onClick: () => send.current(true) }, "Add to notes") : null, h("button", { type: "button", onClick: undo }, "Undo")), document.body) : null;
+  return { done, tick, bar, flush: () => send.current() };
+}
+function FuLine({ it, on, today, sub, onTick, onOpen, onEdit }) {
+  const h = React.createElement, unsent = /^wait:/.test(it.id);
+  return h("div", { className: "ct-fui" + (on ? " done" : "") },
+    h("button", { type: "button", role: "checkbox", "aria-checked": !!on, "aria-label": "Done: " + (it.label || it.cust), disabled: unsent, className: "ct-fuo", onClick: onTick }, h("i", null, on ? h(Check, { style: { width: 15, height: 15 } }) : null)),
+    h("div", { className: "ct-fut", onClick: onOpen, style: { cursor: onOpen ? "pointer" : "default" } },
+      h("b", { className: it.label ? "" : "no" }, it.label || "No details"), sub ? h("span", null, sub) : null),
+    on ? h("span", { className: "ct-fud ok" }, "Done") : h("button", { type: "button", className: "ct-fud" + (it.date && it.date < today ? " r" : ""), disabled: unsent, onClick: onEdit }, it.date ? fuDay_(it.date, today) : "Set date"),
+    on || unsent ? null : h("button", { type: "button", className: "ct-fue lp-hover", "aria-label": "Edit: " + (it.label || it.cust), onClick: onEdit }, h(Pencil, { style: { width: 14, height: 14 } }), h("span", null, "Edit")));
+}
+function FollowUps({ items, doneItems, loaded, err, q, all, onRetry, onOpen, onDone, onSave, onAdd, onRemove, onReopen, onNote }) {
+  const h = React.createElement, today = vIso_(new Date());
+  const [sheet, setSheet] = useState(null), [showDone, setShowDone] = useState(false), [busy, setBusy] = useState("");
+  const { done, tick, bar, flush } = useFuTick_(onDone);
   const week = vAdd_(today, 7);
   const groups = [["Overdue", x => x.date && x.date < today, "r"], ["Today", x => x.date === today, ""], ["Next 7 days", x => x.date > today && x.date <= week, ""], ["No date yet", x => !x.date, ""], ["Later", x => x.date > week, ""]]
     .map(g => [g[0], items.filter(g[1]), g[2]]).filter(g => g[1].length);
-  const row = it => {
-    const on = !!done[it.id], unsent = /^wait:/.test(it.id), open = it.lead ? () => onOpen(it.lead) : null;
-    return h("div", { key: it.id, className: "ct-fui" + (on ? " done" : "") },
-      h("button", { type: "button", role: "checkbox", "aria-checked": on, "aria-label": "Done: " + (it.label || it.cust), disabled: unsent, className: "ct-fuo", onClick: () => tick(it) }, h("i", null, on ? h(Check, { style: { width: 15, height: 15 } }) : null)),
-      h("div", { className: "ct-fut", onClick: open, style: { cursor: open ? "pointer" : "default" } },
-        h("b", { className: it.label ? "" : "no" }, it.label || "No details"),
-        h("span", null, h("em", null, it.cust), [it.place, it.type === "recurring" ? "\u21BB every year" : ""].filter(Boolean).map(s => " \u00B7 " + s).join(""))),
-      h("button", { type: "button", className: "ct-fud" + (it.date && it.date < today ? " r" : ""), disabled: on || unsent, onClick: () => { send.current(); setSheet({ item: it }); } }, on ? "Done" : it.date ? fuDay_(it.date, today) : "Set date"));
-  };
+  const row = it => h(FuLine, { key: it.id, it, on: done[it.id], today, onTick: () => tick(it), onOpen: it.lead ? () => onOpen(it.lead) : null, onEdit: () => { flush(); setSheet({ item: it }); },
+    sub: [h("em", { key: "c" }, it.cust), [it.place, it.type === "recurring" ? "\u21BB every year" : ""].filter(Boolean).map(s => " \u00B7 " + s).join("")] });
+  const act = (it, fn) => { setBusy(it.id); fn(it).then(() => setBusy(""), () => setBusy("")); };
+  const doneRow = it => h("div", { key: it.id, className: "ct-fui done ct-fudn" },
+    h("span", { className: "ct-fuo", "aria-hidden": true }, h("i", null, h(Check, { style: { width: 15, height: 15 } }))),
+    h("div", { className: "ct-fut", onClick: it.lead ? () => onOpen(it.lead) : null }, h("b", { className: it.label ? "" : "no" }, it.label || "No details"), h("span", null, h("em", null, it.cust), " \u00B7 done " + fuDay_(it.doneAt, today))),
+    h("div", { className: "ct-fua" }, FU_NOTED_[it.id] ? h("span", null, "In the notes") : h("button", { type: "button", className: "lp-hover", disabled: busy === it.id, onClick: () => act(it, onNote) }, "Add to notes"),
+      h("button", { type: "button", className: "lp-hover", disabled: busy === it.id, onClick: () => act(it, onReopen) }, "Reopen")));
   return h("div", { className: "ct-fu" },
-    h("div", { className: "ct-fuhd" }, h("span", null, "Tick what is done. Tap the date to move it."), h("button", { type: "button", className: "lp-hover", onClick: () => { send.current(); setSheet({}); } }, h(Plus, { style: { width: 15, height: 15 } }), "Add follow-up")),
+    h("div", { className: "ct-fuhd" }, h("span", null, "Tap the circle when it is done."), h("button", { type: "button", className: "lp-hover", onClick: () => { flush(); setSheet({}); } }, h(Plus, { style: { width: 15, height: 15 } }), "Add follow-up")),
     err && !loaded ? h("div", { className: "ct-funone" }, err, h("div", null, h("button", { type: "button", onClick: onRetry, className: "lp-hover", style: { marginTop: 10, padding: "8px 16px", border: "1px solid " + C.border, borderRadius: 8, background: "#fff" } }, "Try again")))
       : !loaded ? h(Skel_, { rows: 6 })
       : !groups.length ? h("div", { className: "ct-funone" }, q ? "No follow-ups match your search." : "No follow-ups open. Nice.")
       : groups.map(g => h("section", { key: g[0] }, h("h2", { className: g[2] }, g[0] + " ", h("span", null, g[1].length)), h("div", { className: "ct-fuk" }, g[1].map(row)))),
-    last ? ReactDOM.createPortal(h("div", { className: "ct-fub", role: "status", style: { fontFamily: FONT } }, h("span", null, last.type === "recurring" ? "Done until next year" : "Done"),
-      last.lead ? h("button", { type: "button", onClick: () => send.current(true) }, "Add to notes") : null, h("button", { type: "button", onClick: undo }, "Undo")), document.body) : null,
-    sheet ? h(FuSheet, { item: sheet.item, all, today, onClose: () => setSheet(null), onSave: v => sheet.item ? onSave(sheet.item, v.date, v.text) : onAdd(v) }) : null);
+    loaded && doneItems.length ? h("section", null,
+      h("button", { type: "button", className: "ct-fudh", "aria-expanded": showDone, onClick: () => setShowDone(!showDone) }, h("b", null, "Done"), h("span", null, doneItems.length + " in the last 30 days"), h(showDone ? ArrowUp : ArrowDown, { style: { width: 14, height: 14 } })),
+      showDone ? h("div", { className: "ct-fuk" }, doneItems.map(doneRow)) : null) : null,
+    bar,
+    sheet ? h(FuSheet, { item: sheet.item, all, today, onClose: () => setSheet(null), onRemove, onSave: v => sheet.item ? onSave(sheet.item, v.date, v.text) : onAdd(v) }) : null);
 }
 
 window.__ctVC = window.__ctVC || { data:null, tasks:null, gen:0 }; 
@@ -10597,6 +10438,7 @@ setTimeout(function(){var g=document.getElementById("diag");
     ".ct-vrow,.ct-vhead{display:grid;grid-template-columns:minmax(0,1fr) 64px 112px 270px;column-gap:8px;align-items:center}",
     ".ct-vrow{padding:12px 0;border-top:1px solid #ECEEE7}",
     ".ct-vrow.sort{cursor:grab}.ct-vrow.sort a{-webkit-user-drag:none}.ct-vrow.slide{transition:transform .16s ease}.ct-vrow.lift{position:relative;z-index:5;cursor:grabbing;background:#EEF4EC;border-radius:12px;border-top-color:transparent;margin:0 -8px;padding-left:8px;padding-right:8px;box-shadow:0 10px 26px rgba(20,40,30,.24)}html.ct-drag,html.ct-drag *{cursor:grabbing !important;user-select:none !important;-webkit-user-select:none !important}.ct-vhint{font-size:12px;color:#6B7368;padding:8px 0 0;border-top:1px solid #ECEEE7}@media (hover:none),(max-width:700px){.ct-vrow.sort,.ct-vrow.sort *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ct-vrow.sort{touch-action:pan-y}}",
+    ".ct-fud.ok{display:inline-flex;align-items:center;color:#2E5B44;border-color:#C9DACB;background:#E4ECE4;font-weight:600;cursor:default}.ct-fue{flex:none;align-self:center;display:inline-flex;align-items:center;gap:5px;min-height:34px !important;margin-left:4px;padding:0 9px;border:0;border-radius:8px;background:none;color:#5B655C;font-size:13px;font-weight:500;cursor:pointer}.ct-fudh{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:14px;padding:0 4px;border:0;background:none;color:#5B655C;font-size:13px;text-align:left;cursor:pointer}.ct-fudh span{flex:1}.ct-fudh svg{margin-right:8px}.ct-fudn .ct-fuo{cursor:default}.ct-fua{flex:none;align-self:center;display:flex;align-items:center;gap:6px}.ct-fua button{min-height:34px !important;padding:0 12px;border:1px solid #DDE1D6;border-radius:999px;background:#fff;color:#38423B;font-size:13px;font-weight:500;cursor:pointer}.ct-fua button:disabled{opacity:.5}.ct-fua span{font-size:13px;color:#5B655C}.ct-furm{margin-right:auto;border:0;background:none;padding:0 2px;color:#B04A37;font-size:14px;font-weight:600;cursor:pointer}.ct-fuadd{display:flex;width:fit-content;align-items:center;gap:6px;min-height:36px;margin:8px 0 4px;padding:0 13px;border:1px solid #DDE1D6;border-radius:999px;background:#fff;color:#1C1F1B;font-size:13px;font-weight:600;cursor:pointer}@media (max-width:760px){.ct-addl.fu{display:none !important}.ct-fue{width:36px;margin:0 -6px 0 2px;padding:0;justify-content:center}.ct-fue span{display:none}.ct-fui.ct-fudn{flex-wrap:wrap}.ct-fudn .ct-fut{flex-basis:calc(100% - 60px)}.ct-fudn .ct-fua{padding:0 0 9px 46px}.ct-fuadd{min-height:42px;font-size:14px}}",
     ".ct-fu{max-width:900px;margin:0 auto;padding:12px 0 90px;font-family:inherit}.ct-fuhd{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:#5B655C}.ct-fuhd button{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:38px;padding:0 14px;border:1px solid #DDE1D6;border-radius:999px;background:#fff;color:#1C1F1B;font-size:13.5px;font-weight:600}.ct-fu h2{margin:0;padding:16px 4px 7px;font-size:13px;font-weight:700;color:#5B655C}.ct-fu h2.r{color:#B04A37}.ct-fu h2 span{font-weight:500}.ct-fuk{background:#fff;border:1px solid #DDE1D6;border-radius:14px;overflow:hidden}.ct-fui{display:flex;align-items:flex-start;gap:2px;padding:2px 12px 2px 4px;border-top:1px solid #ECEEE7}.ct-fui:first-child{border-top:0}.ct-fuo{flex:none;width:44px;min-height:46px !important;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}.ct-fuo i{display:grid;place-items:center;width:24px;height:24px;border:2px solid #8FA697;border-radius:50%;color:#fff}.ct-fuo:hover i{border-color:#2E5B44;background:#E4ECE4}.ct-fui.done .ct-fuo i{background:#2E5B44;border-color:#2E5B44}.ct-fut{flex:1;min-width:0;padding:9px 8px 9px 0}.ct-fut b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;font-weight:600;line-height:1.35;color:#1C1F1B;overflow-wrap:anywhere}.ct-fut b.no{font-weight:500;color:#6B7368}.ct-fut span{display:block;margin-top:2px;font-size:13px;color:#5B655C}.ct-fut em{font-style:normal}.ct-fut:hover em{text-decoration:underline}.ct-fui.done .ct-fut{opacity:.55}.ct-fui.done .ct-fut b{text-decoration:line-through}.ct-fud{flex:none;align-self:center;min-height:34px !important;padding:0 12px;border:1px solid #DDE1D6;border-radius:999px;background:#fff;font-size:13px;font-weight:500;color:#38423B;white-space:nowrap;cursor:pointer}.ct-fud:hover{background:#E4ECE4}.ct-fud.r{color:#B04A37;border-color:#E8B9AC;background:#FBF1EE;font-weight:600}.ct-funone{padding:36px 12px;text-align:center;font-size:14px;color:#5B655C}",
     ".ct-fub{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:960;display:flex;align-items:center;gap:4px;min-width:320px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:5px 8px 5px 16px;border-radius:12px;background:#1C2A21;color:#fff;font-size:14px;box-shadow:0 10px 26px rgba(20,40,30,.28)}.ct-fub span{flex:1}.ct-fub button{font-family:inherit;min-height:40px;padding:0 10px;border:0;background:none;color:#BFE3C8;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}@media (max-width:760px){.ct-fub{left:12px;right:12px;transform:none;min-width:0;bottom:calc(76px + var(--ct-sb,0px))}}",
     ".ct-fuf label,.ct-fuf>div{display:block;margin:0 0 12px}.ct-fuf label>span,.ct-fuf>div>span{display:block;margin-bottom:5px;font-size:13px;font-weight:600;color:#5B655C}.ct-fuf label input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #DDE1D6;border-radius:8px;background:#fff;font-size:15px}.ct-fuq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.ct-fuq button{min-height:38px;padding:0 13px;border:1px solid #DDE1D6;border-radius:999px;background:#fff;font-size:13.5px;font-weight:500;color:#1C1F1B;cursor:pointer}.ct-fuq button.on{background:#1F3D2E;border-color:#1F3D2E;color:#fff;font-weight:600}.ct-fuv{margin:2px 0 10px;padding:12px 12px 2px;border-radius:12px;background:#F1F4EE}.ct-fuv p{margin:0 0 10px;font-size:13px;color:#5B655C}.ct-fupick.ct-fupick{position:relative;margin-bottom:14px}.ct-fupick>label{margin:0}.ct-fudd.ct-fudd{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:6;margin:0;padding:4px;background:#fff;border:1px solid #D5DACF;border-radius:10px;box-shadow:0 12px 28px rgba(20,40,30,.2)}.ct-fuh{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:38px;padding:4px 10px;border:0;border-radius:7px;background:none;text-align:left;cursor:pointer}.ct-fuh.on{background:#EEF4EC}.ct-fuh b,.ct-fuh span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-fuh b{flex:0 1 auto}.ct-fuh span{flex:0 1000 auto;text-align:right}.ct-fudd .ct-funo{padding:10px}@media (max-width:700px){.ct-fuh{min-height:44px}}.ct-fuh b,.ct-fuc b{display:block;font-size:14.5px;font-weight:600}.ct-fuh span,.ct-fuc span{font-size:12.5px;color:#5B655C}.ct-fuc{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding:10px 12px;border-radius:10px;background:#F1F4EE}.ct-fuc button{border:0;background:none;padding:8px;color:#2E5B44;font-size:13.5px;font-weight:600;cursor:pointer}.ct-fuy{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;cursor:pointer}.ct-fuy input{width:17px;height:17px}.ct-funo{font-size:13px;color:#5B655C;padding:4px 0}.ct-fun{margin-bottom:14px;padding:10px 12px;border-radius:10px;background:#F1F4EE;font-size:13.5px;line-height:1.4;white-space:pre-wrap}.ct-fun b{display:block;margin-bottom:3px;font-size:12.5px;color:#5B655C}.ct-slimt small{display:block;font-size:12.5px;font-weight:400;color:#5B655C;overflow:hidden;text-overflow:ellipsis}",
